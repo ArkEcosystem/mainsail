@@ -2672,10 +2672,16 @@ importers:
       protobufjs:
         specifier: 8.7.2
         version: 8.7.2
+      semver:
+        specifier: 7.8.0
+        version: 7.8.0
     devDependencies:
       '@mainsail/test-runner':
         specifier: workspace:*
         version: link:../test-runner
+      '@types/semver':
+        specifier: 7.8.0
+        version: 7.8.0
       protobufjs-cli:
         specifier: 2.6.2
         version: 2.6.2(protobufjs@8.7.2)
