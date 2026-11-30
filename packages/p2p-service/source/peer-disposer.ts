@@ -52,20 +52,24 @@ export class PeerDisposer implements Contracts.P2PService.PeerDisposer {
 		this.logger.debug(`Banning peer ${ip}, because: ${error.message}`, "p2p");
 
 		const timeout = this.configuration.getRequired<number>("peerBanTime");
+		const until = dayjs().add(timeout, "minute").valueOf();
+		const hasPeer = this.repository.hasPeer(ip);
+
 		if (timeout > 0) {
-			const until = dayjs().add(timeout, "minute").valueOf();
-
 			this.websocketService.ban(ip, until);
-
-			// A ban is by address: it may hit a peer in any list, or an address we keep no peer for, which is
-			// then described by a fresh one.
-			const peer = this.repository.hasPeer(ip) ? this.repository.getPeer(ip) : this.peerFactory(ip);
-
-			// Announced before the peer leaves the lists, so that the ban of an active peer comes before
-			// its removal. Without a ban time the address is only disconnected, which is no ban.
-			void this.events.dispatch(Events.PeerEvent.Banned, { peer: peer.toData(), reason: error.message, until });
 		} else {
 			this.websocketService.terminate(ip);
+		}
+
+		// Announced before the peer leaves the lists, so that the ban of an active peer comes before its
+		// removal. A ban is by address: it may hit a peer in any list, or an address we keep no peer for,
+		// which is then described by a fresh one. Without a ban time the peer is turned out all the same
+		// and that is announced too, as a ban that ends now; such an address is on no ban list that would
+		// stop a second failure from being announced, so it is announced only while we still hold its peer.
+		if (timeout > 0 || hasPeer) {
+			const peer = hasPeer ? this.repository.getPeer(ip) : this.peerFactory(ip);
+
+			void this.events.dispatch(Events.PeerEvent.Banned, { peer: peer.toData(), reason: error.message, until });
 		}
 
 		// Banned addresses are forgotten entirely, the loop must not dial them.
