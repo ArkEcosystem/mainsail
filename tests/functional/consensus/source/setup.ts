@@ -15,7 +15,7 @@ import { Worker } from "./worker.js";
 
 type PluginOptions = Record<string, any>;
 
-// The id and P2P registry a node registers with in run(), once consensus runs, the way the P2P server boots after
+// The id and P2P registry a node registers with in run(), once consensus runs, the way the P2P service boots after
 // consensus in production; until then no proposal or message reaches it.
 const nodeToRegister = new WeakMap<Contracts.Kernel.Application, { id: number; p2pRegistry: P2PRegistry }>();
 
@@ -71,8 +71,8 @@ const setup = async (
 	});
 
 	if (options.bootstrap) {
-		app.bind(Identifiers.P2P.Server).toConstantValue({ boot: async () => p2pRegistry.registerNode(id, app) });
-		app.bind(Identifiers.P2P.Service).toConstantValue({ boot: async () => {} });
+		// The bootstrapper boots the P2P service last, which is when a node starts to listen.
+		app.bind(Identifiers.P2P.Service).toConstantValue({ boot: async () => p2pRegistry.registerNode(id, app) });
 		app.bind(Identifiers.Snapshot.Legacy.Importer).toConstantValue({ dispose: () => {} });
 	}
 
