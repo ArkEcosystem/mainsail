@@ -245,4 +245,46 @@ describe<{
 		terminate.calledWith("3.3.3.3", CloseReason.Shutdown);
 		disconnect.neverCalled();
 	});
+
+	it("#disposePeer - should close the connection politely and keep the peer as a known one", ({
+		disposer,
+		repository,
+		websocketService,
+	}) => {
+		const disconnect = spy(websocketService, "disconnect");
+		const terminate = spy(websocketService, "terminate");
+		const ban = spy(websocketService, "ban");
+		const demotePeer = spy(repository, "demotePeer");
+		const removePeer = spy(repository, "removePeer");
+
+		disposer.disposePeer("1.1.1.1");
+
+		disconnect.calledOnce();
+		disconnect.calledWith("1.1.1.1");
+		demotePeer.calledOnce();
+		demotePeer.calledWith("1.1.1.1");
+		terminate.neverCalled();
+		ban.neverCalled();
+		removePeer.neverCalled();
+	});
+
+	it("#bannedPeers - should list the banned addresses with the time their bans have left", ({
+		disposer,
+		websocketService,
+	}) => {
+		clock({ now: 1_000_000, toFake: ["Date"] });
+		websocketService.bans = () => [
+			{ ip: "1.1.1.1", until: 1_060_000 },
+			{ ip: "2.2.2.2", until: 1_000_500 },
+		];
+
+		assert.equal(disposer.bannedPeers(), [
+			{ ip: "1.1.1.1", timeout: 60_000 },
+			{ ip: "2.2.2.2", timeout: 500 },
+		]);
+	});
+
+	it("#bannedPeers - should list nothing while nobody is banned", ({ disposer }) => {
+		assert.equal(disposer.bannedPeers(), []);
+	});
 });

@@ -119,6 +119,25 @@ describe<{
 		);
 	});
 
+	it("should report a peer we only sent to, or that only sent to us, with nothing on the other side", ({
+		statistic,
+	}) => {
+		statistic.addEmit("1.2.3.4", "getBlocks", emit(10));
+		statistic.addPing("5.6.7.8", "getStatus", ping(20));
+
+		const peers = statistic.getPeerStatistics();
+		const asked = peers.find((peer) => peer.ip === "1.2.3.4");
+		const asking = peers.find((peer) => peer.ip === "5.6.7.8");
+
+		assert.equal(peers.length, 2);
+		assert.equal(asked?.emits.count, 1);
+		assert.equal(asked?.pings.count, 0);
+		assert.equal(asked?.pings.endpoints, []);
+		assert.equal(asking?.pings.count, 1);
+		assert.equal(asking?.emits.count, 0);
+		assert.equal(asking?.emits.endpoints, []);
+	});
+
 	it("should keep emits and pings separate", ({ statistic }) => {
 		statistic.addEmit("1.2.3.4", "getBlocks", emit(10));
 		statistic.addPing("1.2.3.4", "getStatus", ping(20));

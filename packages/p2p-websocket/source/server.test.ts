@@ -1,0 +1,178 @@
+import { Identifiers } from "@mainsail/constants";
+import { Application } from "@mainsail/kernel";
+import { describe } from "@mainsail/test-runner";
+import { once } from "node:events";
+import { createServer, get, type IncomingMessage, type Server as HttpServer } from "node:http";
+import type { AddressInfo } from "node:net";
+
+import { CloseReason } from "./enums.js";
+import { Server } from "./server.js";
+
+describe<{
+	app: Application;
+	server: Server;
+	listener: any;
+	repository: any;
+	settings: { hostname: string; port: number };
+	logged: string[];
+	calls: string[];
+	// The HTTP server the server under test created and handed to the listener.
+	http: () => HttpServer;
+}>("Server", ({ it, assert, beforeEach, afterEach, stub, nock }) => {
+	beforeEach((context) => {
+		let http!: HttpServer;
+		context.http = () => http;
+		context.calls = [];
+		context.logged = [];
+		// Port 0 lets the system pick a free one.
+		context.settings = { hostname: "127.0.0.1", port: 0 };
+		context.listener = {
+			initialize: (server: HttpServer) => (http = server),
+			start: () => context.calls.push("listener.start"),
+			stop: async () => void context.calls.push("listener.stop"),
+		};
+		context.repository = { all: () => [] };
+
+		context.app = new Application();
+		context.app.bind(Identifiers.Services.Log.Service).toConstantValue({
+			info: (message: string) => context.logged.push(message),
+		});
+		context.app
+			.bind(Identifiers.ServiceProvider.Configuration)
+			.toConstantValue({
+				getRequired: (key: string) =>
+					key === "server.hostname" ? context.settings.hostname : context.settings.port,
+			})
+			.whenTagged("plugin", "p2p-websocket");
+		context.app.bind(Identifiers.P2P.WebSocket.Listener).toConstantValue(context.listener);
+		context.app.bind(Identifiers.P2P.WebSocket.Connection.Repository).toConstantValue(context.repository);
+
+		context.server = context.app.resolve(Server);
+
+		nock.enableNetConnect("127.0.0.1");
+	});
+
+	afterEach(({ http }) => {
+		nock.disableNetConnect();
+		http()?.close();
+	});
+
+	it("#initialize - should hand the listener the server it accepts upgrades on", ({ server, http }) => {
+		server.initialize();
+
+		assert.defined(http());
+		assert.false(http().listening);
+	});
+
+	it("#boot - should start the listener and then listen on the configured address", async ({
+		server,
+		http,
+		calls,
+		logged,
+	}) => {
+		server.initialize();
+
+		await server.boot();
+
+		assert.equal(calls, ["listener.start"]);
+		assert.true(http().listening);
+		assert.equal((http().address() as AddressInfo).address, "127.0.0.1");
+		assert.equal(logged, ["P2P Server started at 127.0.0.1:0"]);
+	});
+
+	it("should answer a plain HTTP request with 426: only the WebSocket upgrade is served", async ({
+		server,
+		http,
+	}) => {
+		server.initialize();
+		await server.boot();
+		const { port } = http().address() as AddressInfo;
+
+		const [response]: [IncomingMessage] = (await once(get(`http://127.0.0.1:${port}/`), "response")) as any;
+		response.resume();
+
+		assert.equal(response.statusCode, 426);
+		assert.equal(response.headers.upgrade, "websocket");
+		assert.equal(response.headers.connection, "close");
+	});
+
+	it("#boot - should stop the listener and terminate the application when the port cannot be taken", async ({
+		app,
+		server,
+		settings,
+		calls,
+		logged,
+	}) => {
+		const terminated: any[][] = [];
+		stub(app, "terminate").callsFake(async (...parameters) => void terminated.push(parameters));
+
+		const occupier = createServer();
+		occupier.listen(0, "127.0.0.1");
+		await once(occupier, "listening");
+		settings.port = (occupier.address() as AddressInfo).port;
+
+		try {
+			server.initialize();
+			await server.boot();
+		} finally {
+			occupier.close();
+		}
+
+		assert.equal(calls, ["listener.start", "listener.stop"]);
+		assert.equal(terminated.length, 1);
+		assert.equal(terminated[0][0], "Failed to start P2P Server!");
+		assert.equal(terminated[0][1].code, "EADDRINUSE");
+		assert.equal(logged, []);
+	});
+
+	it("#dispose - should stop the listener, close the connections that are left and release the port", async ({
+		server,
+		repository,
+		http,
+		calls,
+		logged,
+	}) => {
+		const closedWith: CloseReason[] = [];
+		repository.all = () => [
+			{ close: async (reason: CloseReason) => void closedWith.push(reason) },
+			{ close: async (reason: CloseReason) => void closedWith.push(reason) },
+		];
+		server.initialize();
+		await server.boot();
+
+		await server.dispose();
+
+		assert.equal(calls, ["listener.start", "listener.stop"]);
+		assert.equal(closedWith, [CloseReason.Shutdown, CloseReason.Shutdown]);
+		assert.false(http().listening);
+		assert.equal(logged, ["P2P Server started at 127.0.0.1:0", "P2P Server stopped at 127.0.0.1:0"]);
+	});
+
+	it("#dispose - should have no port to release for a server that never listened", async ({
+		server,
+		calls,
+		logged,
+	}) => {
+		server.initialize();
+
+		await server.dispose();
+
+		assert.equal(calls, ["listener.stop"]);
+		assert.equal(logged, ["P2P Server stopped at 127.0.0.1:0"]);
+	});
+
+	it("#dispose - should fail the application when stopping fails", async ({ app, server, listener }) => {
+		const failed: any[][] = [];
+		stub(app, "fail").callsFake((...parameters) => void failed.push(parameters));
+		listener.stop = async () => {
+			throw new Error("stuck");
+		};
+		server.initialize();
+
+		await server.dispose();
+
+		assert.equal(failed.length, 1);
+		assert.equal(failed[0][0], "Failed to stop P2P Server!");
+		assert.equal(failed[0][1].message, "stuck");
+	});
+});

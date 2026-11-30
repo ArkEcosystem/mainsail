@@ -176,6 +176,34 @@ describe<{
 		assert.false(downloader.isDownloading());
 	});
 
+	it("#download - should not download a full round again while it is being downloaded, but a later one", ({
+		downloader,
+		peer,
+	}) => {
+		stub(cryptoConfiguration, "getMilestone").returnValue({ roundValidators: 5 });
+		peer.header.round = 1;
+		peer.header.validatorsSignedPrevote = [true, true, false, false, false];
+		peer.header.validatorsSignedPrecommit = [false, false, false, false, false];
+		const another = { ...peer, header: { ...peer.header }, ip: "1.2.3.5" };
+		const later = { ...peer, header: { ...peer.header, round: 2 }, ip: "1.2.3.6" };
+
+		const getMessages = stub(communicator, "getMessages").returnValue(new Promise(() => {}));
+
+		downloader.download(peer);
+		downloader.download(peer);
+		downloader.download(another);
+		getMessages.calledOnce();
+
+		downloader.download(later);
+		getMessages.calledTimes(2);
+		assert.equal(getMessages.getCallArgs(1)[0], later);
+		assert.equal(getMessages.getCallArgs(1)[1].round, 2);
+
+		// Round 2 is on its way now: nobody is asked for round 1 any more.
+		downloader.download(another);
+		getMessages.calledTimes(2);
+	});
+
 	it("#download - should download a full round advertised by a blocking minority of precommits", ({
 		downloader,
 		peer,

@@ -93,6 +93,8 @@ export class RequestQueue {
 	}
 
 	#dequeue(path: string): void {
+		// A path is queued before it is dequeued, so the fallback is never taken.
+		/* c8 ignore next */
 		this.#queued.set(path, (this.#queued.get(path) ?? 1) - 1);
 	}
 }
