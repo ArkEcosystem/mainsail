@@ -95,8 +95,8 @@ export class PeerProcessor {
 		this.peerDisposer.disposePeer(ip);
 	}
 
-	// A peer leaves the pending list in two ways only: it becomes active here, or its connection closes
-	// and the close listener disposes it. A known peer (a seed, or one that was active before) stays known
+	// A peer leaves the pending list in two ways only: it becomes active here, or its connection fails or
+	// closes and the disposer takes it off. A known peer (a seed, or one that was active before) stays known
 	// while it is pending, so a failed verification costs it only the pending entry and the service loop
 	// dials it again; an address seen for the first time is dropped. A ban removes the peer from every list.
 	async #verifyPeer(peer: Peer, connection: Interfaces.Connection): Promise<void> {

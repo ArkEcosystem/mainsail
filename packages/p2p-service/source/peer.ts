@@ -7,6 +7,8 @@ import { assert, IpAddress } from "@mainsail/utils";
 
 import type { Peer as PeerInterface } from "./interfaces/index.js";
 
+import { constants } from "./constants.js";
+
 @injectable()
 export class Peer implements PeerInterface {
 	@inject(Identifiers.Services.EventDispatcher.Service)
@@ -31,6 +33,7 @@ export class Peer implements PeerInterface {
 	public lastHeaderAt = 0;
 
 	#header: Contracts.P2PService.HeaderData | undefined;
+	#lastFailedDownloadAt = 0;
 
 	public init(ip: string, port: number): Peer {
 		this.ip = ip;
@@ -74,6 +77,16 @@ export class Peer implements PeerInterface {
 
 	public setLatency(latency: number): void {
 		this.latency = latency;
+	}
+
+	// See FAILED_DOWNLOAD_COOLDOWN: the downloaders note a failed download here and pass over a peer
+	// with a fresh note, whether a header of its own or a retry would have chosen it.
+	public recordFailedDownload(): void {
+		this.#lastFailedDownloadAt = Date.now();
+	}
+
+	public hasFailedDownloadRecently(): boolean {
+		return Date.now() - this.#lastFailedDownloadAt < constants.FAILED_DOWNLOAD_COOLDOWN;
 	}
 
 	public toBroadcast(): Contracts.P2PService.PeerBroadcast {

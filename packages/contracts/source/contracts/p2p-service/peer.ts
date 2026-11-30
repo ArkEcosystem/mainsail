@@ -19,6 +19,10 @@ export interface Peer {
 
 	setLatency(latency: number): void;
 
+	// A peer whose download failed is left alone by the downloaders for a while.
+	recordFailedDownload(): void;
+	hasFailedDownloadRecently(): boolean;
+
 	toBroadcast(): PeerBroadcast;
 	toData(): PeerData;
 }
