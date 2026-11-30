@@ -209,26 +209,6 @@ describe<{
 		assert.false(peerRepository.hasKnownPeer("176.165.66.55"));
 	});
 
-	it("#getSameSubnetPeers - should get the peers within same subnet of provided ip", ({
-		peerRepository: peerRepository,
-		app,
-	}) => {
-		const peers = [
-			app.resolve(Peer).init("176.165.66.55", 4000),
-			app.resolve(Peer).init("176.165.66.33", 4000),
-			app.resolve(Peer).init("176.165.22.11", 4000),
-			app.resolve(Peer).init("2001:3984:3989::104", 4000),
-		];
-
-		for (const peer of peers) {
-			peerRepository.setActivePeer(peer);
-		}
-
-		assert.equal(peerRepository.getSameSubnetPeers("176.165.66.10").length, 2);
-		assert.equal(peerRepository.getSameSubnetPeers("176.165.22.99").length, 1);
-		assert.equal(peerRepository.getSameSubnetPeers("176.165.23.10").length, 0);
-	});
-
 	it("#getPeer - should return the peer from whichever list holds it", ({ peerRepository, app }) => {
 		const active = app.resolve(Peer).init("176.165.66.55", 4000);
 		const pending = app.resolve(Peer).init("176.165.44.33", 4000);

@@ -242,6 +242,7 @@ export const Identifiers = {
 			Connection: {
 				Factory: Symbol("P2P<WebSocket.Connection.Factory>"),
 				Repository: Symbol("P2P<WebSocket.Connection.Repository>"),
+				SubnetLimitExemption: Symbol("P2P<WebSocket.Connection.SubnetLimitExemption>"),
 				Verifiers: Symbol("P2P<WebSocket.Connection.Verifiers>"),
 			},
 			Dialer: Symbol("P2P<WebSocket.Dialer>"),

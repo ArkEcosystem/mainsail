@@ -17,3 +17,4 @@ export * from "./sender.js";
 export * from "./server.js";
 export * from "./service-provider.js";
 export * from "./service.js";
+export * from "./subnet-limit-verifier.js";

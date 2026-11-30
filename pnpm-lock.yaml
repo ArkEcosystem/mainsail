@@ -2718,9 +2718,6 @@ importers:
       fs-extra:
         specifier: 11.4.0
         version: 11.4.0
-      ipaddr.js:
-        specifier: 2.5.0
-        version: 2.5.0
       joi:
         specifier: 18.2.5
         version: 18.2.5

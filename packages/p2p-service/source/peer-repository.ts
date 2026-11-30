@@ -2,8 +2,7 @@ import type { Contracts } from "@mainsail/contracts";
 
 import { Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
-import { assert, IpAddress } from "@mainsail/utils";
-import ipaddr from "ipaddr.js";
+import { assert } from "@mainsail/utils";
 
 @injectable()
 export class PeerRepository implements Contracts.P2PService.PeerRepository {
@@ -114,16 +113,6 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 		return this.getActivePeers().length >= this.configuration.getRequired<number>("minimumNetworkReach");
 	}
 
-	public getSameSubnetPeers(peerIp: string): Contracts.P2PService.Peer[] {
-		return this.getActivePeers().filter((peer) => {
-			if (!IpAddress.isIPv6Address(peer.ip) && !IpAddress.isIPv6Address(peerIp)) {
-				return this.#networkAddress(peer.ip) === this.#networkAddress(peerIp);
-			}
-
-			return false;
-		});
-	}
-
 	// Takes the peer off the active list and announces that; returns it, or nothing if it was not active.
 	#forgetActivePeer(ip: string): Contracts.P2PService.Peer | undefined {
 		const peer = this.#peers.get(ip);
@@ -135,9 +124,5 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 		}
 
 		return peer;
-	}
-
-	#networkAddress(ip: string): string {
-		return ipaddr.IPv4.networkAddressFromCIDR(`${ip}/24`).toString();
 	}
 }
