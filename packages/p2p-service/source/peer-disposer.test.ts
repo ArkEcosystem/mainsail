@@ -116,14 +116,18 @@ describe<{
 		fakeTimers.restore();
 	});
 
-	it("#banPeer - should still tear the connection down and forget the peer without a ban time", ({
+	it("#banPeer - should turn the peer out and announce it, as a ban that ends now, without a ban time", ({
 		disposer,
 		repository,
 		websocketService,
 		configuration,
 		events,
 	}) => {
+		const fakeTimers = clock({ now: 1_000_000, toFake: ["Date"] });
 		configuration.getRequired = () => 0;
+		const peer = makePeer("1.1.1.1", "0.0.1");
+		repository.hasPeer = () => true;
+		repository.getPeer = () => peer;
 		const ban = spy(websocketService, "ban");
 		const terminate = spy(websocketService, "terminate");
 		const removePeer = spy(repository, "removePeer");
@@ -131,10 +135,33 @@ describe<{
 
 		disposer.banPeer("1.1.1.1", new Error("bad block"));
 
+		// The address is on no ban list and may come back at once.
 		ban.neverCalled();
 		terminate.calledWith("1.1.1.1");
 		removePeer.calledWith("1.1.1.1");
-		// The address is only disconnected and may come back at once: that is no ban.
+		dispatch.calledOnce();
+		dispatch.calledWith(Events.PeerEvent.Banned, {
+			peer: peer.toData(),
+			reason: "bad block",
+			until: fakeTimers.now,
+		});
+	});
+
+	it("#banPeer - should not announce an address again that it no longer holds a peer for, without a ban time", ({
+		disposer,
+		configuration,
+		websocketService,
+		events,
+	}) => {
+		// Several failures of one peer often arrive together. With a ban time the ban list stops the second
+		// one; without it the peer is gone after the first.
+		configuration.getRequired = () => 0;
+		const terminate = spy(websocketService, "terminate");
+		const dispatch = spy(events, "dispatch");
+
+		disposer.banPeer("1.1.1.1", new Error("bad block"));
+
+		terminate.calledWith("1.1.1.1");
 		dispatch.neverCalled();
 	});
 
