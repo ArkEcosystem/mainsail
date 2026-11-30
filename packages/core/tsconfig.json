@@ -124,9 +124,6 @@
 			"path": "../networking-ntp"
 		},
 		{
-			"path": "../p2p"
-		},
-		{
 			"path": "../p2p-api-nodes"
 		},
 		{
