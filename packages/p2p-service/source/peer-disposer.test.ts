@@ -45,7 +45,7 @@ describe<{
 		context.disposer = app.resolve(PeerDisposer);
 	});
 
-	it("#banPeer - should ignore a failure of the connection itself", ({
+	it("#banPeer - should take the peer off the active list at once, without a ban, when its connection failed", ({
 		disposer,
 		repository,
 		websocketService,
@@ -53,16 +53,49 @@ describe<{
 	}) => {
 		const ban = spy(websocketService, "ban");
 		const disconnect = spy(websocketService, "disconnect");
+		const terminate = spy(websocketService, "terminate");
 		const demotePeer = spy(repository, "demotePeer");
+		const removePeer = spy(repository, "removePeer");
 		const dispatch = spy(events, "dispatch");
 
-		for (const reason of [CloseReason.LocalClose, CloseReason.RequestTimeout, CloseReason.HeartbeatTimeout]) {
+		const reasons = [
+			CloseReason.LocalClose,
+			CloseReason.RemoteClose,
+			CloseReason.RequestTimeout,
+			CloseReason.HeartbeatTimeout,
+			CloseReason.NotOpen,
+		];
+		for (const reason of reasons) {
 			disposer.banPeer("1.1.1.1", new ConnectionError(reason, "gone"));
 		}
 
+		// Not when the close arrives: whoever turns to another peer next must not get this one again.
+		demotePeer.calledTimes(reasons.length);
+		demotePeer.calledWith("1.1.1.1");
+		// The transport is already closing the connection, and the peer stays known.
 		ban.neverCalled();
 		disconnect.neverCalled();
+		terminate.neverCalled();
+		removePeer.neverCalled();
+		dispatch.neverCalled();
+	});
+
+	it("#banPeer - should leave a peer alone that our own request queue had no room for", ({
+		disposer,
+		repository,
+		websocketService,
+		events,
+	}) => {
+		const ban = spy(websocketService, "ban");
+		const demotePeer = spy(repository, "demotePeer");
+		const removePeer = spy(repository, "removePeer");
+		const dispatch = spy(events, "dispatch");
+
+		disposer.banPeer("1.1.1.1", new ConnectionError(CloseReason.RequestQueueFull, "64 requests already queued"));
+
+		ban.neverCalled();
 		demotePeer.neverCalled();
+		removePeer.neverCalled();
 		dispatch.neverCalled();
 	});
 

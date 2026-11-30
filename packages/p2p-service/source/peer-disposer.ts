@@ -28,12 +28,18 @@ export class PeerDisposer implements Contracts.P2PService.PeerDisposer {
 	private readonly logger!: Contracts.Kernel.Logger;
 
 	// The ban list of the transport is the single record of bans; it also refuses banned sockets.
-	// A failure of the connection itself is not the peer's doing and the transport has already closed
-	// the connection, which disposes the peer through the close listener; only other errors ban.
-	// The connection is torn down either way: without a ban time the address may come back at once, but
-	// a peer that is in no list must not keep a connection.
+	// A failure of the connection itself is not the peer's doing and costs it no ban. The transport is
+	// already closing that connection, but the close arrives later; the peer leaves the active list here
+	// and now, because a caller that turns to another peer must not be handed this one again. A request
+	// our own queue had no room for says nothing about the peer or its connection and changes nothing.
+	// For any other error the connection is torn down: without a ban time the address may come back at
+	// once, but a peer that is in no list must not keep a connection.
 	public banPeer(ip: string, error: Error): void {
 		if (error instanceof ConnectionError) {
+			if (error.reason !== CloseReason.RequestQueueFull) {
+				this.repository.demotePeer(ip);
+			}
+
 			return;
 		}
 
