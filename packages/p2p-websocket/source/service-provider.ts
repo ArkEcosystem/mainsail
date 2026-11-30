@@ -13,6 +13,7 @@ import { ConnectionLimitVerifier } from "./connection-limit-verifier.js";
 import { ConnectionRepository } from "./connection-repository.js";
 import { Connection } from "./connection.js";
 import { Dialer } from "./dialer.js";
+import { IpVerifier } from "./ip-verifier.js";
 import { Listener } from "./listener.js";
 import { Logger } from "./logger.js";
 import { ReceiveCodecMiddleware, RequestLimitMiddleware, SendCodecMiddleware } from "./middleware/index.js";
@@ -33,6 +34,7 @@ export class ServiceProvider extends Providers.ServiceProvider {
 		// Verifiers run in this order at accept time: the cheapest, most definitive check first. The ban list
 		// and the repository are bound under their own identifiers because others use them too.
 		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).to(AddressFamilyVerifier).inSingletonScope();
+		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).to(IpVerifier).inSingletonScope();
 		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).toService(Identifiers.P2P.WebSocket.BanList);
 		this.app
 			.bind(Identifiers.P2P.WebSocket.Connection.Verifiers)
@@ -68,6 +70,7 @@ export class ServiceProvider extends Providers.ServiceProvider {
 
 	public configSchema(): Joi.AnySchema {
 		return Joi.object({
+			blacklist: Joi.array().items(Joi.string()).required(),
 			logger: Joi.object({
 				enabled: Joi.bool().required(),
 			}).required(),
@@ -81,6 +84,7 @@ export class ServiceProvider extends Providers.ServiceProvider {
 				maxSameSubnetConnections: Joi.number().integer().min(0).required(),
 				port: Joi.number().integer().min(1).max(65_535).required(),
 			}).required(),
+			whitelist: Joi.array().items(Joi.string()).required(),
 		}).unknown(true);
 	}
 }

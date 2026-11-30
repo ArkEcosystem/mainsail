@@ -2,6 +2,8 @@ import { EnvironmentVariables } from "@mainsail/constants";
 import { Environment } from "@mainsail/kernel";
 
 export const defaults = {
+	// Addresses we never connect with; `*` stands for any run of characters, as in "178.165.*".
+	blacklist: [],
 	logger: {
 		// Transport-level logging (connections accepted, rejected and closed). Off unless debugging.
 		enabled: Environment.isTrue(EnvironmentVariables.MAINSAIL_P2P_WEBSOCKET_LOGGER_ENABLED),
@@ -19,4 +21,6 @@ export const defaults = {
 		maxSameSubnetConnections: Environment.get(EnvironmentVariables.MAINSAIL_P2P_MAX_PEERS_SAME_SUBNET, 5),
 		port: Environment.get(EnvironmentVariables.MAINSAIL_P2P_PORT, 4002),
 	},
+	// The only addresses we connect with, written like the blacklist; by default every address.
+	whitelist: ["*"],
 };
