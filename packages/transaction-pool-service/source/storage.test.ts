@@ -130,6 +130,14 @@ describe<{
 		assert.equal([...storage.getAllTransactions()], [first, second, next]);
 	});
 
+	it("getAllTransactions - should return the highest stored nonce unchanged", ({ storage }) => {
+		const transaction = makeStoredTransaction(sender1, maxStoredNonce);
+		storage.addTransaction(transaction);
+
+		assert.equal([...storage.getAllTransactions()], [transaction]);
+		assert.equal([...storage.getOldTransactions(100)], [transaction]);
+	});
+
 	it("getOldTransactions - should return only old transactions", ({ storage }) => {
 		storage.addTransaction(storedTransaction1);
 		storage.addTransaction(storedTransaction2);
@@ -148,14 +156,6 @@ describe<{
 		storage.addTransaction(storedTransaction1);
 
 		assert.throws(() => storage.addTransaction(storedTransaction1), "UNIQUE constraint failed");
-	});
-
-	it("getAllTransactions - should return the highest stored nonce unchanged", ({ storage }) => {
-		const transaction = makeStoredTransaction(sender1, maxStoredNonce);
-		storage.addTransaction(transaction);
-
-		assert.equal([...storage.getAllTransactions()], [transaction]);
-		assert.equal([...storage.getOldTransactions(100)], [transaction]);
 	});
 
 	it("addTransaction - should reject a nonce above the safe integer range", ({ storage }) => {
