@@ -11,6 +11,12 @@ export const constants = {
 	// active.
 	DIAL_SPACING: 10_000,
 
+	// A peer whose download failed is not asked for blocks, messages or a proposal for this long. A
+	// failed download is retried with another peer at once; without the pause the retry could return to
+	// a peer that fails the same way straight away, and such peers could pass a download back and forth
+	// without the node ever getting to anything else.
+	FAILED_DOWNLOAD_COOLDOWN: 1000,
+
 	// A peer whose header we last received this many block times ago is asked for its status, this many
 	// peers per turn of the service loop. On a live network no header gets that old: every exchange with
 	// a peer carries one, and there are several per block.

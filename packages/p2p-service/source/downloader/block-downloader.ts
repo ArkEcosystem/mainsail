@@ -58,6 +58,7 @@ export class BlockDownloader implements Contracts.P2PService.Downloader {
 
 	public download(peer: Contracts.P2PService.Peer): void {
 		if (
+			peer.hasFailedDownloadRecently() ||
 			peer.header.blockNumber - 1 <= this.#getLastRequestedBlockNumber() ||
 			this.#downloadJobs.length >= constants.MAX_DOWNLOAD_BLOCKS_JOBS
 		) {
@@ -241,6 +242,7 @@ export class BlockDownloader implements Contracts.P2PService.Downloader {
 			} from ${job.peer.ip}. ${error.message}`,
 			"p2p",
 		);
+		job.peer.recordFailedDownload();
 		this.peerDisposer.banPeer(job.peer.ip, error);
 
 		this.#replayJob(job);
@@ -281,7 +283,9 @@ export class BlockDownloader implements Contracts.P2PService.Downloader {
 		// keep its exact range so the requested ranges stay contiguous.
 		const requiredBlockNumber = isSoleJob ? blockNumberFrom : Math.max(blockNumberFrom, job.blockNumberTo);
 
-		const peers = this.repository.getActivePeers().filter((peer) => peer.header.blockNumber > requiredBlockNumber);
+		const peers = this.repository
+			.getActivePeers()
+			.filter((peer) => !peer.hasFailedDownloadRecently() && peer.header.blockNumber > requiredBlockNumber);
 
 		if (peers.length === 0) {
 			// Remove higher jobs, because peer is no longer available
