@@ -143,7 +143,7 @@ describe<{
 			// Nested server configuration wins over the top-level port.
 			{
 				configuration: { enabled: true, port: 4000, server: { enabled: true, port: 4102 } },
-				name: "@mainsail/p2p",
+				name: "@mainsail/p2p-websocket",
 			},
 			// No nested server -> top-level port.
 			{ configuration: { enabled: true, port: 5432 }, name: "@mainsail/api-database" },
@@ -175,7 +175,7 @@ describe<{
 		assert.equal(data.ports, {
 			"@mainsail/api-database": 5432,
 			"@mainsail/api-http": 4003,
-			"@mainsail/p2p": 4102,
+			"@mainsail/p2p-websocket": 4102,
 			"@mainsail/webhooks": 4004,
 		});
 	});

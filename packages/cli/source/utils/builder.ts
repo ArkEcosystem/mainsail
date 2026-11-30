@@ -20,22 +20,4 @@ export const Builder = {
 
 		return app;
 	},
-	buildPeerFlags(flags: Contracts.Cli.AnyObject): {
-		disableDiscovery: boolean;
-		ignoreMinimumNetworkReach: boolean;
-		skipDiscovery: boolean;
-	} {
-		const config = {
-			disableDiscovery: flags.disableDiscovery as boolean,
-			ignoreMinimumNetworkReach: flags.ignoreMinimumNetworkReach as boolean,
-			skipDiscovery: flags.skipDiscovery as boolean,
-		};
-
-		if (flags.launchMode === "seed") {
-			config.skipDiscovery = true;
-			config.ignoreMinimumNetworkReach = true;
-		}
-
-		return config;
-	},
 };

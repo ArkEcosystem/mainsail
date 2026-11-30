@@ -24,29 +24,3 @@ describe("buildApplication", ({ it, stub }) => {
 		spyBoot.neverCalled();
 	});
 });
-
-describe("buildPeerFlags", ({ it, assert }) => {
-	it("should build the configuration object", () => {
-		const flags = {
-			disableDiscovery: "disableDiscovery",
-			ignoreMinimumNetworkReach: "ignoreMinimumNetworkReach",
-			skipDiscovery: "skipDiscovery",
-		};
-
-		assert.equal(Builder.buildPeerFlags(flags), flags);
-	});
-
-	it("should handle seed mode", () => {
-		const flags = {
-			disableDiscovery: "disableDiscovery",
-			ignoreMinimumNetworkReach: "ignoreMinimumNetworkReach",
-			skipDiscovery: "skipDiscovery",
-		};
-
-		assert.equal(Builder.buildPeerFlags({ ...flags, launchMode: "seed" }), {
-			...flags,
-			ignoreMinimumNetworkReach: true,
-			skipDiscovery: true,
-		});
-	});
-});

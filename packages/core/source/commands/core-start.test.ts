@@ -8,8 +8,7 @@ describe<{
 	cli: Console;
 	processManager: Services.ProcessManager;
 }>("CoreStartCommand", ({ beforeEach, afterAll, it, assert, stub, match }) => {
-	const defaultArgs =
-		"core:run --network='devnet' --token='ark' --v=0 --env='production' --disableDiscovery=false --skipDiscovery=false --ignoreMinimumNetworkReach=false --skipPrompts=false";
+	const defaultArgs = "core:run --network='devnet' --token='ark' --v=0 --env='production' --skipPrompts=false";
 
 	beforeEach((context) => {
 		process.env.MAINSAIL_PATH_CONFIG = dirSync().name;
@@ -130,18 +129,5 @@ describe<{
 		// the default "=false" rendering so a dropped flag cannot satisfy this assertion.
 		assert.true(options.args.includes("--skipPrompts"));
 		assert.false(options.args.includes("--skipPrompts=false"));
-	});
-
-	it("should pass the discovery flags through to the core:run args", async ({ processManager, cli }) => {
-		const spyStart = stub(processManager, "start");
-
-		await cli.withFlags({ disableDiscovery: true, skipDiscovery: true }).execute(Command);
-
-		const [options] = spyStart.getCallArgs(0);
-		assert.true(options.args.includes("--disableDiscovery"));
-		assert.false(options.args.includes("--disableDiscovery=false"));
-		assert.true(options.args.includes("--skipDiscovery"));
-		assert.false(options.args.includes("--skipDiscovery=false"));
-		assert.true(options.args.includes("--ignoreMinimumNetworkReach=false"));
 	});
 });
