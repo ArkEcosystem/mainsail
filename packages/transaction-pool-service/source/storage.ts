@@ -2,8 +2,20 @@ import type { Contracts } from "@mainsail/contracts";
 
 import { Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
+import { TransactionNonceTooHighError } from "@mainsail/exceptions";
 import BetterSqlite3 from "better-sqlite3";
 import { ensureFileSync } from "fs-extra/esm";
+
+// SQLite returns integers as numbers, which are exact up to this limit. No account reaches a higher nonce,
+// so a transaction above the limit could never be applied and is rejected instead of stored.
+const MAX_STORED_NONCE = BigInt(Number.MAX_SAFE_INTEGER);
+
+type StoredRow = Omit<Contracts.TransactionPool.StoredTransaction, "nonce"> & { nonce: number };
+
+const toStoredTransaction = (row: StoredRow): Contracts.TransactionPool.StoredTransaction => ({
+	...row,
+	nonce: BigInt(row.nonce),
+});
 
 @injectable()
 export class Storage implements Contracts.TransactionPool.Storage {
@@ -14,8 +26,8 @@ export class Storage implements Contracts.TransactionPool.Storage {
 	#database!: BetterSqlite3.Database;
 	#addTransactionStatement!: BetterSqlite3.Statement<Contracts.TransactionPool.StoredTransaction>;
 	#hasTransactionStatement!: BetterSqlite3.Statement<{ hash: string }>;
-	#getAllTransactionsStatement!: BetterSqlite3.Statement;
-	#getOldTransactionsStatement!: BetterSqlite3.Statement<{ blockNumber: number; limit: number }>;
+	#getAllTransactionsStatement!: BetterSqlite3.Statement<[], StoredRow>;
+	#getOldTransactionsStatement!: BetterSqlite3.Statement<{ blockNumber: number; limit: number }, StoredRow>;
 	#removeTransactionStatement!: BetterSqlite3.Statement<{ hash: string }>;
 	#removeTransactionsTransaction!: BetterSqlite3.Transaction<(hashes: string[]) => void>;
 	#flushStatement!: BetterSqlite3.Statement;
@@ -30,7 +42,7 @@ export class Storage implements Contracts.TransactionPool.Storage {
 			this.#database = new BetterSqlite3(filename);
 		}
 
-		const table = "pool_20201204";
+		const table = "pool_20261130";
 		this.#database.exec(`
             PRAGMA journal_mode = WAL;
 
@@ -41,6 +53,7 @@ export class Storage implements Contracts.TransactionPool.Storage {
                 blockNumber        INTEGER      NOT NULL,
                 hash               VARCHAR(64)  NOT NULL,
                 senderPublicKey    VARCHAR(66)  NOT NULL,
+                nonce              INTEGER      NOT NULL,
                 serialized         BLOB         NOT NULL
             );
 
@@ -49,19 +62,20 @@ export class Storage implements Contracts.TransactionPool.Storage {
         `);
 
 		this.#addTransactionStatement = this.#database.prepare(
-			`INSERT INTO ${table} (blockNumber, hash, senderPublicKey, serialized) VALUES (:blockNumber, :hash, :senderPublicKey, :serialized)`,
+			`INSERT INTO ${table} (blockNumber, hash, senderPublicKey, nonce, serialized) VALUES (:blockNumber, :hash, :senderPublicKey, :nonce, :serialized)`,
 		);
 
 		this.#hasTransactionStatement = this.#database
 			.prepare(`SELECT COUNT(*) FROM ${table} WHERE hash = :hash`)
 			.pluck(true);
 
-		this.#getAllTransactionsStatement = this.#database.prepare(
-			`SELECT blockNumber, hash, senderPublicKey, serialized FROM ${table} ORDER BY n`,
+
+		this.#getAllTransactionsStatement = this.#database.prepare<[], StoredRow>(
+			`SELECT blockNumber, hash, nonce, senderPublicKey, serialized FROM ${table} ORDER BY MIN(n) OVER (PARTITION BY senderPublicKey), nonce, n`,
 		);
 
-		this.#getOldTransactionsStatement = this.#database.prepare(
-			`SELECT blockNumber, hash, senderPublicKey, serialized FROM ${table} WHERE blockNumber <= :blockNumber ORDER BY n DESC LIMIT :limit`,
+		this.#getOldTransactionsStatement = this.#database.prepare<{ blockNumber: number; limit: number }, StoredRow>(
+			`SELECT blockNumber, hash, nonce, senderPublicKey, serialized FROM ${table} WHERE blockNumber <= :blockNumber ORDER BY n DESC LIMIT :limit`,
 		);
 
 		this.#removeTransactionStatement = this.#database.prepare(`DELETE FROM ${table} WHERE hash = :hash`);
@@ -79,6 +93,10 @@ export class Storage implements Contracts.TransactionPool.Storage {
 	}
 
 	public addTransaction(storedTransaction: Contracts.TransactionPool.StoredTransaction): void {
+		if (storedTransaction.nonce > MAX_STORED_NONCE) {
+			throw new TransactionNonceTooHighError(storedTransaction, MAX_STORED_NONCE);
+		}
+
 		this.#addTransactionStatement.run(storedTransaction);
 	}
 
@@ -87,17 +105,16 @@ export class Storage implements Contracts.TransactionPool.Storage {
 	}
 
 	public getAllTransactions(): Iterable<Contracts.TransactionPool.StoredTransaction> {
-		return this.#getAllTransactionsStatement.all() as Iterable<Contracts.TransactionPool.StoredTransaction>;
+		return this.#getAllTransactionsStatement.all().map((row) => toStoredTransaction(row));
 	}
 
 	public getOldTransactions(
 		blockNumber: number,
 		limit: number = -1,
 	): Iterable<Contracts.TransactionPool.StoredTransaction> {
-		return this.#getOldTransactionsStatement.all({
-			blockNumber,
-			limit: limit === -1 ? Number.MAX_SAFE_INTEGER : limit,
-		}) as Iterable<Contracts.TransactionPool.StoredTransaction>;
+		return this.#getOldTransactionsStatement
+			.all({ blockNumber, limit: limit === -1 ? Number.MAX_SAFE_INTEGER : limit })
+			.map((row) => toStoredTransaction(row));
 	}
 
 	public removeTransaction(hash: string): void {

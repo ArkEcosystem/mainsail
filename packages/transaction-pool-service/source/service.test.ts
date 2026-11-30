@@ -3,6 +3,7 @@ import {
 	PoolError,
 	TransactionAlreadyInPoolError,
 	TransactionFeeTooLowError,
+	TransactionNonceTooHighError,
 	TransactionPoolFullError,
 } from "@mainsail/exceptions";
 import { Application } from "@mainsail/kernel";
@@ -36,6 +37,7 @@ const makeTransaction = (sender: typeof alice, nonce: bigint, gasPrice = 5): any
 const toStoredTransaction = (transaction: any, blockNumber: number) => ({
 	blockNumber,
 	hash: transaction.hash,
+	nonce: transaction.nonce,
 	senderPublicKey: transaction.senderPublicKey,
 	serialized: transaction.serialized,
 });
@@ -403,13 +405,13 @@ describe<{
 		broadcastTransactions.neverCalled();
 	});
 
-	it("addTransaction - should store the transaction with the current block number and add it to the mempool", async ({
+	it("addTransaction - should store the transaction with the current block number and its nonce and add it to the mempool", async ({
 		service,
 		poolTransactions,
 		storage,
 	}) => {
 		const addToStorage = spy(storage, "addTransaction");
-		const transaction = makeTransaction(alice, 0n);
+		const transaction = makeTransaction(alice, 7n);
 
 		await service.addTransaction(transaction);
 
@@ -417,6 +419,7 @@ describe<{
 		addToStorage.calledWith({
 			blockNumber: 100,
 			hash: transaction.hash,
+			nonce: 7n,
 			senderPublicKey: alice.publicKey,
 			serialized: transaction.serialized,
 		});
@@ -453,6 +456,23 @@ describe<{
 		removeBatchFromStorage.neverCalled();
 		addToMempool.neverCalled();
 		dispatch.neverCalled();
+	});
+
+	it("addTransaction - should rethrow a rejection of the storage without adding to the mempool", async ({
+		service,
+		mempool,
+		storage,
+	}) => {
+		const transaction = makeTransaction(alice, 8n);
+		const error = new TransactionNonceTooHighError(transaction, 7n);
+		stub(storage, "addTransaction").callsFake(() => {
+			throw error;
+		});
+		const addToMempool = spy(mempool, "addTransaction");
+
+		await assert.rejects(() => service.addTransaction(transaction), error);
+
+		addToMempool.neverCalled();
 	});
 
 	it("addTransaction - should remove the transaction from storage and dispatch RejectedByPool when the pool rejects", async ({

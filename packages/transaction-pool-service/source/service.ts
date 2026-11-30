@@ -115,6 +115,7 @@ export class Service implements Contracts.TransactionPool.Service {
 			this.storage.addTransaction({
 				blockNumber: this.stateStore.getBlockNumber(),
 				hash: transaction.hash,
+				nonce: transaction.nonce,
 				senderPublicKey: transaction.senderPublicKey,
 				serialized: transaction.serialized,
 			});
