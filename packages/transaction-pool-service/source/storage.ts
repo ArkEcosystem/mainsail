@@ -50,7 +50,7 @@ export class Storage implements Contracts.TransactionPool.Storage {
                 n                  INTEGER      PRIMARY KEY AUTOINCREMENT,
                 blockNumber        INTEGER      NOT NULL,
                 hash               VARCHAR(64)  NOT NULL,
-                senderPublicKey    VARCHAR(66)  NOT NULL,
+                senderAddress      VARCHAR(42)  NOT NULL,
                 nonce              INTEGER      NOT NULL,
                 serialized         BLOB         NOT NULL
             );
@@ -60,7 +60,7 @@ export class Storage implements Contracts.TransactionPool.Storage {
         `);
 
 		this.#addTransactionStatement = this.#database.prepare(
-			`INSERT INTO ${table} (blockNumber, hash, senderPublicKey, nonce, serialized) VALUES (:blockNumber, :hash, :senderPublicKey, :nonce, :serialized)`,
+			`INSERT INTO ${table} (blockNumber, hash, senderAddress, nonce, serialized) VALUES (:blockNumber, :hash, :senderAddress, :nonce, :serialized)`,
 		);
 
 		this.#hasTransactionStatement = this.#database
@@ -68,11 +68,11 @@ export class Storage implements Contracts.TransactionPool.Storage {
 			.pluck(true);
 
 		this.#getAllTransactionsStatement = this.#database.prepare<[], StoredRow>(
-			`SELECT blockNumber, hash, nonce, senderPublicKey, serialized FROM ${table} ORDER BY MIN(n) OVER (PARTITION BY senderPublicKey), nonce, n`,
+			`SELECT blockNumber, hash, nonce, senderAddress, serialized FROM ${table} ORDER BY MIN(n) OVER (PARTITION BY senderAddress), nonce, n`,
 		);
 
 		this.#getOldTransactionsStatement = this.#database.prepare<{ blockNumber: number }, StoredRow>(
-			`SELECT blockNumber, hash, nonce, senderPublicKey, serialized FROM ${table} WHERE blockNumber <= :blockNumber ORDER BY n DESC`,
+			`SELECT blockNumber, hash, nonce, senderAddress, serialized FROM ${table} WHERE blockNumber <= :blockNumber ORDER BY n DESC`,
 		);
 
 		this.#removeTransactionStatement = this.#database.prepare(`DELETE FROM ${table} WHERE hash = :hash`);

@@ -10,10 +10,6 @@ export class Service implements Contracts.TransactionPool.Service {
 	@tagged("plugin", "transaction-pool-service")
 	private readonly pluginConfiguration!: Contracts.Kernel.PluginConfiguration;
 
-	@inject(Identifiers.Cryptography.Identity.Address.Factory)
-	@tagged("type", "wallet")
-	private readonly addressFactory!: Contracts.Crypto.AddressFactory;
-
 	@inject(Identifiers.State.Store)
 	private readonly stateStore!: Contracts.State.Store;
 
@@ -116,7 +112,7 @@ export class Service implements Contracts.TransactionPool.Service {
 				blockNumber: this.stateStore.getBlockNumber(),
 				hash: transaction.hash,
 				nonce: transaction.nonce,
-				senderPublicKey: transaction.senderPublicKey,
+				senderAddress: transaction.from,
 				serialized: transaction.serialized,
 			});
 
@@ -222,11 +218,8 @@ export class Service implements Contracts.TransactionPool.Service {
 		const expiredBlockNumber: number = lastBlockNumber - maxTransactionAge;
 		const removedHashes = new Set<string>();
 
-		for (const { hash, senderPublicKey } of this.storage.getOldTransactions(expiredBlockNumber)) {
-			const removedTransactions = await this.mempool.removeTransaction(
-				await this.addressFactory.fromPublicKey(senderPublicKey),
-				hash,
-			);
+		for (const { hash, senderAddress } of this.storage.getOldTransactions(expiredBlockNumber)) {
+			const removedTransactions = await this.mempool.removeTransaction(senderAddress, hash);
 
 			const removedTransactionHashes = new Set(removedTransactions.map(({ hash }) => hash));
 			removedTransactionHashes.add(hash);

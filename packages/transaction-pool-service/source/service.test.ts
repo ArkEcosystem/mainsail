@@ -11,14 +11,8 @@ import { describe } from "@mainsail/test-runner";
 
 import { Service } from "./service";
 
-const alice = {
-	address: "0x75545540230d5c3BEf023202d23CB74cFA723376",
-	publicKey: "03e0812731df97edc9990d55d919b33294f131b5fd44996266859cfd2514514121",
-};
-const bob = {
-	address: "0xbbe7B35057F3431E001d2b96817e3061B59849c9",
-	publicKey: "02c9b561bc6daa0a89343237e92f4ac75022f260f6371c22a6bbe35dfe839938ec",
-};
+const alice = { address: "0x75545540230d5c3BEf023202d23CB74cFA723376" };
+const bob = { address: "0xbbe7B35057F3431E001d2b96817e3061B59849c9" };
 
 const makeTransaction = (sender: typeof alice, nonce: bigint, gasPrice = 5): any => {
 	const hash = `${sender.address}-${nonce}`;
@@ -28,7 +22,6 @@ const makeTransaction = (sender: typeof alice, nonce: bigint, gasPrice = 5): any
 		gasPrice,
 		hash,
 		nonce,
-		senderPublicKey: sender.publicKey,
 		serialized: Buffer.from(hash),
 		toData: () => ({ hash }),
 	};
@@ -38,7 +31,7 @@ const toStoredTransaction = (transaction: any, blockNumber: number) => ({
 	blockNumber,
 	hash: transaction.hash,
 	nonce: transaction.nonce,
-	senderPublicKey: transaction.senderPublicKey,
+	senderAddress: transaction.from,
 	serialized: transaction.serialized,
 });
 
@@ -143,10 +136,6 @@ describe<{
 		context.app = new Application();
 		context.app.bind(Identifiers.ServiceProvider.Configuration).toConstantValue({
 			getRequired: (key: string) => context.config[key],
-		});
-		context.app.bind(Identifiers.Cryptography.Identity.Address.Factory).toConstantValue({
-			fromPublicKey: async (publicKey: string) =>
-				[alice, bob].find((sender) => sender.publicKey === publicKey)?.address,
 		});
 		context.app.bind(Identifiers.State.Store).toConstantValue(context.stateStore);
 		context.app.bind(Identifiers.TransactionPool.Broadcaster).toConstantValue(context.broadcaster);
@@ -420,7 +409,7 @@ describe<{
 			blockNumber: 100,
 			hash: transaction.hash,
 			nonce: 7n,
-			senderPublicKey: alice.publicKey,
+			senderAddress: alice.address,
 			serialized: transaction.serialized,
 		});
 		assert.equal(poolTransactions, [transaction]);

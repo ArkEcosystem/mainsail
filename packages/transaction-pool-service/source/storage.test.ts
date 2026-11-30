@@ -12,7 +12,7 @@ const storedTransaction1 = {
 	blockNumber: 100,
 	hash: "3a5823fe8f498b2e509974b3939584bd1200ad32fa32bc8a1a778b608f79f780",
 	nonce: 0n,
-	senderPublicKey: "03e0812731df97edc9990d55d919b33294f131b5fd44996266859cfd2514514121",
+	senderAddress: "0x75545540230d5c3BEf023202d23CB74cFA723376",
 	serialized: Buffer.from("first-serialized"),
 };
 
@@ -20,20 +20,20 @@ const storedTransaction2 = {
 	blockNumber: 200,
 	hash: "1c54b0cd259d807f8b8a1afbedc36ffcd1ba2feaed306c6ac958b59644028572",
 	nonce: 0n,
-	senderPublicKey: "02c9b561bc6daa0a89343237e92f4ac75022f260f6371c22a6bbe35dfe839938ec",
+	senderAddress: "0xbbe7B35057F3431E001d2b96817e3061B59849c9",
 	serialized: Buffer.from("second-serialized"),
 };
 
 const maxStoredNonce = BigInt(Number.MAX_SAFE_INTEGER);
 
-const sender1 = storedTransaction1.senderPublicKey;
-const sender2 = storedTransaction2.senderPublicKey;
+const sender1 = storedTransaction1.senderAddress;
+const sender2 = storedTransaction2.senderAddress;
 
-const makeStoredTransaction = (senderPublicKey: string, nonce: bigint, hash = `${senderPublicKey}-${nonce}`) => ({
+const makeStoredTransaction = (senderAddress: string, nonce: bigint, hash = `${senderAddress}-${nonce}`) => ({
 	blockNumber: 100,
 	hash,
 	nonce,
-	senderPublicKey,
+	senderAddress,
 	serialized: Buffer.from(hash),
 });
 

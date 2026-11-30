@@ -2,7 +2,7 @@ export type StoredTransaction = {
 	blockNumber: number;
 	hash: string;
 	nonce: bigint;
-	senderPublicKey: string;
+	senderAddress: string;
 	serialized: Buffer;
 };
 
