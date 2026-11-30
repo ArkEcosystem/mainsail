@@ -13,7 +13,7 @@ export interface RequestStatistic {
 }
 
 // The statistics of one consensus round. "Emits" are the requests we sent, "pings" the requests peers
-// sent to us; the names are kept from @mainsail/p2p because the development API reports them.
+// sent to us; the development API reports them under these names.
 export interface RoundStatistic {
 	height: number;
 	round: number;

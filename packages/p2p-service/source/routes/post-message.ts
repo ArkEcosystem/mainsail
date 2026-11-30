@@ -20,8 +20,8 @@ export const PostMessage: Interfaces.RouteDefinition<Request, Response> = {
 	schema: Schemas.postMessage,
 };
 
-// A message that cannot be read or fails the checks of the consensus costs its sender a ban, as in
-// @mainsail/p2p: an honest peer forwards only what it accepted itself.
+// A message that cannot be read or fails the checks of the consensus costs its sender a ban: an
+// honest peer forwards only what it accepted itself.
 @injectable()
 export class PostMessageRoute implements Interfaces.Route<Request, Response> {
 	@inject(Identifiers.Consensus.Processor.Message)

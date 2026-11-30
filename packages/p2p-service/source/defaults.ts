@@ -1,15 +1,11 @@
 import { EnvironmentVariables } from "@mainsail/constants";
 import { Environment } from "@mainsail/kernel";
 
-// Copied from @mainsail/p2p without the options this package does not read: api nodes, statistics,
-// rate limiting and developmentMode (with its remoteAccess whitelist for internal routes, which the
-// transport has no notion of), and txPoolPort (a peer's transaction pool API is not checked before the
-// peer is accepted; the pool reports the peers it cannot reach). Also gone are disableDiscovery (a
-// whitelist of the seeds does the same), skipPeerStateVerification, ignoreMinimumNetworkReach (a
-// minimumNetworkReach of 0 does the same) and verifyTimeout (nothing ran the slow peer check it was
-// for). The listening address, minimumVersions, whitelist, blacklist and the limit of connections per
-// subnet (once maxSameSubnetPeers) live in the @mainsail/p2p-websocket configuration: the transport
-// decides which addresses and versions it connects with and how many connections it keeps.
+// The settings of the peer layer. The listening address, minimumVersions, whitelist, blacklist and the
+// limits on connections live in the @mainsail/p2p-websocket configuration: the transport decides which
+// addresses and versions it connects with and how many connections it keeps. The API nodes and the
+// statistics have their own packages and settings. A whitelist of the seeds keeps a node among them,
+// and a minimumNetworkReach of 0 lets it run without peers.
 export const defaults = {
 	getBlocksTimeout: 30_000,
 	maxPeersBroadcast: Environment.get(EnvironmentVariables.MAINSAIL_P2P_MAX_PEERS_BROADCAST, 4),
