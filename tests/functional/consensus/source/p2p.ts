@@ -167,17 +167,13 @@ export class P2PRegistry {
 	}
 }
 
-export class Broadcaster implements Contracts.P2P.Broadcaster {
+export class Broadcaster implements Contracts.P2PService.Broadcaster {
 	#p2p: P2PRegistry;
 	#id: number;
 
 	public constructor(id: number, p2p: P2PRegistry) {
 		this.#id = id;
 		this.#p2p = p2p;
-	}
-
-	broadcastTransactions(transactions: Contracts.Crypto.Transaction[]): Promise<void> {
-		throw new Error("Method not implemented.");
 	}
 
 	async broadcastProposal(proposal: Contracts.Crypto.Proposal): Promise<void> {
