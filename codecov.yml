@@ -3,4 +3,5 @@ ignore:
   - "packages/contracts"
   - "packages/utils/benchmark"
   - "packages/configuration-generator/bin"
+  - "packages/p2p-service/protos"
 
