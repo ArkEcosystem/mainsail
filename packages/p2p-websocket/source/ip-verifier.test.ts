@@ -1,14 +1,14 @@
 import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
-import { CloseReason } from "@mainsail/p2p-websocket";
 import { describe } from "@mainsail/test-runner";
 
-import { PeerIpVerifier } from "./peer-ip-verifier";
+import { CloseReason } from "./enums.js";
+import { IpVerifier } from "./ip-verifier.js";
 
 describe<{
-	verifier: PeerIpVerifier;
+	verifier: IpVerifier;
 	configuration: any;
-}>("PeerIpVerifier", ({ it, assert, beforeEach }) => {
+}>("IpVerifier", ({ it, assert, beforeEach }) => {
 	beforeEach((context) => {
 		context.configuration = {
 			getRequired: (key: string) => ({ blacklist: [], whitelist: ["*"] })[key],
@@ -17,9 +17,9 @@ describe<{
 		const app = new Application();
 		app.bind(Identifiers.ServiceProvider.Configuration)
 			.toConstantValue(context.configuration)
-			.whenTagged("plugin", "p2p-service");
+			.whenTagged("plugin", "p2p-websocket");
 
-		context.verifier = app.resolve(PeerIpVerifier);
+		context.verifier = app.resolve(IpVerifier);
 	});
 
 	it("should pass a public address", ({ verifier }) => {

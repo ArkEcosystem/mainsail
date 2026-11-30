@@ -7,14 +7,12 @@ import { Environment } from "@mainsail/kernel";
 // peer is accepted; the pool reports the peers it cannot reach). Also gone are disableDiscovery (a
 // whitelist of the seeds does the same), skipPeerStateVerification, ignoreMinimumNetworkReach (a
 // minimumNetworkReach of 0 does the same) and verifyTimeout (nothing ran the slow peer check it was
-// for). The listening address, minimumVersions and the limit of connections per subnet (once
-// maxSameSubnetPeers) live in the @mainsail/p2p-websocket configuration: the transport decides which
-// versions it connects with and how many connections it keeps.
+// for). The listening address, minimumVersions, whitelist, blacklist and the limit of connections per
+// subnet (once maxSameSubnetPeers) live in the @mainsail/p2p-websocket configuration: the transport
+// decides which addresses and versions it connects with and how many connections it keeps.
 export const defaults = {
-	blacklist: [],
 	getBlocksTimeout: 30_000,
 	maxPeersBroadcast: Environment.get(EnvironmentVariables.MAINSAIL_P2P_MAX_PEERS_BROADCAST, 4),
 	minimumNetworkReach: Environment.get(EnvironmentVariables.MAINSAIL_P2P_MIN_NETWORK_REACH, 20),
 	peerBanTime: Environment.get(EnvironmentVariables.MAINSAIL_P2P_PEER_BAN_TIME, 3),
-	whitelist: ["*"],
 };

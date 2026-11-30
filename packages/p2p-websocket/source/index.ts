@@ -8,6 +8,7 @@ export * from "./dialer.js";
 export * from "./enums.js";
 export * from "./errors.js";
 export * as Interfaces from "./interfaces/index.js";
+export * from "./ip-verifier.js";
 export * from "./listener.js";
 export * from "./logger.js";
 export * from "./message.js";

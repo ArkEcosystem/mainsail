@@ -23,7 +23,6 @@ import {
 import { PeerCommunicator } from "./peer-communicator.js";
 import { PeerDiscoverer } from "./peer-discoverer.js";
 import { PeerDisposer } from "./peer-disposer.js";
-import { PeerIpVerifier } from "./peer-ip-verifier.js";
 import { PeerProcessor } from "./peer-processor.js";
 import { PeerRepository } from "./peer-repository.js";
 import { PeerVerifier } from "./peer-verifier.js";
@@ -55,9 +54,6 @@ export class ServiceProvider extends Providers.ServiceProvider {
 		this.app.bind(Identifiers.P2P.Peer.Verifier).to(PeerVerifier).inSingletonScope();
 		this.app.bind(Identifiers.P2P.Peer.Seeds).to(Seeds).inSingletonScope();
 		this.app.bind(Identifiers.P2P.Peer.DialQueue).to(DialQueue).inSingletonScope();
-		// Also runs on the transport after its own verifiers (ban list, duplicate address), before the handshake.
-		this.app.bind(Identifiers.P2P.Peer.IpVerifier).to(PeerIpVerifier).inSingletonScope();
-		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).toService(Identifiers.P2P.Peer.IpVerifier);
 		// The seeds are connected with however many of them share a subnet.
 		this.app
 			.bind<Interfaces.SubnetLimitExemption>(Identifiers.P2P.WebSocket.Connection.SubnetLimitExemption)
@@ -137,12 +133,10 @@ export class ServiceProvider extends Providers.ServiceProvider {
 	// Mirrors defaults.ts; the listening address is validated by @mainsail/p2p-websocket.
 	public configSchema(): Joi.AnySchema {
 		return Joi.object({
-			blacklist: Joi.array().items(Joi.string()).required(),
 			getBlocksTimeout: Joi.number().integer().min(0).required(),
 			maxPeersBroadcast: Joi.number().integer().min(0).required(),
 			minimumNetworkReach: Joi.number().integer().min(0).required(),
 			peerBanTime: Joi.number().integer().min(0).required(),
-			whitelist: Joi.array().items(Joi.string()).required(),
 		}).unknown(true);
 	}
 }

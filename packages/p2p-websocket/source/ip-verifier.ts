@@ -1,19 +1,20 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces } from "@mainsail/p2p-websocket";
 
 import { Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
-import { CloseReason } from "@mainsail/p2p-websocket";
 import { IpAddress, isBlacklisted, isWhitelisted } from "@mainsail/utils";
 
-// The address rules of @mainsail/p2p (validate-ip plugin and PeerProcessor.validatePeerIp) that are ours
-// to decide, run by the transport before every inbound handshake and every dial. Bans are kept and
-// refused by the transport's own ban list, and the limit of peers per subnet is the transport's too,
-// which counts connections. The old non-discovery mode is gone: a whitelist of the seeds does the same.
+import type { ConnectionVerifier } from "./interfaces/index.js";
+
+import { CloseReason } from "./enums.js";
+
+// The addresses we connect with at all: public ones, on the whitelist and not on the blacklist. Both
+// lists are settings; an address we banned ourselves is kept and refused by the ban list. A whitelist of
+// the seeds alone keeps the node among them.
 @injectable()
-export class PeerIpVerifier implements Interfaces.ConnectionVerifier {
+export class IpVerifier implements ConnectionVerifier {
 	@inject(Identifiers.ServiceProvider.Configuration)
-	@tagged("plugin", "p2p-service")
+	@tagged("plugin", "p2p-websocket")
 	private readonly configuration!: Contracts.Kernel.PluginConfiguration;
 
 	public verify(ip: string): CloseReason | undefined {
