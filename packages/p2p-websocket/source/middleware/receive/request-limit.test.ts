@@ -64,4 +64,33 @@ describe<{
 
 		await limiter.before(context(connection, "echo"));
 	});
+
+	it("should have nothing to release for a connection that closed while its request was handled", async ({
+		limiter,
+	}) => {
+		const connection = makeConnection("1.1.1.1");
+		const first = context(connection, "echo");
+
+		await limiter.before(first);
+		connection.close();
+		await limiter.finally(first);
+
+		// The connection starts from nothing again.
+		await limiter.before(context(connection, "echo"));
+		await limiter.before(context(connection, "echo"));
+		const error = await limiter.before(context(connection, "echo")).catch((error) => error);
+		assert.equal(error.statusCode, 429);
+	});
+
+	it("should not let a release nobody took give the route more than its slots", async ({ limiter }) => {
+		const connection = makeConnection("1.1.1.1");
+
+		await limiter.before(context(connection, "echo"));
+		await limiter.finally(context(connection, "other"));
+
+		await limiter.before(context(connection, "other"));
+		await limiter.before(context(connection, "other"));
+		const error = await limiter.before(context(connection, "other")).catch((error) => error);
+		assert.equal(error.statusCode, 429);
+	});
 });

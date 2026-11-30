@@ -96,4 +96,19 @@ describe<{
 		queue.release("echo");
 		await queue.acquire("echo");
 	});
+
+	it("should not let a release nobody acquired give the route more than its slots", async ({ queue }) => {
+		queue.release("echo");
+
+		await queue.acquire("echo");
+		await queue.acquire("echo");
+
+		let acquired = false;
+		void queue
+			.acquire("echo")
+			.then(() => (acquired = true))
+			.catch(() => {});
+		await settle();
+		assert.false(acquired);
+	});
 });
