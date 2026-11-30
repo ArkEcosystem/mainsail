@@ -30,8 +30,8 @@ export class PeerDisposer implements Contracts.P2PService.PeerDisposer {
 	// The ban list of the transport is the single record of bans; it also refuses banned sockets.
 	// A failure of the connection itself is not the peer's doing and costs it no ban. The transport is
 	// already closing that connection, but the close arrives later; the peer leaves the active list here
-	// and now, because a caller that turns to another peer must not be handed this one again. A request
-	// our own queue had no room for says nothing about the peer or its connection and changes nothing.
+	// and now, so that nobody is handed a peer that can no longer be talked to. A request our own queue
+	// had no room for says nothing about the peer or its connection and changes nothing.
 	// For any other error the connection is torn down: without a ban time the address may come back at
 	// once, but a peer that is in no list must not keep a connection.
 	public banPeer(ip: string, error: Error): void {
