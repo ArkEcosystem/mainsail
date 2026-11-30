@@ -1084,9 +1084,6 @@ importers:
       '@mainsail/networking-ntp':
         specifier: workspace:*
         version: link:../networking-ntp
-      '@mainsail/p2p':
-        specifier: workspace:*
-        version: link:../p2p
       '@mainsail/p2p-api-nodes':
         specifier: workspace:*
         version: link:../p2p-api-nodes
@@ -2536,118 +2533,6 @@ importers:
       '@types/hapi__sntp':
         specifier: 3.1.4
         version: 3.1.4
-      uvu:
-        specifier: 0.5.6
-        version: 0.5.6
-
-  packages/p2p:
-    dependencies:
-      '@hapi/boom':
-        specifier: 10.0.1
-        version: 10.0.1
-      '@hapi/bounce':
-        specifier: 3.0.2
-        version: 3.0.2
-      '@hapi/hapi':
-        specifier: 21.4.14
-        version: 21.4.14
-      '@hapi/hoek':
-        specifier: 11.0.7
-        version: 11.0.7
-      '@hapi/teamwork':
-        specifier: 6.0.1
-        version: 6.0.1
-      '@mainsail/blockchain-utils':
-        specifier: workspace:*
-        version: link:../blockchain-utils
-      '@mainsail/constants':
-        specifier: workspace:*
-        version: link:../constants
-      '@mainsail/container':
-        specifier: workspace:*
-        version: link:../container
-      '@mainsail/exceptions':
-        specifier: workspace:*
-        version: link:../exceptions
-      '@mainsail/kernel':
-        specifier: workspace:*
-        version: link:../kernel
-      '@mainsail/utils':
-        specifier: workspace:*
-        version: link:../utils
-      ajv:
-        specifier: 8.20.0
-        version: 8.20.0
-      dayjs:
-        specifier: 1.11.23
-        version: 1.11.23
-      delay:
-        specifier: 7.0.0
-        version: 7.0.0
-      fs-extra:
-        specifier: 11.4.1
-        version: 11.4.1
-      ipaddr.js:
-        specifier: 2.5.0
-        version: 2.5.0
-      joi:
-        specifier: 18.3.2
-        version: 18.3.2
-      long:
-        specifier: 5.3.2
-        version: 5.3.2
-      protobufjs:
-        specifier: 8.8.1
-        version: 8.8.1
-      rate-limiter-flexible:
-        specifier: 11.6.2
-        version: 11.6.2
-      semver:
-        specifier: 7.8.0
-        version: 7.8.0
-      ws:
-        specifier: 8.23.1
-        version: 8.23.1
-    devDependencies:
-      '@mainsail/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@mainsail/crypto-block':
-        specifier: workspace:*
-        version: link:../crypto-block
-      '@mainsail/crypto-config':
-        specifier: workspace:*
-        version: link:../crypto-config
-      '@mainsail/crypto-transaction':
-        specifier: workspace:*
-        version: link:../crypto-transaction
-      '@mainsail/crypto-validation':
-        specifier: workspace:*
-        version: link:../crypto-validation
-      '@mainsail/test-runner':
-        specifier: workspace:*
-        version: link:../test-runner
-      '@mainsail/validation':
-        specifier: workspace:*
-        version: link:../validation
-      '@types/fs-extra':
-        specifier: 11.0.4
-        version: 11.0.4
-      '@types/hapi__sntp':
-        specifier: 3.1.4
-        version: 3.1.4
-      '@types/semver':
-        specifier: 7.8.0
-        version: 7.8.0
-      '@types/ws':
-        specifier: 8.18.2
-        version: 8.18.2
-      esmock:
-        specifier: 3.0.0
-        version: 3.0.0
-      protobufjs-cli:
-        specifier: 2.7.1
-        version: 2.7.1(protobufjs@8.8.1)
       uvu:
         specifier: 0.5.6
         version: 0.5.6
@@ -5766,9 +5651,6 @@ packages:
   '@types/ws@8.18.1':
     resolution: {integrity: sha512-ThVF6DCVhA8kUGy+aazFQ4kXQ7E1Ty7A3ypFOe0IcJV8O/M511G99AW24irKrW56Wt44yG9+ij8FaqoBGkuBXg==}
 
-  '@types/ws@8.18.2':
-    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
-
   '@types/yargs-parser@21.0.3':
     resolution: {integrity: sha512-I4q9QU9MQv4oEOz4tAHJtNz1cwuLxn2F3xcc2iV5WdqLPpUnj30aUuxt1mAxYTG+oe8CZMV/+6rU4S4gRDzqtQ==}
 
@@ -6787,10 +6669,6 @@ packages:
   degenerator@5.0.1:
     resolution: {integrity: sha512-TllpMR/t0M5sqCXfj85i4XaAzxmS5tVA16dqvdkMwGmzI+dXLXnw3J+3Vdv7VKw+ThlTMboK6i9rnZ6Nntj5CQ==}
     engines: {node: '>= 14'}
-
-  delay@7.0.0:
-    resolution: {integrity: sha512-C3vaGs818qzZjCvVJ98GQUMVyWeg7dr5w2Nwwb2t5K8G98jOyyVO2ti2bKYk5yoYElqH3F2yA53ykuEnwD6MCg==}
-    engines: {node: '>=20'}
 
   delayed-stream@1.0.0:
     resolution: {integrity: sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ==}
@@ -9060,19 +8938,8 @@ packages:
     peerDependencies:
       protobufjs: ^8.7.2
 
-  protobufjs-cli@2.7.1:
-    resolution: {integrity: sha512-qYCu9hK0Gkm5RwaVgkUoVe9cEME/DKS1yK6ibMy+3fBxlIuxy5HjEtLzg/S/GEl1AyAHZL1/ho3m7WdsgatwNw==}
-    engines: {node: '>=12.0.0'}
-    hasBin: true
-    peerDependencies:
-      protobufjs: ^8.8.1
-
   protobufjs@8.7.2:
     resolution: {integrity: sha512-oTVHV+oelUBtiu5iTuTNNZ0eLYsXSMxry4cgr30mayNkgIZL6qZ0IOQVPuSWGcyAaXKl/XgqwWHIC3a0khYVBA==}
-    engines: {node: '>=12.0.0'}
-
-  protobufjs@8.8.1:
-    resolution: {integrity: sha512-d9e9179bjXSJdpJ3+R9fP8hzXsnKLyxTjHLG1dUzje8a27pPyXCe6PrcRtgx2rjoM3IZzHd2vAs+6J/BsO1k7Q==}
     engines: {node: '>=12.0.0'}
 
   protocols@2.0.2:
@@ -9136,10 +9003,6 @@ packages:
 
   quote-unquote@1.0.0:
     resolution: {integrity: sha512-twwRO/ilhlG/FIgYeKGFqyHhoEhqgnKVkcmqMKi2r524gz3ZbDTcyFt38E9xjJI2vT+KbRNHVbnJ/e0I25Azwg==}
-
-  random-int@3.1.0:
-    resolution: {integrity: sha512-h8CRz8cpvzj0hC/iH/1Gapgcl2TQ6xtnCpyOI5WvWfXf/yrDx2DOU+tD9rX23j36IF11xg1KqB9W11Z18JPMdw==}
-    engines: {node: '>=12'}
 
   randombytes@2.1.0:
     resolution: {integrity: sha512-vYl3iOX+4CKUWuxGi9Ukhie6fsqXqS9FE2Zaic4tNFD2N2QQaXOMFbuKK4QmDHC0JO6B1Zp41J0LpT0oR68amQ==}
@@ -9953,10 +9816,6 @@ packages:
   universalify@2.0.1:
     resolution: {integrity: sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw==}
     engines: {node: '>= 10.0.0'}
-
-  unlimited-timeout@0.1.0:
-    resolution: {integrity: sha512-D4g+mxFeQGQHzCfnvij+R35ukJ0658Zzudw7j16p4tBBbNasKkKM4SocYxqhwT5xA7a9JYWDzKkEFyMlRi5sng==}
-    engines: {node: '>=20'}
 
   unpipe@1.0.0:
     resolution: {integrity: sha512-pjy2bYhSsufwWlKwPc+l3cN7+wuJlK6uz0YdJEOlQDbl6jo/YlPi4mb8agUkVC8BF7V8NuzeyPNqRksA3hztKQ==}
@@ -11853,10 +11712,6 @@ snapshots:
     dependencies:
       '@types/node': 24.19.4
 
-  '@types/ws@8.18.2':
-    dependencies:
-      '@types/node': 24.19.4
-
   '@types/yargs-parser@21.0.3': {}
 
   '@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
@@ -12886,11 +12741,6 @@ snapshots:
       ast-types: 0.13.4
       escodegen: 2.1.0
       esprima: 4.0.1
-
-  delay@7.0.0:
-    dependencies:
-      random-int: 3.1.0
-      unlimited-timeout: 0.1.0
 
   delayed-stream@1.0.0: {}
 
@@ -15745,22 +15595,7 @@ snapshots:
       protobufjs: 8.7.2
       tmp: 0.2.7
 
-  protobufjs-cli@2.7.1(protobufjs@8.8.1):
-    dependencies:
-      escodegen: 2.1.0
-      espree: 9.6.1
-      estraverse: 5.3.0
-      glob: 8.1.0
-      jsdoc: 4.0.5
-      minimist: 1.2.8
-      protobufjs: 8.8.1
-      tmp: 0.2.7
-
   protobufjs@8.7.2:
-    dependencies:
-      long: 5.3.2
-
-  protobufjs@8.8.1:
     dependencies:
       long: 5.3.2
 
@@ -15821,8 +15656,6 @@ snapshots:
   quote-js-string@0.1.0: {}
 
   quote-unquote@1.0.0: {}
-
-  random-int@3.1.0: {}
 
   randombytes@2.1.0:
     dependencies:
@@ -16680,8 +16513,6 @@ snapshots:
   universal-user-agent@7.0.3: {}
 
   universalify@2.0.1: {}
-
-  unlimited-timeout@0.1.0: {}
 
   unpipe@1.0.0: {}
 

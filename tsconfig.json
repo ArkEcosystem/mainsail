@@ -72,7 +72,6 @@
 		{ "path": "packages/kernel" },
 		{ "path": "packages/logger-pino" },
 		{ "path": "packages/networking-ntp" },
-		{ "path": "packages/p2p" },
 		{ "path": "packages/p2p-api-nodes" },
 		{ "path": "packages/p2p-service" },
 		{ "path": "packages/p2p-statistic" },
