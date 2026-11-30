@@ -12,7 +12,7 @@ import { inject, injectable } from "@mainsail/container";
 import { AbstractListener, ListenerEvent, ListenerEventMapping } from "./abstract-listener.js";
 
 @injectable()
-export class ApiNodes extends AbstractListener<Contracts.P2P.ApiNode, Models.ApiNode> {
+export class ApiNodes extends AbstractListener<Contracts.P2PApiNodes.ApiNode, Models.ApiNode> {
 	@inject(ApiDatabaseIdentifiers.ApiNodeRepositoryFactory)
 	private readonly apiNodeRepositoryFactory!: ApiDatabaseContracts.ApiNodeRepositoryFactory;
 
@@ -23,11 +23,11 @@ export class ApiNodes extends AbstractListener<Contracts.P2P.ApiNode, Models.Api
 		};
 	}
 
-	protected getEventId(event: Contracts.P2P.ApiNode): string {
+	protected getEventId(event: Contracts.P2PApiNodes.ApiNode): string {
 		return event.url;
 	}
 
-	protected mapEventToEntity(event: Contracts.P2P.ApiNode): Models.ApiNode {
+	protected mapEventToEntity(event: Contracts.P2PApiNodes.ApiNode): Models.ApiNode {
 		return {
 			height: event.height,
 			latency: event.latency,
