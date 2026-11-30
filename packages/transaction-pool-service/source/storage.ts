@@ -42,11 +42,9 @@ export class Storage implements Contracts.TransactionPool.Storage {
 			this.#database = new BetterSqlite3(filename);
 		}
 
-		const table = "pool_20261130";
+		const table = "pool";
 		this.#database.exec(`
             PRAGMA journal_mode = WAL;
-
-            DROP TABLE IF EXISTS pool;
 
             CREATE TABLE IF NOT EXISTS ${table}(
                 n                  INTEGER      PRIMARY KEY AUTOINCREMENT,
@@ -68,7 +66,6 @@ export class Storage implements Contracts.TransactionPool.Storage {
 		this.#hasTransactionStatement = this.#database
 			.prepare(`SELECT COUNT(*) FROM ${table} WHERE hash = :hash`)
 			.pluck(true);
-
 
 		this.#getAllTransactionsStatement = this.#database.prepare<[], StoredRow>(
 			`SELECT blockNumber, hash, nonce, senderPublicKey, serialized FROM ${table} ORDER BY MIN(n) OVER (PARTITION BY senderPublicKey), nonce, n`,

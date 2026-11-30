@@ -227,7 +227,7 @@ describe<{
 		storage
 			.getDatabase()
 			.exec(
-				`CREATE TRIGGER fail_delete BEFORE DELETE ON pool_20261130 WHEN old.hash = '${storedTransaction2.hash}' BEGIN SELECT RAISE(ABORT, 'delete failed'); END;`,
+				`CREATE TRIGGER fail_delete BEFORE DELETE ON pool WHEN old.hash = '${storedTransaction2.hash}' BEGIN SELECT RAISE(ABORT, 'delete failed'); END;`,
 			);
 
 		assert.throws(
