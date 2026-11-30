@@ -21,8 +21,8 @@ export const PostProposal: Interfaces.RouteDefinition<Request, Response> = {
 	schema: Schemas.postProposal,
 };
 
-// A proposal that cannot be read or fails the checks of the consensus costs its sender a ban, as in
-// @mainsail/p2p: an honest peer forwards only what it accepted itself.
+// A proposal that cannot be read or fails the checks of the consensus costs its sender a ban: an
+// honest peer forwards only what it accepted itself.
 @injectable()
 export class PostProposalRoute implements Interfaces.Route<Request, Response> {
 	@inject(Identifiers.Consensus.Processor.Proposal)

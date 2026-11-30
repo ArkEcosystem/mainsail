@@ -15,9 +15,8 @@ import { percentile } from "./utils/index.js";
 // Reasons a dial fails for that make the address not worth another dial.
 const REFUSED_REASONS = new Set<CloseReason>([CloseReason.Banned, CloseReason.Rejected, CloseReason.VersionMismatch]);
 
-// Port of the @mainsail/p2p service without API nodes. It also owns the transport lifecycle, which the
-// old service left to the hapi server, and the redialing of known peers, which the old connector did
-// on demand.
+// Boots and stops the peer layer and runs its main loop. It owns the lifecycle of the transport and
+// the redialing of known peers.
 @injectable()
 export class Service implements Contracts.P2PService.Service {
 	@inject(Identifiers.P2P.WebSocket.Service)
