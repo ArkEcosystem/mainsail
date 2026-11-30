@@ -24,14 +24,6 @@ const storedTransaction2 = {
 	serialized: Buffer.from("second-serialized"),
 };
 
-const storedTransaction3 = {
-	blockNumber: 300,
-	hash: "82800039759baa5c05356b1106995efa6334d3b321ec693ed04aaca482843618",
-	nonce: 0n,
-	senderPublicKey: "028786d7026170b8f76013282801f62feec4c1fb28ef9d95bc23e9f69c6b1b17c2",
-	serialized: Buffer.from("third-serialized"),
-};
-
 const maxStoredNonce = BigInt(Number.MAX_SAFE_INTEGER);
 
 const sender1 = storedTransaction1.senderPublicKey;
@@ -150,20 +142,6 @@ describe<{
 		storage.addTransaction(storedTransaction2);
 
 		assert.equal([...storage.getOldTransactions(200)], [storedTransaction2, storedTransaction1]);
-	});
-
-	it("getOldTransactions - should return N old transactions", ({ storage }) => {
-		storage.addTransaction(storedTransaction1);
-		storage.addTransaction(storedTransaction2);
-		storage.addTransaction(storedTransaction3);
-
-		assert.equal([...storage.getOldTransactions(300, 2)], [storedTransaction3, storedTransaction2]);
-		assert.equal(
-			[...storage.getOldTransactions(300, 5)],
-			[storedTransaction3, storedTransaction2, storedTransaction1],
-		);
-		assert.equal([...storage.getOldTransactions(100, 2)], [storedTransaction1]);
-		assert.equal([...storage.getOldTransactions(200, 2)], [storedTransaction2, storedTransaction1]);
 	});
 
 	it("addTransaction - should throw when adding same transaction twice", ({ storage }) => {

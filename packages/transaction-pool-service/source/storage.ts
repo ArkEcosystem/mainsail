@@ -27,7 +27,7 @@ export class Storage implements Contracts.TransactionPool.Storage {
 	#addTransactionStatement!: BetterSqlite3.Statement<Contracts.TransactionPool.StoredTransaction>;
 	#hasTransactionStatement!: BetterSqlite3.Statement<{ hash: string }>;
 	#getAllTransactionsStatement!: BetterSqlite3.Statement<[], StoredRow>;
-	#getOldTransactionsStatement!: BetterSqlite3.Statement<{ blockNumber: number; limit: number }, StoredRow>;
+	#getOldTransactionsStatement!: BetterSqlite3.Statement<{ blockNumber: number }, StoredRow>;
 	#removeTransactionStatement!: BetterSqlite3.Statement<{ hash: string }>;
 	#removeTransactionsTransaction!: BetterSqlite3.Transaction<(hashes: string[]) => void>;
 	#flushStatement!: BetterSqlite3.Statement;
@@ -71,8 +71,8 @@ export class Storage implements Contracts.TransactionPool.Storage {
 			`SELECT blockNumber, hash, nonce, senderPublicKey, serialized FROM ${table} ORDER BY MIN(n) OVER (PARTITION BY senderPublicKey), nonce, n`,
 		);
 
-		this.#getOldTransactionsStatement = this.#database.prepare<{ blockNumber: number; limit: number }, StoredRow>(
-			`SELECT blockNumber, hash, nonce, senderPublicKey, serialized FROM ${table} WHERE blockNumber <= :blockNumber ORDER BY n DESC LIMIT :limit`,
+		this.#getOldTransactionsStatement = this.#database.prepare<{ blockNumber: number }, StoredRow>(
+			`SELECT blockNumber, hash, nonce, senderPublicKey, serialized FROM ${table} WHERE blockNumber <= :blockNumber ORDER BY n DESC`,
 		);
 
 		this.#removeTransactionStatement = this.#database.prepare(`DELETE FROM ${table} WHERE hash = :hash`);
@@ -105,13 +105,8 @@ export class Storage implements Contracts.TransactionPool.Storage {
 		return this.#getAllTransactionsStatement.all().map((row) => toStoredTransaction(row));
 	}
 
-	public getOldTransactions(
-		blockNumber: number,
-		limit: number = -1,
-	): Iterable<Contracts.TransactionPool.StoredTransaction> {
-		return this.#getOldTransactionsStatement
-			.all({ blockNumber, limit: limit === -1 ? Number.MAX_SAFE_INTEGER : limit })
-			.map((row) => toStoredTransaction(row));
+	public getOldTransactions(blockNumber: number): Iterable<Contracts.TransactionPool.StoredTransaction> {
+		return this.#getOldTransactionsStatement.all({ blockNumber }).map((row) => toStoredTransaction(row));
 	}
 
 	public removeTransaction(hash: string): void {
