@@ -69,6 +69,22 @@ describe<{
 		assert.equal(terminated, CloseReason.PayloadTooLarge);
 	});
 
+	it("should answer 400 for a request it cannot decode and drop the connection", async ({ router }) => {
+		const deserialize = codec.request.deserialize;
+		codec.request.deserialize = () => {
+			throw new Error("index out of range");
+		};
+		let terminated: string | undefined;
+		connection.terminate = (reason: string) => (terminated = reason);
+
+		try {
+			assert.equal((await router.handle(connection, "echo", Buffer.from("hi"))).statusCode, 400);
+			assert.equal(terminated, CloseReason.ProtocolError);
+		} finally {
+			codec.request.deserialize = deserialize;
+		}
+	});
+
 	it("should look a route up by its path", ({ router }) => {
 		assert.equal(router.get("echo")?.path, "echo");
 		assert.undefined(router.get("nope"));

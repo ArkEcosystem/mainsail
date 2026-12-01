@@ -243,7 +243,12 @@ export class Connection implements ConnectionInterface {
 				break;
 			}
 			case "response": {
-				this.#requestTable.onResponse(message);
+				// A request of ours is in the table until its response arrives or the connection begins to
+				// close, and a close in progress makes terminate() a no-op. What is left is a response to a
+				// request we never sent.
+				if (!this.#requestTable.onResponse(message)) {
+					this.terminate(CloseReason.ProtocolError, new Error(`Response ${message.id} answers no request`));
+				}
 				break;
 			}
 		}

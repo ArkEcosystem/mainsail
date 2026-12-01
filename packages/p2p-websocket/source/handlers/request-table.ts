@@ -38,7 +38,7 @@ class RequestTable {
 		return { id, response };
 	}
 
-	// Returns false for an id we are not waiting on: a late or forged response is ignored by the caller.
+	// Returns false for an id we are not waiting on; what that means is for the caller to say.
 	public onResponse(message: ResponseMessage): boolean {
 		const pending = this.#pending.get(message.id);
 		if (!pending) {

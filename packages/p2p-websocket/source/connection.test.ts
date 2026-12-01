@@ -429,12 +429,60 @@ describe<{
 		await settle();
 		assert.equal(socket.frames()[1], request(1));
 
-		// A response nobody waits for changes nothing.
-		socket.receive({ id: 99, payload: Buffer.from("??"), statusCode: 200, type: "response" });
 		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
 
 		assert.equal(await response, { payload: Buffer.from("ho"), statusCode: 200 });
 		assert.equal(connection.state, ConnectionState.Open);
+	});
+
+	it("should drop a peer that sends a response to a request we never sent", async ({ outbound }) => {
+		const { connection, socket, closed, closeErrors } = outbound;
+		await open(outbound);
+		const response = connection.request("echo", Buffer.from("hi")).catch((error) => error);
+		await settle();
+
+		socket.receive({ id: 99, payload: Buffer.from("??"), statusCode: 200, type: "response" });
+
+		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closeErrors[0]?.message, "Response 99 answers no request");
+		// The request that was open fails with the connection.
+		assert.equal((await response).reason, CloseReason.ProtocolError);
+	});
+
+	it("should drop a peer that answers the same request twice", async ({ outbound }) => {
+		const { connection, socket, closed } = outbound;
+		await open(outbound);
+		const response = connection.request("echo", Buffer.from("hi"));
+		await settle();
+
+		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
+		await response;
+		assert.equal(closed, []);
+
+		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
+
+		assert.equal(closed, [CloseReason.ProtocolError]);
+	});
+
+	it("should not hold a response against a peer that arrives while we are closing the connection", async ({
+		outbound,
+		fakeTimers,
+	}) => {
+		const { connection, socket, closed, closeErrors } = outbound;
+		await open(outbound);
+		const response = connection.request("echo", Buffer.from("hi")).catch((error) => error);
+		await settle();
+		socket.answersClose = false;
+
+		// The close fails the request; the peer answered it before it learned of the close.
+		const closing = connection.close();
+		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
+		fakeTimers.tick(constants.CLOSE_TIMEOUT);
+		await closing;
+
+		assert.equal((await response).reason, CloseReason.LocalClose);
+		assert.equal(closed, [CloseReason.LocalClose]);
+		assert.equal(closeErrors, [undefined]);
 	});
 
 	it("#request - should hold its requests to the limits of the route", async ({ outbound, router }) => {
