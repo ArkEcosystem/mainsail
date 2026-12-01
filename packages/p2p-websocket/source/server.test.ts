@@ -122,6 +122,47 @@ describe<{
 		}
 	});
 
+	it("should hold no more sockets for an address than it may have, and take one again when one has gone", async ({
+		server,
+		http,
+	}) => {
+		server.initialize();
+		await server.boot();
+		const { port } = http().address() as AddressInfo;
+		const held = async (): Promise<number> =>
+			new Promise((resolve) => http().getConnections((_, count) => resolve(count)));
+
+		const sockets = [];
+		try {
+			for (let index = 0; index < constants.MAX_SOCKETS_PER_ADDRESS; index++) {
+				sockets.push(connect(port, "127.0.0.1").resume());
+			}
+			await Promise.all(sockets.map(async (socket) => once(socket, "connect")));
+
+			// One more is dropped; the ones that were there stay.
+			const dropped = connect(port, "127.0.0.1").resume();
+			sockets.push(dropped);
+			await once(dropped, "close");
+			assert.equal(await held(), constants.MAX_SOCKETS_PER_ADDRESS);
+
+			sockets[0].destroy();
+			while ((await held()) === constants.MAX_SOCKETS_PER_ADDRESS) {
+				await new Promise((resolve) => setTimeout(resolve, 5));
+			}
+
+			// The address has a socket to spare again: this one is served.
+			const served = connect(port, "127.0.0.1");
+			sockets.push(served);
+			served.write("GET / HTTP/1.1\r\nHost: node\r\n\r\n");
+			const [answer] = await once(served, "data");
+			assert.true(answer.toString().startsWith("HTTP/1.1 426"));
+		} finally {
+			for (const socket of sockets) {
+				socket.destroy();
+			}
+		}
+	});
+
 	it("#boot - should stop the listener and terminate the application when the port cannot be taken", async ({
 		app,
 		server,
