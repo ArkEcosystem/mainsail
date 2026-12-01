@@ -102,7 +102,7 @@ const open = async ({ connection, socket }: Probe): Promise<void> => {
 };
 
 describe<{
-	make: (direction: Direction) => Probe;
+	make: (direction: Direction, socket?: FakeSocket) => Probe;
 	inbound: Probe;
 	outbound: Probe;
 	logged: string[];
@@ -133,8 +133,7 @@ describe<{
 			.toConstantValue(new Providers.PluginConfiguration().from("", { ...defaults, minimumVersions: ["^1.0.0"] }))
 			.whenTagged("plugin", "p2p-websocket");
 
-		context.make = (direction) => {
-			const socket = new FakeSocket();
+		context.make = (direction, socket = new FakeSocket()) => {
 			const connection = app
 				.resolve(Connection)
 				.init(socket as unknown as WebSocket, { direction, remoteAddress: REMOTE_ADDRESS });
@@ -386,16 +385,33 @@ describe<{
 		assert.equal(closed, [CloseReason.Shutdown]);
 	});
 
-	it("#close - should resolve for a connection the peer has closed, without telling the listeners again", async ({
+	it("should leave a connection the peer has closed as it is, whatever is asked of it afterwards", async ({
 		outbound,
 	}) => {
 		const { connection, socket, closed } = outbound;
 		await open(outbound);
 		socket.drop();
+		const sent = socket.sent.length;
+
+		await connection.close(CloseReason.Shutdown);
+		connection.terminate(CloseReason.Banned);
+		connection.reject(CloseReason.Full);
+
+		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(closed, [CloseReason.RemoteClose]);
+		assert.equal(socket.closeCalls, 0);
+		assert.equal(socket.terminateCalls, 0);
+		assert.equal(socket.sent.length, sent);
+	});
+
+	it("#close - should resolve around a socket that was gone before the connection was made", async ({ make }) => {
+		const socket = new FakeSocket();
+		socket.readyState = WebSocket.CLOSED;
+		const { connection } = make(Direction.Outbound, socket);
 
 		await connection.close();
 
-		assert.equal(closed, [CloseReason.RemoteClose]);
+		assert.equal(socket.closeCalls, 0);
 	});
 
 	it("#request - should refuse while the connection is not open", async ({ inbound }) => {

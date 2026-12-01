@@ -302,6 +302,10 @@ export class Connection implements ConnectionInterface {
 	}
 
 	#onClose(): void {
+		// A close the peer began is a finished close as well: nothing is left for close(), reject() or
+		// terminate() to do, and none of them may take the connection out of its closed state again.
+		this.#closed ??= Promise.resolve();
+
 		this.#heartbeat.stop();
 		this.#handshake.abort(new ConnectionError(CloseReason.RemoteClose, "Socket closed during handshake"));
 
