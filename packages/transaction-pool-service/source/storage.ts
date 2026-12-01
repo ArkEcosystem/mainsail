@@ -68,7 +68,7 @@ export class Storage implements Contracts.TransactionPool.Storage {
 			.pluck(true);
 
 		this.#getAllTransactionsStatement = this.#database.prepare<[], StoredRow>(
-			`SELECT blockNumber, hash, nonce, senderAddress, serialized FROM ${table} ORDER BY MIN(n) OVER (PARTITION BY senderAddress), nonce, n`,
+			`SELECT blockNumber, hash, nonce, senderAddress, serialized FROM ${table} ORDER BY n`,
 		);
 
 		this.#getOldTransactionsStatement = this.#database.prepare<{ blockNumber: number }, StoredRow>(
@@ -102,7 +102,22 @@ export class Storage implements Contracts.TransactionPool.Storage {
 	}
 
 	public getAllTransactions(): Iterable<Contracts.TransactionPool.StoredTransaction> {
-		return this.#getAllTransactionsStatement.all().map((row) => toStoredTransaction(row));
+		// Grouped and sorted here instead of in SQL, which would sort the serialized blobs through temp files.
+		const senders = new Map<string, StoredRow[]>();
+
+		for (const row of this.#getAllTransactionsStatement.all()) {
+			const rows = senders.get(row.senderAddress);
+
+			if (rows) {
+				rows.push(row);
+			} else {
+				senders.set(row.senderAddress, [row]);
+			}
+		}
+
+		return [...senders.values()].flatMap((rows) =>
+			rows.sort((a, b) => a.nonce - b.nonce).map((row) => toStoredTransaction(row)),
+		);
 	}
 
 	public getOldTransactions(blockNumber: number): Iterable<Contracts.TransactionPool.StoredTransaction> {
