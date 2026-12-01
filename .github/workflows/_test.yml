@@ -35,7 +35,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
 
             - name: Get pnpm store directory
               id: pnpm-cache
@@ -94,7 +94,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
@@ -180,7 +180,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
@@ -232,7 +232,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
@@ -318,7 +318,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
@@ -377,7 +377,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
@@ -457,7 +457,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
@@ -543,7 +543,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
