@@ -25,7 +25,7 @@ describe<{
 	beforeEach((context) => {
 		context.fakeTimers = clock({
 			now: 1_000_000,
-			toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+			toFake: ["Date", "performance", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
 		});
 		context.dialer = make(Direction.Outbound);
 		context.acceptor = make(Direction.Inbound);
@@ -167,6 +167,44 @@ describe<{
 		fakeTimers.tick(constants.HEARTBEAT_INTERVAL);
 		acceptor.heartbeat.onPing();
 		assert.equal(acceptor.failures, []);
+	});
+
+	it("acceptor - should count the pings of a dialer on the beat the same after the time of day is set back", ({
+		acceptor,
+		fakeTimers,
+	}) => {
+		acceptor.heartbeat.start();
+
+		for (let index = 0; index < constants.HEARTBEAT_MAX_PINGS; index++) {
+			fakeTimers.tick(constants.HEARTBEAT_INTERVAL);
+			acceptor.heartbeat.onPing();
+		}
+
+		// By the time of day every ping from here on would be older than the ones before it.
+		fakeTimers.setSystemTime(Date.now() - 60_000);
+
+		for (let index = 0; index < constants.HEARTBEAT_MAX_PINGS; index++) {
+			fakeTimers.tick(constants.HEARTBEAT_INTERVAL);
+			acceptor.heartbeat.onPing();
+		}
+
+		assert.equal(acceptor.failures, []);
+	});
+
+	it("dialer - should give a ping its full timeout after the time of day is set forward", ({
+		dialer,
+		fakeTimers,
+	}) => {
+		dialer.heartbeat.start();
+		fakeTimers.tick(constants.HEARTBEAT_INTERVAL);
+		assert.equal(dialer.pings, 1);
+
+		// By the time of day the ping would have waited a minute already.
+		fakeTimers.setSystemTime(Date.now() + 60_000);
+		fakeTimers.tick(constants.HEARTBEAT_INTERVAL);
+
+		assert.equal(dialer.failures, []);
+		assert.equal(dialer.pings, 2);
 	});
 
 	it("acceptor - should fail on a pong", ({ acceptor }) => {
