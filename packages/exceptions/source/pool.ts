@@ -71,6 +71,15 @@ export class TransactionFailedToPreverifyError extends PoolError {
 	}
 }
 
+export class TransactionNonceTooHighError extends PoolError {
+	public readonly maxNonce: bigint;
+
+	public constructor(transaction: Pick<Contracts.Crypto.Transaction, "hash" | "nonce">, maxNonce: bigint) {
+		super(`tx ${transaction.hash} nonce ${transaction.nonce} exceeds the limit of ${maxNonce}`, "ERR_HIGH_NONCE");
+		this.maxNonce = maxNonce;
+	}
+}
+
 export class TransactionFromWrongNetworkError extends PoolError {
 	public currentNetwork: number;
 

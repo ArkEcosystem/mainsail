@@ -3,6 +3,7 @@ import {
 	PoolError,
 	TransactionAlreadyInPoolError,
 	TransactionFeeTooLowError,
+	TransactionNonceTooHighError,
 	TransactionPoolFullError,
 } from "@mainsail/exceptions";
 import { Application } from "@mainsail/kernel";
@@ -10,14 +11,8 @@ import { describe } from "@mainsail/test-runner";
 
 import { Service } from "./service";
 
-const alice = {
-	address: "0x75545540230d5c3BEf023202d23CB74cFA723376",
-	publicKey: "03e0812731df97edc9990d55d919b33294f131b5fd44996266859cfd2514514121",
-};
-const bob = {
-	address: "0xbbe7B35057F3431E001d2b96817e3061B59849c9",
-	publicKey: "02c9b561bc6daa0a89343237e92f4ac75022f260f6371c22a6bbe35dfe839938ec",
-};
+const alice = { address: "0x75545540230d5c3BEf023202d23CB74cFA723376" };
+const bob = { address: "0xbbe7B35057F3431E001d2b96817e3061B59849c9" };
 
 const makeTransaction = (sender: typeof alice, nonce: bigint, gasPrice = 5): any => {
 	const hash = `${sender.address}-${nonce}`;
@@ -27,7 +22,6 @@ const makeTransaction = (sender: typeof alice, nonce: bigint, gasPrice = 5): any
 		gasPrice,
 		hash,
 		nonce,
-		senderPublicKey: sender.publicKey,
 		serialized: Buffer.from(hash),
 		toData: () => ({ hash }),
 	};
@@ -36,7 +30,8 @@ const makeTransaction = (sender: typeof alice, nonce: bigint, gasPrice = 5): any
 const toStoredTransaction = (transaction: any, blockNumber: number) => ({
 	blockNumber,
 	hash: transaction.hash,
-	senderPublicKey: transaction.senderPublicKey,
+	nonce: transaction.nonce,
+	senderAddress: transaction.from,
 	serialized: transaction.serialized,
 });
 
@@ -141,10 +136,6 @@ describe<{
 		context.app = new Application();
 		context.app.bind(Identifiers.ServiceProvider.Configuration).toConstantValue({
 			getRequired: (key: string) => context.config[key],
-		});
-		context.app.bind(Identifiers.Cryptography.Identity.Address.Factory).toConstantValue({
-			fromPublicKey: async (publicKey: string) =>
-				[alice, bob].find((sender) => sender.publicKey === publicKey)?.address,
 		});
 		context.app.bind(Identifiers.State.Store).toConstantValue(context.stateStore);
 		context.app.bind(Identifiers.TransactionPool.Broadcaster).toConstantValue(context.broadcaster);
@@ -403,13 +394,13 @@ describe<{
 		broadcastTransactions.neverCalled();
 	});
 
-	it("addTransaction - should store the transaction with the current block number and add it to the mempool", async ({
+	it("addTransaction - should store the transaction with the current block number and its nonce and add it to the mempool", async ({
 		service,
 		poolTransactions,
 		storage,
 	}) => {
 		const addToStorage = spy(storage, "addTransaction");
-		const transaction = makeTransaction(alice, 0n);
+		const transaction = makeTransaction(alice, 7n);
 
 		await service.addTransaction(transaction);
 
@@ -417,7 +408,8 @@ describe<{
 		addToStorage.calledWith({
 			blockNumber: 100,
 			hash: transaction.hash,
-			senderPublicKey: alice.publicKey,
+			nonce: 7n,
+			senderAddress: alice.address,
 			serialized: transaction.serialized,
 		});
 		assert.equal(poolTransactions, [transaction]);
@@ -453,6 +445,48 @@ describe<{
 		removeBatchFromStorage.neverCalled();
 		addToMempool.neverCalled();
 		dispatch.neverCalled();
+	});
+
+	it("addTransaction - should dispatch RejectedByPool and rethrow when the storage rejects", async ({
+		service,
+		mempool,
+		storage,
+		events,
+		logger,
+	}) => {
+		const transaction = makeTransaction(alice, 8n);
+		const error = new TransactionNonceTooHighError(transaction, 7n);
+		stub(storage, "addTransaction").callsFake(() => {
+			throw error;
+		});
+		const addToMempool = spy(mempool, "addTransaction");
+		const dispatch = spy(events, "dispatch");
+		const warn = spy(logger, "warn");
+
+		await assert.rejects(() => service.addTransaction(transaction), error);
+
+		addToMempool.neverCalled();
+		warn.calledOnce();
+		dispatch.calledOnce();
+		dispatch.calledWith(Events.TransactionEvent.RejectedByPool, transaction.toData());
+	});
+
+	it("addTransaction - should rethrow an unexpected failure of the storage as a PoolError", async ({
+		service,
+		mempool,
+		storage,
+	}) => {
+		stub(storage, "addTransaction").callsFake(() => {
+			throw new Error("database or disk is full");
+		});
+		const addToMempool = spy(mempool, "addTransaction");
+
+		const error = await service.addTransaction(makeTransaction(alice, 0n)).catch((error) => error);
+
+		assert.instance(error, PoolError);
+		assert.equal(error.type, "ERR_OTHER");
+		assert.equal(error.message, "database or disk is full");
+		addToMempool.neverCalled();
 	});
 
 	it("addTransaction - should remove the transaction from storage and dispatch RejectedByPool when the pool rejects", async ({
