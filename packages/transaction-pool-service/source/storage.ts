@@ -6,6 +6,10 @@ import { TransactionNonceTooHighError } from "@mainsail/exceptions";
 import BetterSqlite3 from "better-sqlite3";
 import { ensureFileSync } from "fs-extra/esm";
 
+// The date (year, month, day) of the last change of the table; set it to the current date when the table changes.
+// The stored pool is a cache: a file written with another schema version is emptied on boot instead of migrated.
+const SCHEMA_VERSION = 2026_12_01;
+
 // SQLite returns integers as numbers, which are exact up to this limit. No account reaches a higher nonce,
 // so a transaction above the limit could never be applied and is rejected instead of stored.
 const MAX_STORED_NONCE = BigInt(Number.MAX_SAFE_INTEGER);
@@ -41,6 +45,8 @@ export class Storage implements Contracts.TransactionPool.Storage {
 			ensureFileSync(filename);
 			this.#database = new BetterSqlite3(filename);
 		}
+
+		this.#dropTablesOfOtherSchemaVersion();
 
 		const table = "pool";
 		this.#database.exec(`
@@ -138,5 +144,25 @@ export class Storage implements Contracts.TransactionPool.Storage {
 
 	public getDatabase(): BetterSqlite3.Database {
 		return this.#database;
+	}
+
+	#dropTablesOfOtherSchemaVersion(): void {
+		if (this.#database.pragma("user_version", { simple: true }) === SCHEMA_VERSION) {
+			return;
+		}
+
+		this.#database.transaction(() => {
+			const tables = this.#database
+				.prepare<[], { name: string }>(
+					"SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+				)
+				.all();
+
+			for (const { name } of tables) {
+				this.#database.exec(`DROP TABLE "${name}"`);
+			}
+
+			this.#database.pragma(`user_version = ${SCHEMA_VERSION}`);
+		})();
 	}
 }

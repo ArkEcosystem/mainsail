@@ -37,6 +37,13 @@ const makeStoredTransaction = (senderAddress: string, nonce: bigint, hash = `${s
 	serialized: Buffer.from(hash),
 });
 
+const getTables = (storage: Storage): string[] =>
+	storage
+		.getDatabase()
+		.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid")
+		.pluck(true)
+		.all() as string[];
+
 describe<{
 	storage: Storage;
 }>("Storage", ({ it, beforeEach, afterEach, assert }) => {
@@ -264,6 +271,48 @@ describe<{
 
 		storage.boot();
 
+		assert.equal([...storage.getAllTransactions()], [storedTransaction1]);
+
+		storage.dispose();
+	});
+
+	it("boot - should keep the tables of a file written with the current schema version", ({ storage }) => {
+		storage.boot();
+		const schemaVersion = storage.getDatabase().pragma("user_version", { simple: true });
+		assert.true(schemaVersion > 0);
+
+		// A table of its own shows that nothing is dropped, not only that the pool table is recreated.
+		storage.getDatabase().exec("CREATE TABLE marker (n INTEGER PRIMARY KEY)");
+		storage.addTransaction(storedTransaction1);
+		storage.dispose();
+
+		storage.boot();
+
+		assert.equal(storage.getDatabase().pragma("user_version", { simple: true }), schemaVersion);
+		assert.equal(getTables(storage), ["pool", "marker"]);
+		assert.equal([...storage.getAllTransactions()], [storedTransaction1]);
+
+		storage.dispose();
+	});
+
+	it("boot - should replace the tables of a file written with another schema version", ({ storage }) => {
+		// A file as earlier releases left it: tables with other columns under the current and an older name.
+		storage.boot();
+		storage.getDatabase().exec(`
+			DROP TABLE pool;
+			CREATE TABLE pool (n INTEGER PRIMARY KEY AUTOINCREMENT, hash VARCHAR(64) NOT NULL);
+			CREATE TABLE pool_20201204 (n INTEGER PRIMARY KEY AUTOINCREMENT, hash VARCHAR(64) NOT NULL);
+			INSERT INTO pool (hash) VALUES ('stored-by-another-version');
+			PRAGMA user_version = 0;
+		`);
+		storage.dispose();
+
+		storage.boot();
+
+		assert.equal(getTables(storage), ["pool"]);
+		assert.equal([...storage.getAllTransactions()], []);
+
+		storage.addTransaction(storedTransaction1);
 		assert.equal([...storage.getAllTransactions()], [storedTransaction1]);
 
 		storage.dispose();
