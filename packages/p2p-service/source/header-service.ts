@@ -1,6 +1,6 @@
 import type { Contracts } from "@mainsail/contracts";
 
-import { Identifiers } from "@mainsail/constants";
+import { Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
 import { ensureError, sleep } from "@mainsail/utils";
 
@@ -11,6 +11,9 @@ export class HeaderService implements Contracts.P2PService.HeaderService {
 	@inject(Identifiers.Application.Instance)
 	private readonly app!: Contracts.Kernel.Application;
 
+	@inject(Identifiers.Services.EventDispatcher.Service)
+	private readonly events!: Contracts.Kernel.EventDispatcher;
+
 	@inject(Identifiers.P2P.Peer.Repository)
 	private readonly repository!: Contracts.P2PService.PeerRepository;
 
@@ -20,9 +23,18 @@ export class HeaderService implements Contracts.P2PService.HeaderService {
 	#pending = new Set<Contracts.P2PService.Peer>();
 
 	// Records the header at once; the check against it is delayed and starts downloads, so nobody waits
-	// for it and a failure is logged here instead of reaching the callers.
+	// for it and a failure is logged here instead of reaching the callers. A new block number is
+	// announced for an active peer only, like everything else about a peer: a peer being verified also
+	// answers with its header, and may never become active. An active peer has a header, as its
+	// verification brought one.
 	public handle(peer: Contracts.P2PService.Peer, peerHeader: Contracts.P2PService.HeaderData): void {
+		const isNewBlock = this.repository.hasActivePeer(peer.ip) && peer.header.blockNumber !== peerHeader.blockNumber;
+
 		peer.header = peerHeader;
+
+		if (isNewBlock) {
+			void this.events.dispatch(Events.PeerEvent.Updated, peer.toData());
+		}
 
 		if (this.#pending.has(peer)) {
 			return;
