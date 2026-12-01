@@ -16,6 +16,7 @@ describe<{
 			dispose: async () => 0,
 			drain: async () => {},
 			getQueueSize: () => 3,
+			isStopped: () => false,
 			kill: async () => 7,
 			registerEventHandler: () => {},
 			sendRequest: async () => {},
@@ -28,6 +29,9 @@ describe<{
 		context.app.bind(Identifiers.Evm.WorkerSubprocess.Factory).toConstantValue(() => context.ipc);
 		context.app.bind(Identifiers.Services.EventDispatcher.Service).toConstantValue(context.eventDispatcher);
 		context.app.bind(Identifiers.P2P.Peer.Repository).toConstantValue(context.p2pRepository);
+		context.app
+			.bind(Identifiers.Services.Log.Service)
+			.toConstantValue({ error: () => {}, info: () => {}, warn: () => {} });
 
 		context.worker = context.app.resolve(Worker);
 	});
