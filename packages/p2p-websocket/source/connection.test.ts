@@ -19,15 +19,31 @@ class FakeSocket extends EventEmitter {
 	public readyState: number = WebSocket.OPEN;
 	// A peer that does not answer leaves the closing handshake open.
 	public answersClose = true;
+	// A peer that does not read leaves what it is sent unwritten, until it reads.
+	public reads = true;
 	public pings = 0;
 	public closeCalls = 0;
 	public terminateCalls = 0;
 
 	public readonly sent: Buffer[] = [];
 
-	public send(data: Buffer, callback?: () => void): void {
+	readonly #unwritten: (() => void)[] = [];
+
+	public send(data: Buffer, callback: () => void = () => {}): void {
 		this.sent.push(data);
-		callback?.();
+
+		if (this.reads) {
+			callback();
+		} else {
+			this.#unwritten.push(callback);
+		}
+	}
+
+	// The peer reads what the socket has for it.
+	public read(): void {
+		for (const written of this.#unwritten.splice(0)) {
+			written();
+		}
 	}
 
 	public ping(): void {
@@ -650,6 +666,113 @@ describe<{
 
 		assert.equal(closed, [CloseReason.ProtocolError]);
 		assert.equal(closeErrors[0]?.message, `More than ${constants.MAX_REQUESTS_IN_FLIGHT} requests in flight`);
+	});
+
+	it("should hand the socket one response at a time, the next one once that is written", async ({ inbound }) => {
+		const { connection, socket } = inbound;
+		connection.onRequest = async (_, payload) => ({ payload, statusCode: 200 });
+		await open(inbound);
+		socket.reads = false;
+
+		socket.receive(request(1, "a"));
+		socket.receive(request(2, "b"));
+		socket.receive(request(3, "c"));
+		await settle();
+		// The hello and the first response; the others wait for the peer to read it.
+		assert.equal(socket.sent.length, 2);
+
+		socket.read();
+		assert.equal(socket.sent.length, 3);
+
+		socket.read();
+		assert.equal(
+			socket.frames().slice(1),
+			["a", "b", "c"].map((payload, index) => ({
+				id: index + 1,
+				payload: Buffer.from(payload),
+				statusCode: 200,
+				type: "response",
+			})),
+		);
+	});
+
+	it("should keep a request in flight until its response is handed to the socket", async ({ inbound }) => {
+		const { connection, socket, closed, closeErrors } = inbound;
+		connection.onRequest = async () => ({ payload: Buffer.from("ho"), statusCode: 200 });
+		await open(inbound);
+		socket.reads = false;
+
+		// The socket has the first response; every further one waits and keeps its request in flight.
+		for (let id = 1; id <= constants.MAX_REQUESTS_IN_FLIGHT + 1; id++) {
+			socket.receive(request(id));
+			await settle();
+		}
+		assert.equal(socket.sent.length, 2);
+		assert.equal(closed, []);
+
+		socket.receive(request(constants.MAX_REQUESTS_IN_FLIGHT + 2));
+
+		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closeErrors[0]?.message, `More than ${constants.MAX_REQUESTS_IN_FLIGHT} requests in flight`);
+	});
+
+	it("should free the slot of a request when its response is handed to the socket", async ({ inbound }) => {
+		const { connection, socket, closed } = inbound;
+		connection.onRequest = async () => ({ payload: Buffer.from("ho"), statusCode: 200 });
+		await open(inbound);
+		socket.reads = false;
+
+		for (let id = 1; id <= constants.MAX_REQUESTS_IN_FLIGHT + 1; id++) {
+			socket.receive(request(id));
+			await settle();
+		}
+
+		// The peer reads one response: the next one leaves, and its slot with it.
+		socket.read();
+		socket.receive(request(constants.MAX_REQUESTS_IN_FLIGHT + 2));
+		await settle();
+
+		assert.equal(socket.sent.length, 3);
+		assert.equal(closed, []);
+	});
+
+	it("should drop a peer that has more requests in flight on a route than the route allows", async ({
+		inbound,
+		router,
+	}) => {
+		const { connection, socket, closed, closeErrors } = inbound;
+		router.get = () => ({ maxConcurrentRequests: 2, maxQueuedRequests: 0 });
+		connection.onRequest = async () => ({ payload: Buffer.from("ho"), statusCode: 200 });
+		await open(inbound);
+		socket.reads = false;
+
+		// The first response is with the socket, the other two wait: the route's slots are taken.
+		for (let id = 1; id <= 3; id++) {
+			socket.receive(request(id));
+			await settle();
+		}
+		assert.equal(closed, []);
+
+		socket.receive(request(4));
+
+		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closeErrors[0]?.message, "More than 2 echo requests in flight");
+	});
+
+	it("should drop the responses that still wait for the socket when the connection closes", async ({ inbound }) => {
+		const { connection, socket } = inbound;
+		connection.onRequest = async () => ({ payload: Buffer.from("ho"), statusCode: 200 });
+		await open(inbound);
+		socket.reads = false;
+
+		socket.receive(request(1));
+		socket.receive(request(2));
+		await settle();
+		connection.terminate(CloseReason.LocalClose);
+		// The socket confirms the write it had on its way out.
+		socket.read();
+
+		assert.equal(socket.sent.length, 2);
 	});
 
 	it("should not answer a request once the connection is gone", async ({ inbound }) => {
