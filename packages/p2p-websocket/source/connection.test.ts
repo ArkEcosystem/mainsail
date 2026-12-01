@@ -248,6 +248,51 @@ describe<{
 		assert.equal(connection.state, ConnectionState.Closed);
 	});
 
+	it("#open - should fail and close when the socket does not open within the connect timeout", async ({
+		outbound,
+		fakeTimers,
+	}) => {
+		const { connection, socket, closed } = outbound;
+		socket.readyState = WebSocket.CONNECTING;
+
+		const opened = connection.open().catch((error) => error);
+		await settle();
+		fakeTimers.tick(constants.CONNECT_TIMEOUT - 1);
+		await settle();
+		assert.equal(closed, []);
+
+		fakeTimers.tick(1);
+		const error = await opened;
+
+		assert.instance(error, ConnectionError);
+		assert.equal(error.reason, CloseReason.SocketError);
+		assert.equal(error.message, `Socket did not open within ${constants.CONNECT_TIMEOUT} ms`);
+		assert.equal(socket.terminateCalls, 1);
+		assert.equal(closed, [CloseReason.SocketError]);
+		assert.equal(connection.state, ConnectionState.Closed);
+	});
+
+	it("#open - should give a socket that opened in time no deadline for what follows", async ({
+		outbound,
+		fakeTimers,
+	}) => {
+		const { connection, socket, closed } = outbound;
+		socket.readyState = WebSocket.CONNECTING;
+
+		const opened = connection.open();
+		await settle();
+		socket.readyState = WebSocket.OPEN;
+		socket.emit("open");
+		await settle();
+		socket.receive(hello);
+		await opened;
+
+		fakeTimers.tick(constants.CONNECT_TIMEOUT);
+
+		assert.equal(closed, []);
+		assert.equal(connection.state, ConnectionState.Open);
+	});
+
 	it("#open - should fail for a socket that is neither open nor connecting", async ({ outbound }) => {
 		const { connection, socket, closed } = outbound;
 		socket.readyState = WebSocket.CLOSING;

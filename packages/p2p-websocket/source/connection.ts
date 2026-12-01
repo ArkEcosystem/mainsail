@@ -354,7 +354,9 @@ export class Connection implements ConnectionInterface {
 		this.#responseQueue.abort();
 	}
 
-	// `once` rejects with the socket error if the connection attempt fails.
+	// `once` rejects with the socket error if the connection attempt fails, and when the attempt takes
+	// longer than CONNECT_TIMEOUT altogether: a server that keeps the attempt alive without ever
+	// completing it is cut off like one that stays silent.
 	async #waitForOpen(): Promise<void> {
 		if (this.#ws.readyState === WebSocket.OPEN) {
 			return;
@@ -364,11 +366,20 @@ export class Connection implements ConnectionInterface {
 			throw new ConnectionError(CloseReason.SocketError, "Socket is not open");
 		}
 
+		const timeout = new AbortController();
+		const timer = setTimeout(() => timeout.abort(), constants.CONNECT_TIMEOUT);
+
 		try {
-			await once(this.#ws, "open");
+			await once(this.#ws, "open", { signal: timeout.signal });
 		} catch (rawError) {
 			const error = ensureError(rawError);
-			throw new ConnectionError(CloseReason.SocketError, error.message, { cause: error });
+			throw new ConnectionError(
+				CloseReason.SocketError,
+				timeout.signal.aborted ? `Socket did not open within ${constants.CONNECT_TIMEOUT} ms` : error.message,
+				{ cause: error },
+			);
+		} finally {
+			clearTimeout(timer);
 		}
 	}
 
