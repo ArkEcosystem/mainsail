@@ -447,10 +447,12 @@ describe<{
 		dispatch.neverCalled();
 	});
 
-	it("addTransaction - should rethrow a rejection of the storage without adding to the mempool", async ({
+	it("addTransaction - should dispatch RejectedByPool and rethrow when the storage rejects", async ({
 		service,
 		mempool,
 		storage,
+		events,
+		logger,
 	}) => {
 		const transaction = makeTransaction(alice, 8n);
 		const error = new TransactionNonceTooHighError(transaction, 7n);
@@ -458,9 +460,32 @@ describe<{
 			throw error;
 		});
 		const addToMempool = spy(mempool, "addTransaction");
+		const dispatch = spy(events, "dispatch");
+		const warn = spy(logger, "warn");
 
 		await assert.rejects(() => service.addTransaction(transaction), error);
 
+		addToMempool.neverCalled();
+		warn.calledOnce();
+		dispatch.calledOnce();
+		dispatch.calledWith(Events.TransactionEvent.RejectedByPool, transaction.toData());
+	});
+
+	it("addTransaction - should rethrow an unexpected failure of the storage as a PoolError", async ({
+		service,
+		mempool,
+		storage,
+	}) => {
+		stub(storage, "addTransaction").callsFake(() => {
+			throw new Error("database or disk is full");
+		});
+		const addToMempool = spy(mempool, "addTransaction");
+
+		const error = await service.addTransaction(makeTransaction(alice, 0n)).catch((error) => error);
+
+		assert.instance(error, PoolError);
+		assert.equal(error.type, "ERR_OTHER");
+		assert.equal(error.message, "database or disk is full");
 		addToMempool.neverCalled();
 	});
 

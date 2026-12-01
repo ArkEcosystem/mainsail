@@ -108,15 +108,15 @@ export class Service implements Contracts.TransactionPool.Service {
 				throw new TransactionAlreadyInPoolError(transaction);
 			}
 
-			this.storage.addTransaction({
-				blockNumber: this.stateStore.getBlockNumber(),
-				hash: transaction.hash,
-				nonce: transaction.nonce,
-				senderAddress: transaction.from,
-				serialized: transaction.serialized,
-			});
-
 			try {
+				this.storage.addTransaction({
+					blockNumber: this.stateStore.getBlockNumber(),
+					hash: transaction.hash,
+					nonce: transaction.nonce,
+					senderAddress: transaction.from,
+					serialized: transaction.serialized,
+				});
+
 				await this.#addTransactionToMempool(transaction);
 				this.logger.debug(`tx ${transaction.hash} added to pool`);
 				this.#txRebroadcastCooldowns.set(transaction.hash, this.stateStore.getBlockNumber());
