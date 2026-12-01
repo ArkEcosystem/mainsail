@@ -3,7 +3,7 @@ import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 import { once } from "node:events";
 import { createServer, get, type IncomingMessage, type Server as HttpServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, connect } from "node:net";
 
 import { CloseReason } from "./enums.js";
 import { Server } from "./server.js";
@@ -146,6 +146,27 @@ describe<{
 		assert.equal(closedWith, [CloseReason.Shutdown, CloseReason.Shutdown]);
 		assert.false(http().listening);
 		assert.equal(logged, ["P2P Server started at 127.0.0.1:0", "P2P Server stopped at 127.0.0.1:0"]);
+	});
+
+	it("#dispose - should not wait for sockets that never completed a request", async ({ server, http }) => {
+		server.initialize();
+		await server.boot();
+		const { port } = http().address() as AddressInfo;
+
+		// One says nothing, the other stops in the middle of its request.
+		const accepted = [once(http(), "connection")];
+		const silent = connect(port, "127.0.0.1").resume();
+		await Promise.all([once(silent, "connect"), ...accepted]);
+		const unfinished = connect(port, "127.0.0.1").resume();
+		await once(unfinished, "connect");
+		unfinished.write("GET / HTTP/1.1\r\nHost: ");
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		const closed = Promise.all([once(silent, "close"), once(unfinished, "close")]);
+		await server.dispose();
+		await closed;
+
+		assert.false(http().listening);
 	});
 
 	it("#dispose - should have no port to release for a server that never listened", async ({

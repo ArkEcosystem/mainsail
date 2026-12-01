@@ -80,14 +80,16 @@ export class Server {
 		await once(this.#http, "listening");
 	}
 
-	// Resolves once the port is released. Idle keep-alive connections are dropped so this does not hang.
+	// Resolves once the port is released. The connections are closed by now; what the server still holds
+	// are sockets that have not completed a request, among them ones that never sent a byte, and it
+	// would wait for every one of them. They are dropped so this does not hang.
 	async #close(): Promise<void> {
 		if (!this.#http.listening) {
 			return;
 		}
 
 		this.#http.close();
-		this.#http.closeIdleConnections();
+		this.#http.closeAllConnections();
 		await once(this.#http, "close");
 	}
 }
