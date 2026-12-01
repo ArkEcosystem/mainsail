@@ -128,7 +128,7 @@ describe<{
 }>("Connection", ({ it, assert, beforeEach, afterEach, clock }) => {
 	beforeEach((context) => {
 		context.fakeTimers = clock({
-			toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+			toFake: ["Date", "performance", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
 		});
 		context.logged = [];
 		context.sender = { send: async () => "response" };

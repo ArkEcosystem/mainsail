@@ -21,7 +21,8 @@ export class Heartbeat {
 
 	#timer?: NodeJS.Timeout;
 	// Dialer: when each unanswered ping was sent. Acceptor: when the pings of the last timeout window
-	// arrived. Both oldest first.
+	// arrived. Both oldest first, and both on the clock that only runs forward: the time of day can be
+	// set, and a step back would make the pings of a minute look like the pings of a moment.
 	readonly #pings: number[] = [];
 	#stopped = false;
 
@@ -54,7 +55,7 @@ export class Heartbeat {
 			return;
 		}
 
-		const now = Date.now();
+		const now = performance.now();
 		while (this.#pings.length > 0 && now - this.#pings[0] >= constants.HEARTBEAT_TIMEOUT) {
 			this.#pings.shift();
 		}
@@ -83,7 +84,7 @@ export class Heartbeat {
 
 	// Dialer: fail once the oldest ping has waited too long, otherwise keep pinging on the beat.
 	#ping(): void {
-		const now = Date.now();
+		const now = performance.now();
 
 		if (this.#pings.length > 0 && now - this.#pings[0] >= constants.HEARTBEAT_TIMEOUT) {
 			this.#fail(CloseReason.HeartbeatTimeout, "Peer did not answer the heartbeat");
