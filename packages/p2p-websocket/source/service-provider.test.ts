@@ -14,7 +14,7 @@ import { Connection } from "./connection.js";
 import { defaults } from "./defaults.js";
 import { Direction } from "./enums.js";
 import { IpVerifier } from "./ip-verifier.js";
-import { ReceiveCodecMiddleware, RequestLimitMiddleware, SendCodecMiddleware } from "./middleware/index.js";
+import { ReceiveCodecMiddleware, SendCodecMiddleware } from "./middleware/index.js";
 import { ServiceProvider } from "./service-provider.js";
 import { SubnetLimitVerifier } from "./subnet-limit-verifier.js";
 
@@ -87,17 +87,14 @@ describe<{
 		assert.is(verifiers[3], app.get(Identifiers.P2P.WebSocket.Connection.Repository));
 	});
 
-	it("#register - should bind the middleware with the request limit ahead of the codec", async ({
-		app,
-		serviceProvider,
-	}) => {
+	it("#register - should bind the codec as the middleware of both directions", async ({ app, serviceProvider }) => {
 		await serviceProvider.register();
 
 		const { receiveMiddleware, sendMiddleware } = app.resolve(Bindings);
 
 		assert.equal(
 			receiveMiddleware.map((step) => step.constructor),
-			[RequestLimitMiddleware, ReceiveCodecMiddleware],
+			[ReceiveCodecMiddleware],
 		);
 		assert.equal(
 			sendMiddleware.map((step) => step.constructor),

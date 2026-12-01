@@ -24,7 +24,7 @@ import type {
 import { constants } from "./constants.js";
 import { CloseReason, ConnectionState } from "./enums.js";
 import { ConnectionError } from "./errors.js";
-import { Handshake, Heartbeat, RequestQueue, RequestTable } from "./handlers/index.js";
+import { Handshake, Heartbeat, RequestLimiter, RequestQueue, RequestTable, ResponseQueue } from "./handlers/index.js";
 import { isValidVersion } from "./is-valid-version.js";
 import { decode, encode } from "./message.js";
 
@@ -57,7 +57,10 @@ export class Connection implements ConnectionInterface {
 
 	readonly #closeListeners: ((reason: CloseReason, error?: Error) => void)[] = [];
 	readonly #requestTable = new RequestTable();
+	// Our requests and the peer's are held to the same limits: ours wait for a slot, the peer's may not exceed them.
 	readonly #requestQueue = new RequestQueue((path) => this.router.get(path));
+	readonly #requestLimiter = new RequestLimiter((path) => this.router.get(path));
+	readonly #responseQueue = new ResponseQueue((frame, written) => this.#ws.send(frame, written));
 
 	#ws!: WebSocket;
 	#handshake!: Handshake;
@@ -67,7 +70,6 @@ export class Connection implements ConnectionInterface {
 	#remoteVersion?: string;
 
 	#state = ConnectionState.Handshaking;
-	#requestsInFlight = 0;
 	#closeReason?: CloseReason;
 	#closeError?: Error;
 	#closed?: Promise<void>;
@@ -254,24 +256,22 @@ export class Connection implements ConnectionInterface {
 		}
 	}
 
-	// Frames that arrive before the handshake is done are a protocol violation, not an early request.
-	// Frames that arrive before the handshake is done, or faster than they are answered, are a protocol
-	// violation, not a backlog to work through.
+	// Requests that arrive before the handshake is done, or beyond what the peer may have in flight, are
+	// a protocol violation, not a backlog to work through. A request stays in flight until its response
+	// is handed to the socket, which takes one response at a time: a peer that asks without reading the
+	// answers runs out of slots instead of filling our memory with them.
 	async #onRequest(message: RequestMessage): Promise<void> {
 		if (this.#state !== ConnectionState.Open) {
 			this.terminate(CloseReason.ProtocolError, new Error("Request before handshake"));
 			return;
 		}
 
-		if (this.#requestsInFlight >= constants.MAX_REQUESTS_IN_FLIGHT) {
-			this.terminate(
-				CloseReason.ProtocolError,
-				new Error(`More than ${constants.MAX_REQUESTS_IN_FLIGHT} requests in flight`),
-			);
+		try {
+			this.#requestLimiter.acquire(message.path);
+		} catch (error) {
+			this.terminate(CloseReason.ProtocolError, error as Error);
 			return;
 		}
-
-		this.#requestsInFlight++;
 
 		let response: Response;
 		try {
@@ -282,11 +282,17 @@ export class Connection implements ConnectionInterface {
 			const error = ensureError(rawError);
 			this.logger.debug(`Request ${message.path} from ${this.#remoteAddress} failed: ${error.message}`, "p2p");
 			response = { payload: Buffer.alloc(0), statusCode: 500 };
-		} finally {
-			this.#requestsInFlight--;
 		}
 
-		this.#send({ id: message.id, payload: response.payload, statusCode: response.statusCode, type: "response" });
+		// A socket on its way out is sent nothing; what was in flight on it is gone with the connection.
+		if (this.#ws.readyState !== WebSocket.OPEN) {
+			return;
+		}
+
+		this.#responseQueue.push(
+			encode({ id: message.id, payload: response.payload, statusCode: response.statusCode, type: "response" }),
+			() => this.#requestLimiter.release(message.path),
+		);
 	}
 
 	// A close that began during the handshake wins; only an untouched connection opens.
@@ -321,6 +327,7 @@ export class Connection implements ConnectionInterface {
 		const closed = new ConnectionError(this.#closeReason, "Connection closed", { cause: this.#closeError });
 		this.#requestQueue.abort(closed);
 		this.#requestTable.abort(closed);
+		this.#responseQueue.abort();
 
 		this.#state = ConnectionState.Closed;
 		this.logger.debug(
@@ -344,6 +351,7 @@ export class Connection implements ConnectionInterface {
 		const closed = new ConnectionError(reason, "Connection closed", { cause: error });
 		this.#requestQueue.abort(closed);
 		this.#requestTable.abort(closed);
+		this.#responseQueue.abort();
 	}
 
 	// `once` rejects with the socket error if the connection attempt fails.
