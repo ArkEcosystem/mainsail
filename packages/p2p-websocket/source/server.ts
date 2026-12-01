@@ -1,4 +1,5 @@
 import type { Contracts } from "@mainsail/contracts";
+import type { Socket } from "node:net";
 
 import { Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
@@ -33,6 +34,9 @@ export class Server {
 
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
 	private readonly repository!: ConnectionRepository;
+
+	// The sockets the server holds, counted by the address they come from.
+	readonly #sockets = new Map<string | undefined, number>();
 
 	#hostname!: string;
 	#port!: number;
@@ -72,7 +76,7 @@ export class Server {
 	// dialer gets to ask for it: the runtime's own limits would keep one that says nothing for over a
 	// minute, and the transport's rules only start with the upgrade.
 	#createHttpServer(): HttpServer {
-		return createServer(
+		const server = createServer(
 			{
 				connectionsCheckingInterval: constants.CONNECT_CHECK_INTERVAL,
 				headersTimeout: constants.CONNECT_TIMEOUT,
@@ -81,6 +85,39 @@ export class Server {
 				response.writeHead(426, { Connection: "close", Upgrade: "websocket" }).end();
 			},
 		);
+
+		server.on("connection", (socket) => this.#onSocket(socket));
+
+		return server;
+	}
+
+	// An address gets MAX_SOCKETS_PER_ADDRESS sockets, whatever it does with them; one more is dropped
+	// before it has said a word. The transport's own rules only see a socket after its upgrade, so they
+	// do not keep an address from opening sockets it never upgrades.
+	#onSocket(socket: Socket): void {
+		const address = socket.remoteAddress;
+		const held = this.#held(address);
+
+		if (held >= constants.MAX_SOCKETS_PER_ADDRESS) {
+			socket.destroy();
+			return;
+		}
+
+		this.#sockets.set(address, held + 1);
+
+		socket.once("close", () => {
+			const left = this.#held(address) - 1;
+
+			if (left > 0) {
+				this.#sockets.set(address, left);
+			} else {
+				this.#sockets.delete(address);
+			}
+		});
+	}
+
+	#held(address: string | undefined): number {
+		return this.#sockets.get(address) ?? 0;
 	}
 
 	// Resolves once the server is listening; `once` rejects with the listen error (busy port, EACCES, ...).

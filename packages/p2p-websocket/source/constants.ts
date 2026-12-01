@@ -31,6 +31,10 @@ export const constants = {
 	// applies to what we send; beyond it our own requests wait, up to MAX_QUEUED_REQUESTS of them.
 	MAX_QUEUED_REQUESTS: 64,
 	MAX_REQUESTS_IN_FLIGHT: 32,
+	// TCP sockets the server holds for one address at a time, upgraded or not; a further one is dropped as
+	// it is accepted. An address has one connection, and a dial or two on the way while that one closes
+	// or two dials cross.
+	MAX_SOCKETS_PER_ADDRESS: 4,
 	// Longest version of its software a peer may name in its hello, in bytes.
 	MAX_VERSION_LENGTH: 24,
 	// Version of the wire protocol: the frame format in message.ts and the set of route paths. Bump it
