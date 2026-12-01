@@ -9,6 +9,7 @@ import { createServer, type Server as HttpServer } from "node:http";
 import type { ConnectionRepository } from "./connection-repository.js";
 import type { Listener } from "./listener.js";
 
+import { constants } from "./constants.js";
 import { CloseReason } from "./enums.js";
 
 // Owns the HTTP server and its lifecycle; the listener only accepts upgrades on it.
@@ -67,11 +68,19 @@ export class Server {
 		}
 	}
 
-	// Serves nothing over plain HTTP; only the WebSocket upgrade is accepted.
+	// Serves nothing over plain HTTP; only the WebSocket upgrade is accepted. A socket gets the time a
+	// dialer gets to ask for it: the runtime's own limits would keep one that says nothing for over a
+	// minute, and the transport's rules only start with the upgrade.
 	#createHttpServer(): HttpServer {
-		return createServer((_, response) => {
-			response.writeHead(426, { Connection: "close", Upgrade: "websocket" }).end();
-		});
+		return createServer(
+			{
+				connectionsCheckingInterval: constants.CONNECT_CHECK_INTERVAL,
+				headersTimeout: constants.CONNECT_TIMEOUT,
+			},
+			(_, response) => {
+				response.writeHead(426, { Connection: "close", Upgrade: "websocket" }).end();
+			},
+		);
 	}
 
 	// Resolves once the server is listening; `once` rejects with the listen error (busy port, EACCES, ...).
