@@ -227,6 +227,18 @@ describe<{
 		sendRequest.calledWith("setPeerCount", 3);
 	});
 
+	it("onCommit returns before the worker finishes the commit", async ({ worker, ipc }) => {
+		await startWorker(worker);
+		const commit = deferred();
+		ipc.respond = async (method) => (method === "commit" ? commit.promise : undefined);
+
+		await within(worker.onCommit(makeUnit(11)));
+		await waitFor(() => ipc.requests.length === 3);
+
+		assert.equal(ipc.requests[2], ["commit", 11]);
+		commit.resolve();
+	});
+
 	it("onCommit logs when a running worker rejects the commit", async (context) => {
 		const { worker, ipc, logs } = context;
 		await startWorker(worker);
