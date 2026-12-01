@@ -26,6 +26,11 @@ export const constants = {
 	MAX_PATH_LENGTH: 100,
 	// Largest frame accepted on an inbound socket.
 	MAX_PAYLOAD: 3 * Units.MEGABYTE,
+	// TCP sockets the server holds on top of the inbound connections it may have: sockets on their way to
+	// the upgrade and ones about to be refused. Beyond it a socket is dropped as it arrives, so that
+	// addresses in any number cannot use up the file descriptors of the process. High enough that
+	// filling it takes more addresses than filling the inbound connections themselves.
+	MAX_PENDING_SOCKETS: 1000,
 	// Requests from one peer that may be in progress at once. Well above what an honest peer sends:
 	// consensus posts a few per round and the downloaders request one batch at a time. The same limit
 	// applies to what we send; beyond it our own requests wait, up to MAX_QUEUED_REQUESTS of them.

@@ -14,7 +14,7 @@ describe<{
 	server: Server;
 	listener: any;
 	repository: any;
-	settings: { hostname: string; port: number };
+	settings: { hostname: string; maxInboundConnections: number; port: number };
 	logged: string[];
 	calls: string[];
 	// The HTTP server the server under test created and handed to the listener.
@@ -26,7 +26,7 @@ describe<{
 		context.calls = [];
 		context.logged = [];
 		// Port 0 lets the system pick a free one.
-		context.settings = { hostname: "127.0.0.1", port: 0 };
+		context.settings = { hostname: "127.0.0.1", maxInboundConnections: 50, port: 0 };
 		context.listener = {
 			initialize: (server: HttpServer) => (http = server),
 			start: () => context.calls.push("listener.start"),
@@ -41,8 +41,7 @@ describe<{
 		context.app
 			.bind(Identifiers.ServiceProvider.Configuration)
 			.toConstantValue({
-				getRequired: (key: string) =>
-					key === "server.hostname" ? context.settings.hostname : context.settings.port,
+				getRequired: (key: string) => (context.settings as Record<string, unknown>)[key.replace("server.", "")],
 			})
 			.whenTagged("plugin", "p2p-websocket");
 		context.app.bind(Identifiers.P2P.WebSocket.Listener).toConstantValue(context.listener);
@@ -157,6 +156,41 @@ describe<{
 			const [answer] = await once(served, "data");
 			assert.true(answer.toString().startsWith("HTTP/1.1 426"));
 		} finally {
+			for (const socket of sockets) {
+				socket.destroy();
+			}
+		}
+	});
+
+	it("should hold no more sockets than the inbound connections it may have and the pending ones on top", async ({
+		server,
+		settings,
+		http,
+	}) => {
+		const { MAX_PENDING_SOCKETS } = constants;
+		constants.MAX_PENDING_SOCKETS = 1;
+		settings.maxInboundConnections = 2;
+
+		const sockets = [];
+		try {
+			server.initialize();
+			await server.boot();
+			const { port } = http().address() as AddressInfo;
+
+			for (let index = 0; index < 3; index++) {
+				sockets.push(connect(port, "127.0.0.1").resume());
+			}
+			await Promise.all(sockets.map(async (socket) => once(socket, "connect")));
+
+			// One more is dropped as it arrives; the ones that were there stay.
+			const dropped = connect(port, "127.0.0.1").resume();
+			sockets.push(dropped);
+			await once(dropped, "close");
+
+			assert.equal(http().maxConnections, 3);
+			assert.equal(await new Promise((resolve) => http().getConnections((_, count) => resolve(count))), 3);
+		} finally {
+			constants.MAX_PENDING_SOCKETS = MAX_PENDING_SOCKETS;
 			for (const socket of sockets) {
 				socket.destroy();
 			}

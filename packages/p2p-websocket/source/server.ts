@@ -86,6 +86,8 @@ export class Server {
 			},
 		);
 
+		server.maxConnections =
+			this.configuration.getRequired<number>("server.maxInboundConnections") + constants.MAX_PENDING_SOCKETS;
 		server.on("connection", (socket) => this.#onSocket(socket));
 
 		return server;
