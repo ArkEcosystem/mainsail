@@ -29,7 +29,7 @@
 		"@mainsail/utils": "workspace:*",
 		"joi": "18.3.2",
 		"pretty-ms": "10.0.0",
-		"semver": "7.8.0"
+		"semver": "7.8.5"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",
