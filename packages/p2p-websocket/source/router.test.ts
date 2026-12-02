@@ -18,15 +18,32 @@ const connection = { onClose: () => {}, remoteAddress: "1.1.1.1", terminate: () 
 describe<{
 	router: Router;
 	logged: string[];
+	calls: string[];
+	// Makes the finally of the last step, which runs first, throw.
+	tidying: { fails: boolean };
 }>("Router", ({ it, assert, beforeEach }) => {
 	beforeEach((context) => {
 		context.logged = [];
+		context.calls = [];
+		context.tidying = { fails: false };
 
 		const app = new Application();
 		app.bind(Identifiers.P2P.WebSocket.Logger).toConstantValue({
 			debug: (message: string) => context.logged.push(message),
+			error: (message: string) => context.logged.push(`error: ${message}`),
 		});
 		app.bind(Identifiers.P2P.WebSocket.ReceiveMiddleware).to(ReceiveCodecMiddleware);
+		// Two steps of other packages, bound after the codec; their finally steps run in reverse.
+		app.bind(Identifiers.P2P.WebSocket.ReceiveMiddleware).toConstantValue({
+			finally: async () => void context.calls.push("finally"),
+		});
+		app.bind(Identifiers.P2P.WebSocket.ReceiveMiddleware).toConstantValue({
+			finally: async () => {
+				if (context.tidying.fails) {
+					throw new Error("cannot tidy up");
+				}
+			},
+		});
 
 		context.router = app.resolve(Router);
 		context.router.register({
@@ -45,6 +62,22 @@ describe<{
 
 		assert.equal(response.statusCode, 200);
 		assert.equal(response.payload.toString(), "echo:hi");
+	});
+
+	it("should let a finally step that throws neither keep the others from running nor fail the request", async ({
+		router,
+		calls,
+		logged,
+		tidying,
+	}) => {
+		tidying.fails = true;
+
+		const response = await router.handle(connection, "echo", Buffer.from("hi"));
+
+		assert.equal(response.statusCode, 200);
+		assert.equal(response.payload.toString(), "echo:hi");
+		assert.equal(calls, ["finally"]);
+		assert.equal(logged, ["error: A finally step of echo failed: cannot tidy up"]);
 	});
 
 	it("should answer 404 for an unknown path and drop the connection", async ({ router }) => {

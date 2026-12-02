@@ -85,7 +85,9 @@ export class Router {
 		}
 	}
 
-	// Steps whose `before` completed get their `finally`, in reverse, even when a later step or the route threw.
+	// Steps whose `before` completed get their `finally`, in reverse, even when a later step or the route
+	// threw. A step that fails to tidy up keeps no other step from it and does not change what the
+	// request came to.
 	async #run(context: ReceiveContext): Promise<Response> {
 		const started: ReceiveMiddleware[] = [];
 
@@ -110,7 +112,14 @@ export class Router {
 			return { payload: context.response.payload, statusCode: 200 };
 		} finally {
 			for (const step of started.reverse()) {
-				await step.finally?.(context);
+				try {
+					await step.finally?.(context);
+				} catch (rawError) {
+					this.logger.error(
+						`A finally step of ${context.route.path} failed: ${ensureError(rawError).message}`,
+						"p2p",
+					);
+				}
 			}
 		}
 	}
