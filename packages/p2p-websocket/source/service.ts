@@ -11,6 +11,7 @@ import type { Listener } from "./listener.js";
 import type { Router } from "./router.js";
 import type { Server } from "./server.js";
 
+import { constants } from "./constants.js";
 import { CloseReason } from "./enums.js";
 import { isValidVersion } from "./is-valid-version.js";
 
@@ -52,7 +53,14 @@ export class Service {
 
 	// Lifecycle
 
+	// Our version goes into every hello, which has room for MAX_VERSION_LENGTH bytes of it. One that
+	// does not fit is refused here, when the node starts, and not by the first handshake.
 	public initialize(): void {
+		const version = this.app.version();
+		if (Buffer.byteLength(version) > constants.MAX_VERSION_LENGTH) {
+			throw new Error(`Version ${version} is longer than the ${constants.MAX_VERSION_LENGTH} bytes of a hello`);
+		}
+
 		this.server.initialize();
 
 		this.events.listen(Events.CryptoEvent.MilestoneChanged, this.#milestoneListener);

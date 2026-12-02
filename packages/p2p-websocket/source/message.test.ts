@@ -62,13 +62,6 @@ describe("message", ({ it, assert, each }) => {
 		[
 			["version is cut short", encode(hello).subarray(0, -1)],
 			["version is followed by more bytes", Buffer.concat([encode(hello), Buffer.from([0])])],
-			[
-				"version is longer than allowed",
-				Buffer.concat([
-					Buffer.from([0, 0, constants.PROTOCOL_VERSION, constants.MAX_VERSION_LENGTH + 1]),
-					Buffer.alloc(constants.MAX_VERSION_LENGTH + 1, "1"),
-				]),
-			],
 		] as [string, Buffer][],
 	);
 

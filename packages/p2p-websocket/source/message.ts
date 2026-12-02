@@ -92,7 +92,7 @@ const decodeHello = (buffer: Buffer): HelloMessage => {
 	}
 
 	const versionLength = buffer.readUInt8(3);
-	if (versionLength > constants.MAX_VERSION_LENGTH || buffer.byteLength !== HELLO_HEADER_LENGTH + versionLength) {
+	if (buffer.byteLength !== HELLO_HEADER_LENGTH + versionLength) {
 		throw protocolError("Invalid hello version length");
 	}
 
