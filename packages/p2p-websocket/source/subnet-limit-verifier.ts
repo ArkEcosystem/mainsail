@@ -13,7 +13,8 @@ import { CloseReason } from "./enums.js";
 // cannot take most of our peer slots. The repository holds a connection from the moment it is accepted
 // or dialed, so sockets still in their handshake count too: connections from one subnet opened side by
 // side cannot get past the limit together. An address may be exempt, which is for others to say; its
-// connection still counts for the rest of its subnet. IPv6 addresses belong to no /24.
+// connection still counts for the rest of its subnet. IPv6 addresses belong to no /24. A subnet at its
+// limit is full for now, not refused for good: the answer tells a dialer to keep the address.
 @injectable()
 export class SubnetLimitVerifier implements ConnectionVerifier {
 	@inject(Identifiers.ServiceProvider.Configuration)
@@ -47,7 +48,7 @@ export class SubnetLimitVerifier implements ConnectionVerifier {
 
 		this.logger.debug(`Refused ${ip}: already ${limit} connections with the subnet ${subnet}.0/24`, "p2p");
 
-		return CloseReason.Rejected;
+		return CloseReason.Full;
 	}
 
 	// The first three numbers of an IPv4 address.

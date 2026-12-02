@@ -45,7 +45,7 @@ describe<{
 	it("should reject an address once its subnet is at the limit", ({ verifier, connections }) => {
 		connections.push(connection("178.165.55.1"), connection("178.165.55.2"), connection("178.165.55.3"));
 
-		assert.equal(verifier.verify("178.165.55.4"), CloseReason.Rejected);
+		assert.equal(verifier.verify("178.165.55.4"), CloseReason.Full);
 	});
 
 	it("should count the connections of both directions and of every state", ({ verifier, connections }) => {
@@ -57,7 +57,7 @@ describe<{
 			connection("178.165.55.3", Direction.Inbound, ConnectionState.Closing),
 		);
 
-		assert.equal(verifier.verify("178.165.55.4"), CloseReason.Rejected);
+		assert.equal(verifier.verify("178.165.55.4"), CloseReason.Full);
 	});
 
 	it("should count each /24 subnet by itself", ({ verifier, connections }) => {
@@ -72,7 +72,7 @@ describe<{
 		assert.undefined(verifier.verify("178.165.56.2"));
 		assert.undefined(verifier.verify("178.165.5.5"));
 		assert.undefined(verifier.verify("17.81.65.55"));
-		assert.equal(verifier.verify("178.165.55.200"), CloseReason.Rejected);
+		assert.equal(verifier.verify("178.165.55.200"), CloseReason.Full);
 	});
 
 	it("should let no more sockets of a subnet in than the limit, however fast they arrive", ({
@@ -111,7 +111,7 @@ describe<{
 
 		connections.push(connection("178.165.55.1"), connection("178.165.55.2"), connection("178.165.55.3"));
 		assert.undefined(verifier.verify("178.165.55.4"));
-		assert.equal(verifier.verify("178.165.55.5"), CloseReason.Rejected);
+		assert.equal(verifier.verify("178.165.55.5"), CloseReason.Full);
 
 		// Two of the three have left, the exempt one is connected: with it the subnet holds two.
 		connections.splice(0, 2);
@@ -119,12 +119,12 @@ describe<{
 		assert.undefined(verifier.verify("178.165.55.5"));
 
 		connections.push(connection("178.165.55.5"));
-		assert.equal(verifier.verify("178.165.55.6"), CloseReason.Rejected);
+		assert.equal(verifier.verify("178.165.55.6"), CloseReason.Full);
 	});
 
 	it("should work without anybody naming exempt addresses", ({ verifier, connections }) => {
 		connections.push(connection("178.165.55.1"), connection("178.165.55.2"), connection("178.165.55.3"));
 
-		assert.equal(verifier.verify("178.165.55.4"), CloseReason.Rejected);
+		assert.equal(verifier.verify("178.165.55.4"), CloseReason.Full);
 	});
 });
