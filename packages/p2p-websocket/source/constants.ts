@@ -40,8 +40,9 @@ export const constants = {
 	// it is accepted. An address has one connection, and a dial or two on the way while that one closes
 	// or two dials cross.
 	MAX_SOCKETS_PER_ADDRESS: 4,
-	// Longest version of its software a peer may name in its hello, in bytes.
-	MAX_VERSION_LENGTH: 24,
+	// Longest version of its software a peer may name in its hello, in bytes: as much as the one byte
+	// that carries its length can say.
+	MAX_VERSION_LENGTH: 255,
 	// Version of the wire protocol: the frame format in message.ts and the set of route paths. Bump it
 	// whenever either changes; a request for an unknown path ends the connection.
 	PROTOCOL_VERSION: 2,
