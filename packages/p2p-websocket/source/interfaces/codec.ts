@@ -11,7 +11,8 @@ export interface Codec<TRequest, TResponse> {
 
 // Largest encoded request the handler accepts (413 otherwise) and largest encoded response the
 // caller accepts, in bytes. Both sides share the definition, so a server can budget its response
-// against what the caller will take. The transport's MAX_PAYLOAD is the ceiling for both.
+// against what the caller will take. The transport's MAX_PAYLOAD is the ceiling for both; a frame has
+// room for a payload of that size.
 export interface PayloadLimits {
 	readonly request: number;
 	readonly response: number;

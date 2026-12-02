@@ -55,7 +55,7 @@ export class Listener {
 		}
 
 		this.#wss = new WebSocketServer({
-			maxPayload: constants.MAX_PAYLOAD,
+			maxPayload: constants.MAX_FRAME_LENGTH,
 			perMessageDeflate: false,
 			server: this.#server,
 		});
