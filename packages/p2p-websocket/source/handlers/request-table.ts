@@ -11,7 +11,9 @@ type Pending = {
 };
 
 // Outstanding requests we sent, keyed by id. Ids wrap at uint32 and never clash in practice: a
-// request lives for at most its timeout.
+// request lives for at most its timeout. A timeout measures the peer and not us: when our event loop
+// was blocked, the timer that came due meanwhile runs before the sockets are read again, so the
+// request fails only if it is still open after one more look at them.
 class RequestTable {
 	readonly #pending = new Map<number, Pending>();
 
@@ -27,12 +29,25 @@ class RequestTable {
 		this.#nextId = this.#nextId >= 0xff_ff_ff_ff ? 1 : this.#nextId + 1;
 
 		const response = new Promise<Response>((resolve, reject) => {
-			const timer = setTimeout(() => {
-				this.#pending.delete(id);
-				reject(new ConnectionError(CloseReason.RequestTimeout, `Request ${id} timed out after ${timeout} ms`));
-			}, timeout);
+			const pending: Pending = {
+				reject,
+				resolve,
+				timer: setTimeout(() => {
+					setImmediate(() => {
+						if (this.#pending.get(id) === pending) {
+							this.#pending.delete(id);
+							reject(
+								new ConnectionError(
+									CloseReason.RequestTimeout,
+									`Request ${id} timed out after ${timeout} ms`,
+								),
+							);
+						}
+					});
+				}, timeout),
+			};
 
-			this.#pending.set(id, { reject, resolve, timer });
+			this.#pending.set(id, pending);
 		});
 
 		return { id, response };

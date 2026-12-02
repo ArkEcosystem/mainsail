@@ -6,6 +6,9 @@ import { Heartbeat } from "./heartbeat.js";
 
 type Probe = { heartbeat: Heartbeat; pings: number; failures: string[] };
 
+// Lets the look at the socket that follows an expired timer happen.
+const settle = async (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
 const make = (direction: Direction): Probe => {
 	const probe: Probe = { failures: [], heartbeat: undefined as unknown as Heartbeat, pings: 0 };
 	probe.heartbeat = new Heartbeat({
@@ -124,14 +127,47 @@ describe<{
 		assert.equal(acceptor.failures, []);
 	});
 
-	it("acceptor - should fail when no ping arrives within the timeout", ({ acceptor, fakeTimers }) => {
+	it("acceptor - should fail when no ping arrives within the timeout", async ({ acceptor, fakeTimers }) => {
 		acceptor.heartbeat.start();
 
 		fakeTimers.tick(constants.HEARTBEAT_TIMEOUT - 1);
+		await settle();
 		assert.equal(acceptor.failures, []);
 
 		fakeTimers.tick(1);
+		await settle();
 		assert.equal(acceptor.failures, [`${CloseReason.HeartbeatTimeout}: Peer stopped sending heartbeats`]);
+	});
+
+	it("acceptor - should accept a ping that is read only after the timer ran, as after a stall of the loop", async ({
+		acceptor,
+		fakeTimers,
+	}) => {
+		acceptor.heartbeat.start();
+
+		// The ping was waiting in the socket while the loop was blocked; the timer runs first.
+		fakeTimers.tick(constants.HEARTBEAT_TIMEOUT);
+		acceptor.heartbeat.onPing();
+		await settle();
+		assert.equal(acceptor.failures, []);
+
+		// From that ping on the peer has the timeout again.
+		fakeTimers.tick(constants.HEARTBEAT_TIMEOUT);
+		await settle();
+		assert.equal(acceptor.failures, [`${CloseReason.HeartbeatTimeout}: Peer stopped sending heartbeats`]);
+	});
+
+	it("acceptor - should not fail a heartbeat that is stopped right after its timer ran", async ({
+		acceptor,
+		fakeTimers,
+	}) => {
+		acceptor.heartbeat.start();
+
+		fakeTimers.tick(constants.HEARTBEAT_TIMEOUT);
+		acceptor.heartbeat.stop();
+		await settle();
+
+		assert.equal(acceptor.failures, []);
 	});
 
 	it("acceptor - should accept pings bunched up by a retransmit but fail a flood", ({ acceptor, fakeTimers }) => {
