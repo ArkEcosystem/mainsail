@@ -587,6 +587,25 @@ describe<{
 		assert.equal(connection.state, ConnectionState.Closed);
 	});
 
+	it("#request - should take a response that is read only after its timer ran, as after a stall of the loop", async ({
+		outbound,
+		fakeTimers,
+	}) => {
+		const { connection, socket, closed } = outbound;
+		await open(outbound);
+
+		const response = connection.request("echo", Buffer.alloc(0), { timeout: 100 });
+		await settle();
+		// The response was waiting in the socket while the loop was blocked; the timer runs first.
+		fakeTimers.tick(100);
+		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
+
+		assert.equal(await response, { payload: Buffer.from("ho"), statusCode: 200 });
+		await settle();
+		assert.equal(closed, []);
+		assert.equal(connection.state, ConnectionState.Open);
+	});
+
 	it("#request - should fail the requests on the wire and the ones waiting when the connection closes", async ({
 		outbound,
 		router,
@@ -884,9 +903,11 @@ describe<{
 		fakeTimers.tick(constants.HEARTBEAT_TIMEOUT - 1);
 		socket.emit("ping");
 		fakeTimers.tick(constants.HEARTBEAT_TIMEOUT - 1);
+		await settle();
 		assert.equal(closed, []);
 
 		fakeTimers.tick(1);
+		await settle();
 		assert.equal(closed, [CloseReason.HeartbeatTimeout]);
 	});
 

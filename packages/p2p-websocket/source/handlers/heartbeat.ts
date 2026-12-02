@@ -95,12 +95,21 @@ export class Heartbeat {
 		this.#options.ping();
 	}
 
-	// Acceptor: the next ping has to arrive before the timeout.
+	// Acceptor: the next ping has to arrive before the timeout. When our event loop was blocked, the timer
+	// that came due meanwhile runs before the socket is read again, so the peer fails only if its ping is
+	// still missing after one more look at the socket.
 	#expectPing(): void {
 		clearTimeout(this.#timer);
-		this.#timer = setTimeout(() => {
-			this.#fail(CloseReason.HeartbeatTimeout, "Peer stopped sending heartbeats");
+
+		const timer = setTimeout(() => {
+			setImmediate(() => {
+				if (this.#timer === timer) {
+					this.#fail(CloseReason.HeartbeatTimeout, "Peer stopped sending heartbeats");
+				}
+			});
 		}, constants.HEARTBEAT_TIMEOUT);
+
+		this.#timer = timer;
 	}
 
 	#fail(reason: CloseReason, message: string): void {
