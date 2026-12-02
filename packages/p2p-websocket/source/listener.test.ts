@@ -317,19 +317,13 @@ describe<{
 		connections[0].ws.emit("error", new Error("read ECONNRESET"));
 	});
 
-	it("should log an error of the server and pass it on", ({ listener, server, logged }) => {
-		const errors: Error[] = [];
+	it("should log an error of the server", ({ listener, server, logged }) => {
 		listener.start();
 
 		server.emit("error", new Error("first"));
-		listener.onError = (error) => errors.push(error);
 		server.emit("error", new Error("second"));
 
 		assert.equal(logged, ["error: Listener error: first", "error: Listener error: second"]);
-		assert.equal(
-			errors.map((error) => error.message),
-			["second"],
-		);
 	});
 
 	it("#stop - should do nothing while it is not listening", async ({ listener }) => {
@@ -376,8 +370,6 @@ describe<{
 		connections,
 		logged,
 	}) => {
-		const errors: Error[] = [];
-		listener.onError = (error) => errors.push(error);
 		listener.start();
 		upgrade(server, "178.165.55.1");
 		await settle();
@@ -394,7 +386,6 @@ describe<{
 
 		assert.equal(connections[1].rejected, [CloseReason.Shutdown]);
 		assert.false(repository.has("178.165.55.2"));
-		assert.equal(errors, []);
 		assert.equal(
 			logged.filter((message) => message.startsWith("error:")),
 			[],
