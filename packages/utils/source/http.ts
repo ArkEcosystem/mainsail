@@ -8,6 +8,9 @@ import { URL } from "url";
 import { ensureError } from "./ensure-error.js";
 import { isObject } from "./is-object.js";
 
+// Longest a request may take from its start to the end of its response, whatever arrives meanwhile.
+const MAX_DURATION = 30_000;
+
 const sendRequest = <T>(method: string, url: string, options?: HttpOptions): Promise<HttpResponse<T>> =>
 	new Promise((resolve, reject) => {
 		if (!isObject(options)) {
@@ -103,6 +106,18 @@ const sendRequest = <T>(method: string, url: string, options?: HttpOptions): Pro
 		request_.on("error", reject);
 
 		request_.on("timeout", () => request_.destroy(new Error("Request timed out")));
+
+		// The timeout above is for the gap between two signs of life, so a server that sends a byte now
+		// and then never runs into it. This one is for the request as a whole.
+		const deadline = setTimeout(() => request_.destroy(new Error("Request took too long")), MAX_DURATION);
+
+		// The exchange is over, one way or the other. If the response ended, this comes after it and changes
+		// nothing; if the connection went first (a body cut short, an answer that is no response), nothing
+		// else would ever settle the request.
+		request_.on("close", () => {
+			clearTimeout(deadline);
+			reject(new Error("Connection closed before the response was complete"));
+		});
 
 		if (options.body) {
 			const body: string = JSON.stringify(options.body, (_, value) =>
