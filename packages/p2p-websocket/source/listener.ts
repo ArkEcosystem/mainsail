@@ -36,9 +36,6 @@ export class Listener {
 	// Called once the handshake has completed.
 	public onConnection?: (connection: Connection) => void;
 
-	// Errors ws re-emits from the underlying server while the listener is attached.
-	public onError?: (error: Error) => void;
-
 	// Owned by the caller: it is listened on and closed outside the listener.
 	#server!: HttpServer | HttpsServer;
 	#state = ListenerState.Stopped;
@@ -67,7 +64,6 @@ export class Listener {
 		this.#wss.on("error", (error) => {
 			if (this.#state === ListenerState.Listening) {
 				this.logger.error(`Listener error: ${error.message}`, "p2p");
-				this.onError?.(error);
 			}
 		});
 
