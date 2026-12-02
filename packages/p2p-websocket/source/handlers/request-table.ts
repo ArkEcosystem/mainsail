@@ -23,12 +23,18 @@ class RequestTable {
 		return this.#pending.size;
 	}
 
-	// Reserves an id and returns the promise its response will settle. The caller sends the frame.
-	public open(timeout: number = constants.REQUEST_TIMEOUT): { id: number; response: Promise<Response> } {
+	// The id of the next request. Reserved apart from the entry so the caller can build the frame first:
+	// a request that cannot be put on the wire then leaves no entry behind for its timeout to fail.
+	public reserve(): number {
 		const id = this.#nextId;
 		this.#nextId = this.#nextId >= 0xff_ff_ff_ff ? 1 : this.#nextId + 1;
 
-		const response = new Promise<Response>((resolve, reject) => {
+		return id;
+	}
+
+	// Returns the promise the response to the request will settle. The caller sends the frame.
+	public async open(id: number, timeout: number = constants.REQUEST_TIMEOUT): Promise<Response> {
+		return new Promise<Response>((resolve, reject) => {
 			const pending: Pending = {
 				reject,
 				resolve,
@@ -49,8 +55,6 @@ class RequestTable {
 
 			this.#pending.set(id, pending);
 		});
-
-		return { id, response };
 	}
 
 	// Returns false for an id we are not waiting on; what that means is for the caller to say.

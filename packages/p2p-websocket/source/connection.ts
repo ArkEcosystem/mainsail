@@ -179,8 +179,10 @@ export class Connection implements ConnectionInterface {
 		await this.#requestQueue.acquire(path);
 
 		try {
-			const { id, response } = this.#requestTable.open(options.timeout);
-			this.#send({ id, path, payload, type: "request" });
+			const id = this.#requestTable.reserve();
+			const frame = encode({ id, path, payload, type: "request" });
+			const response = this.#requestTable.open(id, options.timeout);
+			this.#write(frame);
 
 			return await response;
 		} catch (error) {
@@ -394,10 +396,12 @@ export class Connection implements ConnectionInterface {
 	}
 
 	#send(message: Message): void {
-		if (this.#ws.readyState !== WebSocket.OPEN) {
-			return;
-		}
+		this.#write(encode(message));
+	}
 
-		this.#ws.send(encode(message));
+	#write(frame: Buffer): void {
+		if (this.#ws.readyState === WebSocket.OPEN) {
+			this.#ws.send(frame);
+		}
 	}
 }

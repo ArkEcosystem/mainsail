@@ -587,6 +587,42 @@ describe<{
 		assert.equal(connection.state, ConnectionState.Closed);
 	});
 
+	it("#request - should fail a request that cannot be put on the wire and leave nothing of it behind", async ({
+		outbound,
+		fakeTimers,
+	}) => {
+		const { connection, socket, closed } = outbound;
+		await open(outbound);
+		const unhandled: unknown[] = [];
+		const onUnhandled = (error: unknown) => unhandled.push(error);
+		process.on("unhandledRejection", onUnhandled);
+
+		try {
+			const error = await connection
+				.request("p".repeat(constants.MAX_PATH_LENGTH + 1), Buffer.alloc(0))
+				.catch((error) => error);
+			assert.equal(error.message, "Request path too long");
+			// Only the hello of the handshake went out.
+			assert.equal(socket.sent.length, 1);
+
+			// No entry waits for a response that cannot come: its timeout has nothing to fail.
+			fakeTimers.tick(constants.REQUEST_TIMEOUT);
+			await settle();
+			await settle();
+			assert.equal(unhandled, []);
+			assert.equal(closed, []);
+
+			// The slot of the request is free again and the next one has the next id.
+			const response = connection.request("echo", Buffer.from("hi"));
+			await settle();
+			assert.equal(socket.frames()[1], request(2));
+			socket.receive({ id: 2, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
+			assert.equal((await response).statusCode, 200);
+		} finally {
+			process.off("unhandledRejection", onUnhandled);
+		}
+	});
+
 	it("#request - should take a response that is read only after its timer ran, as after a stall of the loop", async ({
 		outbound,
 		fakeTimers,
