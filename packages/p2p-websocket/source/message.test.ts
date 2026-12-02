@@ -77,6 +77,15 @@ describe("message", ({ it, assert, each }) => {
 		assert.equal(decode(encode(request)), request);
 	});
 
+	it("should have room in a frame for the largest payload behind the longest path", () => {
+		const payload = Buffer.alloc(constants.MAX_PAYLOAD);
+		const request = encode({ id: 1, path: "p".repeat(constants.MAX_PATH_LENGTH), payload, type: "request" });
+		const response = encode({ id: 1, payload, statusCode: 200, type: "response" });
+
+		assert.equal(request.byteLength, constants.MAX_FRAME_LENGTH);
+		assert.true(response.byteLength <= constants.MAX_FRAME_LENGTH);
+	});
+
 	it("response - should carry the id, the status code and the payload", () => {
 		const response = { id: 7, payload: Buffer.from("payload"), statusCode: 200, type: "response" as const };
 
