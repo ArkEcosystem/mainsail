@@ -105,7 +105,8 @@ export class Connection implements ConnectionInterface {
 		return this;
 	}
 
-	// Several owners (repository, peer) need to know; listeners run in registration order, once.
+	// Several owners (repository, peer) need to know; listeners run in registration order, once, each
+	// whatever becomes of the others.
 	public onClose(listener: (reason: CloseReason, error?: Error) => void): void {
 		this.#closeListeners.push(listener);
 	}
@@ -340,8 +341,17 @@ export class Connection implements ConnectionInterface {
 				(this.#closeError ? ` (${this.#closeError.message})` : ""),
 			"p2p",
 		);
+		// A listener that throws keeps no other owner from learning of the close, and its error does not
+		// leave through the socket's event, where nothing would catch it.
 		for (const listener of this.#closeListeners) {
-			listener(this.#closeReason, this.#closeError);
+			try {
+				listener(this.#closeReason, this.#closeError);
+			} catch (rawError) {
+				this.logger.error(
+					`A close listener of the connection to ${this.#remoteAddress} failed: ${ensureError(rawError).message}`,
+					"p2p",
+				);
+			}
 		}
 	}
 

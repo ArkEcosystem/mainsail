@@ -138,6 +138,7 @@ describe<{
 		app.bind(Identifiers.Application.Version).toConstantValue(hello.version);
 		app.bind(Identifiers.P2P.WebSocket.Logger).toConstantValue({
 			debug: (message: string) => context.logged.push(message),
+			error: (message: string) => context.logged.push(`error: ${message}`),
 		});
 		app.bind(Identifiers.P2P.WebSocket.Sender).toConstantValue(context.sender);
 		app.bind(Identifiers.P2P.WebSocket.Router).toConstantValue(context.router);
@@ -1013,6 +1014,30 @@ describe<{
 		assert.equal(order, ["first: remoteClose", "second: remoteClose"]);
 		assert.equal(connection.state, ConnectionState.Closed);
 		assert.equal(logged, [`inbound connection to ${REMOTE_ADDRESS} closed: remoteClose`]);
+	});
+
+	it("should tell the other listeners of the close when one of them throws, and log its error", async ({
+		inbound,
+		logged,
+	}) => {
+		const { connection, socket, closed } = inbound;
+		const order: string[] = [];
+		connection.onClose(() => {
+			throw new Error("cannot let go");
+		});
+		connection.onClose((reason) => order.push(`after: ${reason}`));
+		await open(inbound);
+
+		// An error that left through the socket's event would be thrown here.
+		socket.drop();
+
+		assert.equal(closed, [CloseReason.RemoteClose]);
+		assert.equal(order, ["after: remoteClose"]);
+		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(logged, [
+			`inbound connection to ${REMOTE_ADDRESS} closed: remoteClose`,
+			`error: A close listener of the connection to ${REMOTE_ADDRESS} failed: cannot let go`,
+		]);
 	});
 
 	it("should log the error a connection was closed for", ({ outbound, logged }) => {
