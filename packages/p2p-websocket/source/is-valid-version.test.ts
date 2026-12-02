@@ -46,6 +46,18 @@ describe<{
 		[undefined, "2.4.0", "2.5.0", "1.0.0", "---aaa", "2490", 2, -10.2, {}, true, () => 1, "2.0.0.0"],
 	);
 
+	each(
+		"should not take a version with white space around it for a version:",
+		({ dataset: version, context }) => {
+			assert.false(isValidVersion(context.app, version));
+		},
+		[" 2.6.0", "2.6.0 ", "\n\r\n2.6.0", "2.6.0\n", "\t2.6.0"],
+	);
+
+	it("should accept a version with build metadata", ({ app }) => {
+		assert.true(isValidVersion(app, "2.6.0+20261201.abcdef0"));
+	});
+
 	// Without versions in the milestone the setting of the package counts, by default ["^0.0.1-0"].
 	each(
 		"default minimumVersions - should accept the first release and its prereleases:",

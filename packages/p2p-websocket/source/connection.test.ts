@@ -749,7 +749,7 @@ describe<{
 		await settle();
 
 		assert.equal(socket.frames()[1], { id: 7, payload: Buffer.alloc(0), statusCode: 500, type: "response" });
-		assert.equal(logged, [`Request echo from ${REMOTE_ADDRESS} failed: boom`]);
+		assert.equal(logged, [`Request "echo" from ${REMOTE_ADDRESS} failed: boom`]);
 	});
 
 	it("should drop a peer that has more requests in flight than a connection may", async ({ inbound }) => {
