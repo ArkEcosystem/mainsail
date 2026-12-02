@@ -44,10 +44,14 @@ export class Router {
 	public async handle(connection: Connection, path: string, payload: Buffer): Promise<Response> {
 		try {
 			// The paths are part of the protocol both sides share (see PROTOCOL_VERSION), so a request for a
-			// path we do not have comes from something that is not a peer of ours.
+			// path we do not have comes from something that is not a peer of ours. The path is the peer's
+			// and may hold anything; quoted, it stays within the line it is logged on and the reason it is
+			// banned for.
 			const route = this.#byPath.get(path);
 			if (!route) {
-				throw new RequestError(404, `Unknown route ${path}`, { closeReason: CloseReason.ProtocolError });
+				throw new RequestError(404, `Unknown route ${JSON.stringify(path)}`, {
+					closeReason: CloseReason.ProtocolError,
+				});
 			}
 
 			// Checked before the middleware so an oversized request is never decoded or handled.
@@ -68,7 +72,7 @@ export class Router {
 			const error = ensureError(rawError);
 			const statusCode = error instanceof RequestError ? error.statusCode : 500;
 			this.logger.debug(
-				`${path} from ${connection.remoteAddress} failed (${statusCode}): ${error.message}`,
+				`${JSON.stringify(path)} from ${connection.remoteAddress} failed (${statusCode}): ${error.message}`,
 				"p2p",
 			);
 

@@ -9,7 +9,9 @@ export const isValidVersion = (app: Contracts.Kernel.Application, version: strin
 		return false;
 	}
 
-	if (!semver.valid(version)) {
+	// semver also reads a version with white space around it. The version is kept as the peer sent it
+	// and shown in logs and to the API, so such a one is not a version.
+	if (!semver.valid(version) || version !== version.trim()) {
 		return false;
 	}
 

@@ -17,10 +17,15 @@ const connection = { onClose: () => {}, remoteAddress: "1.1.1.1", terminate: () 
 
 describe<{
 	router: Router;
+	logged: string[];
 }>("Router", ({ it, assert, beforeEach }) => {
 	beforeEach((context) => {
+		context.logged = [];
+
 		const app = new Application();
-		app.bind(Identifiers.P2P.WebSocket.Logger).toConstantValue({ debug: () => {} });
+		app.bind(Identifiers.P2P.WebSocket.Logger).toConstantValue({
+			debug: (message: string) => context.logged.push(message),
+		});
 		app.bind(Identifiers.P2P.WebSocket.ReceiveMiddleware).to(ReceiveCodecMiddleware);
 
 		context.router = app.resolve(Router);
@@ -48,6 +53,18 @@ describe<{
 
 		assert.equal((await router.handle(connection, "nope", Buffer.alloc(0))).statusCode, 404);
 		assert.equal(terminated, CloseReason.ProtocolError);
+	});
+
+	it("should keep a path that holds a line break within its log line and its reason", async ({ router, logged }) => {
+		let error: Error | undefined;
+		connection.terminate = (_: string, cause: Error) => (error = cause);
+
+		await router.handle(connection, "nope\ninfo: all is well", Buffer.alloc(0));
+
+		assert.equal(error?.message, String.raw`Unknown route "nope\ninfo: all is well"`);
+		assert.equal(logged, [
+			String.raw`"nope\ninfo: all is well" from 1.1.1.1 failed (404): Unknown route "nope\ninfo: all is well"`,
+		]);
 	});
 
 	it("should answer 413 for a request over the route's limit, without decoding it, and drop the connection", async ({

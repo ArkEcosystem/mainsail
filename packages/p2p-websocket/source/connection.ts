@@ -282,7 +282,10 @@ export class Connection implements ConnectionInterface {
 				: { payload: Buffer.alloc(0), statusCode: 404 };
 		} catch (rawError) {
 			const error = ensureError(rawError);
-			this.logger.debug(`Request ${message.path} from ${this.#remoteAddress} failed: ${error.message}`, "p2p");
+			this.logger.debug(
+				`Request ${JSON.stringify(message.path)} from ${this.#remoteAddress} failed: ${error.message}`,
+				"p2p",
+			);
 			response = { payload: Buffer.alloc(0), statusCode: 500 };
 		}
 
