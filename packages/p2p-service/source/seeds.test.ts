@@ -58,6 +58,20 @@ describe<{
 		assert.equal(list, [{ ip: "178.165.55.55", port: 4000 }]);
 	});
 
+	it("#load - should leave out the entries of a source that are no seeds and keep the others", async ({
+		seeds,
+		app,
+	}) => {
+		const source = join(mkdtempSync(join(tmpdir(), "seeds-")), "peers.json");
+		// eslint-disable-next-line unicorn/no-null
+		writeFileSync(source, JSON.stringify([null, { ip: "178.165.55.56", port: 4000 }, "178.165.55.57", 5, {}]));
+		stub(app, "config").returnValue({ list: [{ ip: "178.165.55.55", port: 4000 }], sources: [source] });
+
+		await seeds.load();
+
+		assert.equal(seeds.all(), ["178.165.55.55", "178.165.55.56"]);
+	});
+
 	it("#load - should log a source that fails and keep the configured list", async ({ seeds, app, logger }) => {
 		stub(app, "config").returnValue({
 			list: [{ ip: "178.165.55.55", port: 4000 }],
