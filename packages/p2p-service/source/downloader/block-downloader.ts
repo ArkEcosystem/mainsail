@@ -83,8 +83,6 @@ export class BlockDownloader implements Contracts.P2PService.Downloader {
 		return this.#downloadJobs.length > 0;
 	}
 
-	// A peer is asked for one batch at a time. What it says of its height is only its word, so a peer that
-	// does not deliver holds up one batch, not every batch we would otherwise have given it.
 	#isAsked(peer: Contracts.P2PService.Peer): boolean {
 		return this.#downloadJobs.some((job) => job.peer.ip === peer.ip && job.status === JobStatus.Downloading);
 	}

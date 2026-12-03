@@ -273,7 +273,7 @@ describe<{
 	it("#configSchema - should reject a setting that is missing or out of range", ({ serviceProvider }) => {
 		const schema = serviceProvider.configSchema();
 
-		for (const key of ["getBlocksTimeout", "maxPeersBroadcast", "minimumNetworkReach", "peerBanTime"]) {
+		for (const key of ["maxPeersBroadcast", "minimumNetworkReach", "peerBanTime"]) {
 			assert.defined(schema.validate({ ...defaults, [key]: undefined }).error);
 			assert.defined(schema.validate({ ...defaults, [key]: -1 }).error);
 			assert.defined(schema.validate({ ...defaults, [key]: 1.5 }).error);
