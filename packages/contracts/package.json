@@ -30,9 +30,11 @@
 		"inversify": "8.3.0",
 		"joi": "18.3.2",
 		"type-fest": "6.0.3",
-		"viem": "2.58.8"
+		"viem": "2.58.8",
+		"ws": "8.21.3"
 	},
 	"devDependencies": {
+		"@types/ws": "8.18.1",
 		"uvu": "0.5.6"
 	},
 	"engines": {

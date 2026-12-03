@@ -9,6 +9,11 @@ export interface Codec<TRequest, TResponse> {
 	};
 }
 
+export interface RequestLimits {
+	readonly maxConcurrentRequests: number;
+	readonly maxQueuedRequests: number;
+}
+
 export interface PayloadLimits {
 	readonly request: number;
 	readonly response: number;

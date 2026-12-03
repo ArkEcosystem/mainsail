@@ -3,8 +3,6 @@ import type { Contracts } from "@mainsail/contracts";
 import { Enums } from "@mainsail/constants";
 import { ConnectionError } from "@mainsail/exceptions";
 
-import type { ResponseMessage } from "../interfaces/index.js";
-
 import { constants } from "../constants.js";
 
 type Pending = {
@@ -64,7 +62,7 @@ class RequestTable {
 	}
 
 	// Returns false for an id we are not waiting on; what that means is for the caller to say.
-	public onResponse(message: ResponseMessage): boolean {
+	public onResponse(message: Contracts.P2PWebSocket.ResponseMessage): boolean {
 		const pending = this.#pending.get(message.id);
 		if (!pending) {
 			return false;

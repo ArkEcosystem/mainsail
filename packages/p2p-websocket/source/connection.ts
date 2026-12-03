@@ -7,15 +7,6 @@ import { ensureError } from "@mainsail/utils";
 import { once } from "node:events";
 import WebSocket from "ws";
 
-import type {
-	ConnectionOptions,
-	HelloMessage,
-	Message,
-	RequestMessage,
-	RouteLookup,
-	RouteSender,
-} from "./interfaces/index.js";
-
 import { constants } from "./constants.js";
 import { Handshake, Heartbeat, RequestLimiter, RequestQueue, RequestTable, ResponseQueue } from "./handlers/index.js";
 import { isValidVersion } from "./is-valid-version.js";
@@ -41,10 +32,10 @@ export class Connection implements Contracts.P2PWebSocket.Connection {
 	private readonly logger!: Contracts.Kernel.Logger;
 
 	@inject(Identifiers.P2P.WebSocket.Sender)
-	private readonly sender!: RouteSender;
+	private readonly sender!: Contracts.P2PWebSocket.RouteSender;
 
 	@inject(Identifiers.P2P.WebSocket.Router)
-	private readonly router!: RouteLookup;
+	private readonly router!: Contracts.P2PWebSocket.RouteLookup;
 
 	public onRequest?: Contracts.P2PWebSocket.RequestHandler;
 
@@ -67,7 +58,7 @@ export class Connection implements Contracts.P2PWebSocket.Connection {
 	#closeError?: Error;
 	#closed?: Promise<void>;
 
-	public init(ws: WebSocket, options: ConnectionOptions): this {
+	public init(ws: WebSocket, options: Contracts.P2PWebSocket.ConnectionOptions): this {
 		this.#ws = ws;
 		this.#direction = options.direction;
 		this.#remoteAddress = options.remoteAddress;
@@ -226,7 +217,7 @@ export class Connection implements Contracts.P2PWebSocket.Connection {
 	}
 
 	#onMessage(data: WebSocket.RawData): void {
-		let message: Message;
+		let message: Contracts.P2PWebSocket.Message;
 		try {
 			message = decode(Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer));
 		} catch (error) {
@@ -266,7 +257,7 @@ export class Connection implements Contracts.P2PWebSocket.Connection {
 	// a protocol violation, not a backlog to work through. A request stays in flight until its response
 	// is handed to the socket, which takes one response at a time: a peer that asks without reading the
 	// answers runs out of slots instead of filling our memory with them.
-	async #onRequest(message: RequestMessage): Promise<void> {
+	async #onRequest(message: Contracts.P2PWebSocket.RequestMessage): Promise<void> {
 		if (this.#state !== Enums.P2P.ConnectionState.Open) {
 			this.terminate(Enums.P2P.CloseReason.ProtocolError, new Error("Request before handshake"));
 			return;
@@ -305,7 +296,7 @@ export class Connection implements Contracts.P2PWebSocket.Connection {
 	}
 
 	// A close that began during the handshake wins; only an untouched connection opens.
-	#open(hello: HelloMessage): void {
+	#open(hello: Contracts.P2PWebSocket.HelloMessage): void {
 		if (this.#state === Enums.P2P.ConnectionState.Handshaking) {
 			this.#remoteVersion = hello.version;
 			this.#state = Enums.P2P.ConnectionState.Open;
@@ -411,7 +402,7 @@ export class Connection implements Contracts.P2PWebSocket.Connection {
 		await new Promise<void>((resolve) => this.#ws.once("close", () => resolve()));
 	}
 
-	#send(message: Message): void {
+	#send(message: Contracts.P2PWebSocket.Message): void {
 		this.#write(encode(message));
 	}
 

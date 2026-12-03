@@ -957,7 +957,13 @@ importers:
       viem:
         specifier: 2.58.8
         version: 2.58.8(typescript@6.0.3)(zod@4.6.7)
+      ws:
+        specifier: 8.21.3
+        version: 8.21.3
     devDependencies:
+      '@types/ws':
+        specifier: 8.18.1
+        version: 8.18.1
       uvu:
         specifier: 0.5.6
         version: 0.5.6

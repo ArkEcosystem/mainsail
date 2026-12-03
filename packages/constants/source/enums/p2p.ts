@@ -11,6 +11,12 @@ export enum ConnectionState {
 	Closed = "closed",
 }
 
+export enum ListenerState {
+	Stopped = "stopped",
+	Listening = "listening",
+	Stopping = "stopping",
+}
+
 // Why a connection of the p2p transport closed, was refused, or a request on it failed.
 export enum CloseReason {
 	LocalClose = "localClose",

@@ -1,11 +1,10 @@
+import type { Contracts } from "@mainsail/contracts";
 import type WebSocket from "ws";
 
 import { Identifiers } from "@mainsail/constants";
 import { injectable } from "@mainsail/container";
 import { Providers } from "@mainsail/kernel";
 import Joi from "joi";
-
-import type { ConnectionFactory, ConnectionOptions } from "./interfaces/index.js";
 
 import { AddressFamilyVerifier } from "./address-family-verifier.js";
 import { BanList } from "./ban-list.js";
@@ -45,9 +44,10 @@ export class ServiceProvider extends Providers.ServiceProvider {
 		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).to(ConnectionLimitVerifier).inSingletonScope();
 
 		this.app
-			.bind<ConnectionFactory>(Identifiers.P2P.WebSocket.Connection.Factory)
+			.bind<Contracts.P2PWebSocket.ConnectionFactory>(Identifiers.P2P.WebSocket.Connection.Factory)
 			.toFactory(
-				() => (ws: WebSocket, options: ConnectionOptions) => this.app.resolve(Connection).init(ws, options),
+				() => (ws: WebSocket, options: Contracts.P2PWebSocket.ConnectionOptions) =>
+					this.app.resolve(Connection).init(ws, options),
 			);
 		// Middleware runs in binding order; other packages may add steps under the same identifier.
 		this.app.bind(Identifiers.P2P.WebSocket.ReceiveMiddleware).to(ReceiveCodecMiddleware).inSingletonScope();

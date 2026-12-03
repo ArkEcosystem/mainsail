@@ -4,8 +4,7 @@ import { Application, Providers } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 import { EventEmitter } from "node:events";
 import WebSocket from "ws";
-
-import type { Message, RequestMessage } from "./interfaces/index.js";
+import type { Contracts } from "@mainsail/contracts";
 
 import { Connection } from "./connection.js";
 import { constants } from "./constants.js";
@@ -65,12 +64,12 @@ class FakeSocket extends EventEmitter {
 	}
 
 	// The frames the connection sent, decoded.
-	public frames(): Message[] {
+	public frames(): Contracts.P2PWebSocket.Message[] {
 		return this.sent.map((frame) => decode(frame));
 	}
 
 	// A frame from the peer.
-	public receive(message: Message): void {
+	public receive(message: Contracts.P2PWebSocket.Message): void {
 		this.emit("message", encode(message));
 	}
 
@@ -98,7 +97,7 @@ const REMOTE_ADDRESS = "178.165.55.1";
 
 const hello = { protocolVersion: constants.PROTOCOL_VERSION, type: "hello" as const, version: "1.2.3" };
 
-const request = (id: number, payload = "hi"): RequestMessage => ({
+const request = (id: number, payload = "hi"): Contracts.P2PWebSocket.RequestMessage => ({
 	id,
 	path: "echo",
 	payload: Buffer.from(payload),

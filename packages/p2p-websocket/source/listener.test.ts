@@ -6,15 +6,13 @@ import { describe } from "@mainsail/test-runner";
 import { randomBytes } from "node:crypto";
 import { createServer, type Server as HttpServer } from "node:http";
 import { Duplex } from "node:stream";
-
-import type { ConnectionOptions } from "./interfaces/index.js";
+import type { Contracts } from "@mainsail/contracts";
 
 import { ConnectionRepository } from "./connection-repository.js";
-import { ListenerState } from "./enums.js";
 import { Listener } from "./listener.js";
 
 // What the listener does with a connection it created.
-type FakeConnection = ConnectionOptions & {
+type FakeConnection = Contracts.P2PWebSocket.ConnectionOptions & {
 	ws: WebSocket;
 	onRequest?: (path: string, payload: Buffer) => Promise<unknown>;
 	opened: number;
@@ -80,7 +78,7 @@ describe<{
 		context.repository = new ConnectionRepository();
 		context.server = createServer();
 
-		const createConnection = (ws: WebSocket, options: ConnectionOptions): FakeConnection => {
+		const createConnection = (ws: WebSocket, options: Contracts.P2PWebSocket.ConnectionOptions): FakeConnection => {
 			const closeListeners: (() => void)[] = [];
 			const connection: FakeConnection = {
 				...options,
@@ -148,11 +146,11 @@ describe<{
 	});
 
 	it("#start - should listen, and refuse to start twice", ({ listener }) => {
-		assert.equal(listener.state, ListenerState.Stopped);
+		assert.equal(listener.state, Enums.P2P.ListenerState.Stopped);
 
 		listener.start();
 
-		assert.equal(listener.state, ListenerState.Listening);
+		assert.equal(listener.state, Enums.P2P.ListenerState.Listening);
 		assert.throws(() => listener.start(), "Listener cannot start while listening");
 	});
 
@@ -330,7 +328,7 @@ describe<{
 	it("#stop - should do nothing while it is not listening", async ({ listener }) => {
 		await listener.stop();
 
-		assert.equal(listener.state, ListenerState.Stopped);
+		assert.equal(listener.state, Enums.P2P.ListenerState.Stopped);
 	});
 
 	it("#stop - should close the inbound connections, drop the sockets left and detach from the server", async ({
@@ -355,7 +353,7 @@ describe<{
 
 		await listener.stop();
 
-		assert.equal(listener.state, ListenerState.Stopped);
+		assert.equal(listener.state, Enums.P2P.ListenerState.Stopped);
 		assert.equal(connections[0].closedWith, [Enums.P2P.CloseReason.Shutdown]);
 		assert.equal(connections[1].closedWith, []);
 		assert.true(lingering.destroyed);
@@ -383,7 +381,7 @@ describe<{
 		connections[0].close = async () => new Promise((resolve) => (finishClose = resolve));
 
 		const stopped = listener.stop();
-		assert.equal(listener.state, ListenerState.Stopping);
+		assert.equal(listener.state, Enums.P2P.ListenerState.Stopping);
 		assert.throws(() => listener.start(), "Listener cannot start while stopping");
 
 		upgrade(server, "178.165.55.2");

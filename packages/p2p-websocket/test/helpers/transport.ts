@@ -8,7 +8,6 @@ import net from "node:net";
 import WebSocket from "ws";
 
 import type { ConnectionRepository } from "../../source/connection-repository.js";
-import type { Message } from "../../source/interfaces/index.js";
 import type { Service } from "../../source/service.js";
 
 import { constants } from "../../source/constants.js";
@@ -178,7 +177,10 @@ export const startNode = async (
 	return node;
 };
 
-export const hello = (version = "0.0.1", protocolVersion = constants.PROTOCOL_VERSION): Message => ({
+export const hello = (
+	version = "0.0.1",
+	protocolVersion = constants.PROTOCOL_VERSION,
+): Contracts.P2PWebSocket.Message => ({
 	protocolVersion,
 	type: "hello",
 	version,
@@ -216,7 +218,7 @@ export class Client {
 		return client;
 	}
 
-	public send(message: Message): void {
+	public send(message: Contracts.P2PWebSocket.Message): void {
 		this.ws.send(encode(message));
 	}
 

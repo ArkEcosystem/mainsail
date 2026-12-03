@@ -1,7 +1,7 @@
+import type { Contracts } from "@mainsail/contracts";
+
 import { Enums } from "@mainsail/constants";
 import { ConnectionError } from "@mainsail/exceptions";
-
-import type { HelloMessage, Message } from "./interfaces/index.js";
 
 import { constants } from "./constants.js";
 
@@ -42,7 +42,7 @@ const byteToReason = new Map<number, Enums.P2P.CloseReason>(
 const protocolError = (message: string): ConnectionError =>
 	new ConnectionError(Enums.P2P.CloseReason.ProtocolError, message);
 
-const encode = (message: Message): Buffer => {
+const encode = (message: Contracts.P2PWebSocket.Message): Buffer => {
 	switch (message.type) {
 		case "hello": {
 			const version = Buffer.from(message.version);
@@ -84,7 +84,7 @@ const encode = (message: Message): Buffer => {
 	}
 };
 
-const decodeHello = (buffer: Buffer): HelloMessage => {
+const decodeHello = (buffer: Buffer): Contracts.P2PWebSocket.HelloMessage => {
 	if (buffer.byteLength < constants.HELLO_HEADER_LENGTH) {
 		throw protocolError("Invalid hello length");
 	}
@@ -101,7 +101,7 @@ const decodeHello = (buffer: Buffer): HelloMessage => {
 	};
 };
 
-const decode = (buffer: Buffer): Message => {
+const decode = (buffer: Buffer): Contracts.P2PWebSocket.Message => {
 	if (buffer.byteLength < 1) {
 		throw protocolError("Empty frame");
 	}
