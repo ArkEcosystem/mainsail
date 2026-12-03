@@ -1,9 +1,24 @@
+import type { Contracts } from "@mainsail/contracts";
+
 import { Enums } from "@mainsail/constants";
 import { ConnectionError } from "@mainsail/exceptions";
 
-import type { HandshakeOptions, HelloMessage, RejectMessage } from "../interfaces/index.js";
-
 import { constants } from "../constants.js";
+
+export type HandshakeOptions = {
+	direction: Enums.P2P.Direction;
+	// The version of our software, which the hello tells the peer.
+	version: string;
+	// Whether we connect with a peer whose hello names this version of its software.
+	isValidVersion: (version: string) => boolean;
+	send: (message: Contracts.P2PWebSocket.Message) => void;
+	reject: (reason: Enums.P2P.CloseReason) => void;
+	// Called synchronously with the peer's hello once it has been accepted, before any later frame is
+	// processed.
+	open: (hello: Contracts.P2PWebSocket.HelloMessage) => void;
+	// Called for a hello or reject that arrives once the handshake is over; the connection is to be closed.
+	fail: (error: ConnectionError) => void;
+};
 
 // The dialer sends hello and waits for the acceptor's hello back. The acceptor waits for the
 // dialer's hello, checks it, and either answers with its own hello or sends reject and closes. A hello
@@ -47,7 +62,7 @@ export class Handshake {
 		await this.#done;
 	}
 
-	public onHello(message: HelloMessage): void {
+	public onHello(message: Contracts.P2PWebSocket.HelloMessage): void {
 		if (this.#settled) {
 			this.#options.fail(new ConnectionError(Enums.P2P.CloseReason.ProtocolError, "Unexpected hello"));
 			return;
@@ -75,7 +90,7 @@ export class Handshake {
 		this.#resolve();
 	}
 
-	public onReject(message: RejectMessage): void {
+	public onReject(message: Contracts.P2PWebSocket.RejectMessage): void {
 		if (this.#settled) {
 			this.#options.fail(new ConnectionError(Enums.P2P.CloseReason.ProtocolError, "Unexpected reject"));
 			return;
@@ -102,7 +117,7 @@ export class Handshake {
 		this.#fail(new ConnectionError(Enums.P2P.CloseReason.VersionMismatch, message));
 	}
 
-	#hello(): HelloMessage {
+	#hello(): Contracts.P2PWebSocket.HelloMessage {
 		return { protocolVersion: constants.PROTOCOL_VERSION, type: "hello", version: this.#options.version };
 	}
 

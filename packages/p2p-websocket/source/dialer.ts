@@ -7,7 +7,6 @@ import { IpAddress, randomNumber, sleep } from "@mainsail/utils";
 import WebSocket from "ws";
 
 import type { ConnectionRepository } from "./connection-repository.js";
-import type { ConnectionFactory } from "./interfaces/index.js";
 import type { Router } from "./router.js";
 
 import { constants } from "./constants.js";
@@ -17,7 +16,7 @@ import { constants } from "./constants.js";
 @injectable()
 export class Dialer {
 	@inject(Identifiers.P2P.WebSocket.Connection.Factory)
-	private readonly createConnection!: ConnectionFactory;
+	private readonly createConnection!: Contracts.P2PWebSocket.ConnectionFactory;
 
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
 	private readonly repository!: ConnectionRepository;

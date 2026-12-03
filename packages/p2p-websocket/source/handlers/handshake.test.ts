@@ -1,19 +1,18 @@
 import { Enums } from "@mainsail/constants";
 import { ConnectionError } from "@mainsail/exceptions";
 import { describe } from "@mainsail/test-runner";
-
-import type { Message } from "../interfaces/index.js";
+import type { Contracts } from "@mainsail/contracts";
 
 import { constants } from "../constants.js";
 import { Handshake } from "./handshake.js";
 
 type Probe = {
 	handshake: Handshake;
-	sent: Message[];
+	sent: Contracts.P2PWebSocket.Message[];
 	rejected: Enums.P2P.CloseReason[];
 	failed: string[];
 	opened: number;
-	hellos: Message[];
+	hellos: Contracts.P2PWebSocket.Message[];
 };
 
 const make = (direction: Enums.P2P.Direction): Probe => {

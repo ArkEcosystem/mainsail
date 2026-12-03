@@ -1,7 +1,7 @@
+import type { Contracts } from "@mainsail/contracts";
+
 import { Enums } from "@mainsail/constants";
 import { ConnectionError } from "@mainsail/exceptions";
-
-import type { RequestLimits } from "../interfaces/index.js";
 
 import { constants } from "../constants.js";
 
@@ -13,7 +13,7 @@ type Waiting = {
 
 // The route's limits for a path; `undefined` for a path we have no route for, which is then held to
 // the connection's limits only.
-export type RequestLimitsLookup = (path: string) => RequestLimits | undefined;
+export type RequestLimitsLookup = (path: string) => Contracts.P2PWebSocket.RequestLimits | undefined;
 
 // Holds our outgoing requests to the limits the peer enforces, so we never make it refuse us: at most
 // MAX_REQUESTS_IN_FLIGHT on the connection and `maxConcurrentRequests` per route may be on the wire.
@@ -86,7 +86,7 @@ export class RequestQueue {
 		}
 	}
 
-	#isFree(path: string, limits?: RequestLimits): boolean {
+	#isFree(path: string, limits?: Contracts.P2PWebSocket.RequestLimits): boolean {
 		if (this.#inFlightTotal >= constants.MAX_REQUESTS_IN_FLIGHT) {
 			return false;
 		}

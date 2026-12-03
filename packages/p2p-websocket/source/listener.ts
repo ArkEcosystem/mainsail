@@ -8,11 +8,9 @@ import { IpAddress } from "@mainsail/utils";
 import { WebSocketServer } from "ws";
 
 import type { ConnectionRepository } from "./connection-repository.js";
-import type { ConnectionFactory } from "./interfaces/index.js";
 import type { Router } from "./router.js";
 
 import { constants } from "./constants.js";
-import { ListenerState } from "./enums.js";
 
 // Accepts WebSocket upgrades on a server it does not own and turns them into connections.
 // Attach it before the server starts listening, otherwise upgrades in between are refused.
@@ -22,7 +20,7 @@ export class Listener {
 	private readonly logger!: Contracts.Kernel.Logger;
 
 	@inject(Identifiers.P2P.WebSocket.Connection.Factory)
-	private readonly createConnection!: ConnectionFactory;
+	private readonly createConnection!: Contracts.P2PWebSocket.ConnectionFactory;
 
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
 	private readonly repository!: ConnectionRepository;
@@ -38,19 +36,19 @@ export class Listener {
 
 	// Owned by the caller: it is listened on and closed outside the listener.
 	#server!: HttpServer | HttpsServer;
-	#state = ListenerState.Stopped;
+	#state = Enums.P2P.ListenerState.Stopped;
 	#wss?: WebSocketServer;
 
 	public initialize(server: HttpServer | HttpsServer): void {
 		this.#server = server;
 	}
 
-	public get state(): ListenerState {
+	public get state(): Enums.P2P.ListenerState {
 		return this.#state;
 	}
 
 	public start(): void {
-		if (this.#state !== ListenerState.Stopped) {
+		if (this.#state !== Enums.P2P.ListenerState.Stopped) {
 			throw new Error(`Listener cannot start while ${this.#state}`);
 		}
 
@@ -62,7 +60,7 @@ export class Listener {
 
 		// ws re-emits the server's errors here; without a listener they would crash the process.
 		this.#wss.on("error", (error) => {
-			if (this.#state === ListenerState.Listening) {
+			if (this.#state === Enums.P2P.ListenerState.Listening) {
 				this.logger.error(`Listener error: ${error.message}`, "p2p");
 			}
 		});
@@ -94,16 +92,16 @@ export class Listener {
 			void this.#open(connection);
 		});
 
-		this.#state = ListenerState.Listening;
+		this.#state = Enums.P2P.ListenerState.Listening;
 	}
 
 	// Closes the inbound connections and detaches from the server. The server itself stays up.
 	public async stop(): Promise<void> {
-		if (this.#state !== ListenerState.Listening) {
+		if (this.#state !== Enums.P2P.ListenerState.Listening) {
 			return;
 		}
 
-		this.#state = ListenerState.Stopping;
+		this.#state = Enums.P2P.ListenerState.Stopping;
 
 		await Promise.all(
 			this.repository
@@ -118,12 +116,12 @@ export class Listener {
 		}
 
 		this.#wss = undefined;
-		this.#state = ListenerState.Stopped;
+		this.#state = Enums.P2P.ListenerState.Stopped;
 	}
 
 	#verify(remoteAddress: string): Enums.P2P.CloseReason | undefined {
 		// Sockets that complete the upgrade while stop() is in progress are dropped.
-		if (this.#state !== ListenerState.Listening) {
+		if (this.#state !== Enums.P2P.ListenerState.Listening) {
 			return Enums.P2P.CloseReason.Shutdown;
 		}
 

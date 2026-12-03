@@ -1,4 +1,5 @@
 import type { Enums } from "@mainsail/constants";
+import type WebSocket from "ws";
 
 import type { RouteDefinition, SendOptions } from "./codec.js";
 
@@ -28,3 +29,10 @@ export interface Connection {
 	terminate(reason: Enums.P2P.CloseReason, error?: Error): void;
 	onClose(listener: (reason: Enums.P2P.CloseReason, error?: Error) => void): void;
 }
+
+export type ConnectionOptions = {
+	direction: Enums.P2P.Direction;
+	remoteAddress: string;
+};
+
+export type ConnectionFactory = (ws: WebSocket, options: ConnectionOptions) => Connection;
