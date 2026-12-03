@@ -1,5 +1,5 @@
-import { describe } from "@mainsail/test-runner";
 import { Enums } from "@mainsail/constants";
+import { describe } from "@mainsail/test-runner";
 
 import { AddressFamilyVerifier } from "./address-family-verifier.js";
 

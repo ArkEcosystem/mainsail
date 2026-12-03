@@ -1,10 +1,11 @@
+import type WebSocket from "ws";
+
 import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 import { randomBytes } from "node:crypto";
 import { createServer, type Server as HttpServer } from "node:http";
 import { Duplex } from "node:stream";
-import type WebSocket from "ws";
 
 import type { ConnectionOptions } from "./interfaces/index.js";
 

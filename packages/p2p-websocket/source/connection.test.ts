@@ -1,9 +1,9 @@
 import { Enums, Identifiers } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
 import { Application, Providers } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 import { EventEmitter } from "node:events";
 import WebSocket from "ws";
-import { ConnectionError } from "@mainsail/exceptions";
 
 import type { Message, RequestMessage } from "./interfaces/index.js";
 

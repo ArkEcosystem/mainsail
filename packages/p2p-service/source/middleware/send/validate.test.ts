@@ -1,7 +1,7 @@
 import { Identifiers } from "@mainsail/constants";
+import { RequestError } from "@mainsail/exceptions";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
-import { RequestError } from "@mainsail/exceptions";
 
 import { ValidateSendMiddleware } from "./validate";
 

@@ -1,7 +1,7 @@
 import { Enums, Events, Identifiers } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
-import { ConnectionError } from "@mainsail/exceptions";
 
 import { PeerDisposer } from "./peer-disposer";
 

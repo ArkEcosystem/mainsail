@@ -1,5 +1,5 @@
-import { describe } from "@mainsail/test-runner";
 import { Enums } from "@mainsail/constants";
+import { describe } from "@mainsail/test-runner";
 
 import { constants } from "../source/constants.js";
 import {
@@ -153,7 +153,7 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 			if (results.every((result) => result.status === "rejected")) {
 				assert.equal(
 					results.map((result) => (result as PromiseRejectedResult).reason.reason),
-					[CloseReason.DuplicatePeer, CloseReason.DuplicatePeer],
+					[Enums.P2P.CloseReason.DuplicatePeer, Enums.P2P.CloseReason.DuplicatePeer],
 				);
 				await until(() => alice.repository.all().length === 0 && bob.repository.all().length === 0);
 				assert.equal([alice.repository.all().length, bob.repository.all().length], [0, 0]);

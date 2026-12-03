@@ -1,6 +1,7 @@
-import { describe } from "@mainsail/test-runner";
 import type { Contracts } from "@mainsail/contracts";
+
 import { Enums } from "@mainsail/constants";
+import { describe } from "@mainsail/test-runner";
 
 import { ConnectionRepository } from "./connection-repository.js";
 

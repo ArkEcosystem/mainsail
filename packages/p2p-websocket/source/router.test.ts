@@ -1,7 +1,8 @@
+import type { Contracts } from "@mainsail/contracts";
+
 import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
-import type { Contracts } from "@mainsail/contracts";
 
 import { ReceiveCodecMiddleware } from "./middleware/index.js";
 import { Router } from "./router.js";

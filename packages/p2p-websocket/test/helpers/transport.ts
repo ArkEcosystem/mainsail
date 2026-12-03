@@ -1,10 +1,11 @@
+import type { Contracts } from "@mainsail/contracts";
+import type { Server as HttpServer } from "node:http";
+
 import { Identifiers } from "@mainsail/constants";
 import { injectable, multiInject } from "@mainsail/container";
 import { Application, Providers } from "@mainsail/kernel";
-import type { Server as HttpServer } from "node:http";
 import net from "node:net";
 import WebSocket from "ws";
-import type { Contracts } from "@mainsail/contracts";
 
 import type { ConnectionRepository } from "../../source/connection-repository.js";
 import type { Message } from "../../source/interfaces/index.js";

@@ -1,7 +1,7 @@
 import { Enums, Identifiers } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
-import { ConnectionError } from "@mainsail/exceptions";
 
 import { constants } from "./constants.js";
 import { Dialer } from "./dialer.js";
