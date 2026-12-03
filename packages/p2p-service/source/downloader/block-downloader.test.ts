@@ -32,7 +32,9 @@ describe<{
 	};
 	const logger = { debug: () => {}, error: () => {}, info: () => {}, warning: () => {} };
 
-	const makePeer = (blockNumber: number, ip = "1.2.3.4") => ({
+	// Every peer has an address of its own unless a test names one: a peer is asked for one batch at a time.
+	let peers = 0;
+	const makePeer = (blockNumber: number, ip = `1.2.3.${++peers}`) => ({
 		...downloadCooldown,
 		header: { blockNumber },
 		ip,
@@ -61,6 +63,8 @@ describe<{
 	};
 
 	beforeEach((context) => {
+		peers = 0;
+
 		context.app = new Application();
 		// The real store: the tests below check what consensus would see in it while a commit is processed.
 		context.pendingCommits = context.app.resolve(PendingCommits);
@@ -93,6 +97,70 @@ describe<{
 		getBlocks.calledWith(farAhead, { fromBlockNumber: 3, limit: 400 });
 
 		assert.true(downloader.isDownloading());
+	});
+
+	it("#download - should ask a peer for one batch at a time, and again once that has arrived", async ({
+		downloader,
+	}) => {
+		// Blocks above 255 need two bytes.
+		const makeWideBlock = (number: number): Buffer => {
+			const buffer = Buffer.alloc(2);
+			buffer.writeUInt16BE(number, 0);
+			return buffer;
+		};
+		stub(commitFactory, "fromBytes").callsFake(async (buffer: Buffer) => {
+			const number = buffer.readUInt16BE(0);
+			return { block: { hash: `hash${number}`, number } };
+		});
+		const requests: { resolve: any }[] = [];
+		const getBlocks = stub(communicator, "getBlocks").callsFake(
+			() => new Promise((resolve) => requests.push({ resolve })),
+		);
+		// Says it is far ahead, which is only its word: it is not given every batch on the strength of it.
+		const farAhead = makePeer(100_000);
+		const other = makePeer(100_000);
+
+		downloader.download(farAhead);
+		downloader.download(farAhead);
+		downloader.download(farAhead);
+		getBlocks.calledTimes(1);
+
+		// The next range goes to the next peer that has it.
+		downloader.download(other);
+		getBlocks.calledTimes(2);
+		getBlocks.calledWith(other, { fromBlockNumber: 401, limit: 400 });
+
+		// Its batch has arrived: it may be asked again, while the other is still awaited.
+		requests[0].resolve({ blocks: Array.from({ length: 400 }, (_, index) => makeWideBlock(index + 1)) });
+		await sleep(50);
+		downloader.download(other);
+		downloader.download(farAhead);
+
+		getBlocks.calledTimes(3);
+		getBlocks.calledWith(farAhead, { fromBlockNumber: 801, limit: 400 });
+	});
+
+	it("#download - should not replay a job with a peer that is still being asked for a batch", async ({
+		downloader,
+	}) => {
+		const requests: { reject: any }[] = [];
+		const getBlocks = stub(communicator, "getBlocks").callsFake(
+			() => new Promise((_, reject) => requests.push({ reject })),
+		);
+		const first = makePeer(100_000);
+		const busy = makePeer(100_000);
+		stub(repository, "getActivePeers").returnValue([busy]);
+
+		// Jobs for blocks 1-400 and 401-800; the first fails while the second is still awaited, and the
+		// peer of the second is the only one left that could take it.
+		downloader.download(first);
+		downloader.download(busy);
+		requests[0].reject(new Error("boom"));
+		await sleep(10);
+
+		// It is not asked for a second batch: with nobody to replay it, the queue is given up from there.
+		getBlocks.calledTimes(2);
+		assert.false(downloader.isDownloading());
 	});
 
 	it("#download - should not download when the peer has nothing new", ({ downloader }) => {
