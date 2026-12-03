@@ -3,7 +3,7 @@ import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 import dayjs from "dayjs";
 
-import { ApiNodeProcessor } from "./api-node-processor";
+import { ApiNodeProcessor } from "./api-node-processor.js";
 
 describe<{
 	processor: ApiNodeProcessor;

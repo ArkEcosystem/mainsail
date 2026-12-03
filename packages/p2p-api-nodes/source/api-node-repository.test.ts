@@ -3,8 +3,8 @@ import type { Contracts } from "@mainsail/contracts";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { ApiNodeRepository } from "./api-node-repository";
-import { constants } from "./constants";
+import { ApiNodeRepository } from "./api-node-repository.js";
+import { constants } from "./constants.js";
 
 describe<{
 	repository: ApiNodeRepository;

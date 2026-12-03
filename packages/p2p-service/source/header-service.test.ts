@@ -2,8 +2,8 @@ import { Events, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { constants } from "./constants";
-import { HeaderService } from "./header-service";
+import { constants } from "./constants.js";
+import { HeaderService } from "./header-service.js";
 
 const header = (blockNumber: number): any => ({ blockNumber, round: 0, step: 0 });
 

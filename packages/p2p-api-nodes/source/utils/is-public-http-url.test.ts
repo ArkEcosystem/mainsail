@@ -1,6 +1,6 @@
 import { describe } from "@mainsail/test-runner";
 
-import { isPublicHttpUrl } from "./is-public-http-url";
+import { isPublicHttpUrl } from "./is-public-http-url.js";
 
 describe("isPublicHttpUrl", ({ it, assert }) => {
 	it("should be ok for a http(s) url with a public host", () => {

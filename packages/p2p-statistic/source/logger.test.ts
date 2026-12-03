@@ -4,8 +4,8 @@ import { Identifiers } from "@mainsail/constants";
 import { Application, Providers } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { defaults } from "./defaults";
-import { Logger } from "./logger";
+import { defaults } from "./defaults.js";
+import { Logger } from "./logger.js";
 
 describe<{
 	app: Application;

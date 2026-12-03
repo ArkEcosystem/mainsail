@@ -3,8 +3,8 @@ import { Enums } from "@mainsail/constants";
 
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
-import { constants } from "./constants";
-import { Peer } from "./peer";
+import { constants } from "./constants.js";
+import { Peer } from "./peer.js";
 
 describe<{
 	app: Application;

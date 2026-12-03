@@ -5,7 +5,7 @@ import { http } from "@mainsail/utils";
 import dns from "dns";
 import { createServer, Server } from "http";
 
-import { publicLookup } from "./public-lookup";
+import { publicLookup } from "./public-lookup.js";
 
 describe<{ server: Server; url: string }>("publicLookup", ({ it, assert, beforeAll, afterAll, stub }) => {
 	const resolveTo = (result: unknown, family?: number) =>

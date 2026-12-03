@@ -2,7 +2,7 @@ import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { PeerDiscoverer } from "./peer-discoverer";
+import { PeerDiscoverer } from "./peer-discoverer.js";
 
 const makePeer = (ip: string): any => ({ ip, port: 4002 });
 

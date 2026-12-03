@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { Seeds } from "./seeds";
+import { Seeds } from "./seeds.js";
 
 describe<{
 	seeds: Seeds;

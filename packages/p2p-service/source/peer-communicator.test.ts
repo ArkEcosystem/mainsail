@@ -2,7 +2,7 @@ import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { PeerCommunicator } from "./peer-communicator";
+import { PeerCommunicator } from "./peer-communicator.js";
 import {
 	GetApiNodes,
 	GetBlocks,

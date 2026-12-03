@@ -2,9 +2,9 @@ import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { ApiNodeRepository } from "./api-node-repository";
-import { defaults } from "./defaults";
-import { ServiceProvider } from "./service-provider";
+import { ApiNodeRepository } from "./api-node-repository.js";
+import { defaults } from "./defaults.js";
+import { ServiceProvider } from "./service-provider.js";
 
 describe<{
 	app: Application;
