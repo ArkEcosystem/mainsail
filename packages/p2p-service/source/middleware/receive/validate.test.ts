@@ -3,7 +3,7 @@ import { RequestError } from "@mainsail/exceptions";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { ValidateReceiveMiddleware } from "./validate";
+import { ValidateReceiveMiddleware } from "./validate.js";
 
 describe<{
 	middleware: ValidateReceiveMiddleware;

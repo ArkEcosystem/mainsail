@@ -3,7 +3,7 @@ import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
 import { constants } from "../constants.js";
-import { GetBlocks, GetBlocksRoute } from "./get-blocks";
+import { GetBlocks, GetBlocksRoute } from "./get-blocks.js";
 
 describe<{
 	app: Application;

@@ -3,8 +3,8 @@ import { ConnectionError } from "@mainsail/exceptions";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { constants } from "./constants";
-import { Service } from "./service";
+import { constants } from "./constants.js";
+import { Service } from "./service.js";
 
 const BLOCK_TIME = 8000;
 // A header gets stale after this long without one from the peer.

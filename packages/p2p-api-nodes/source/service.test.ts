@@ -2,8 +2,8 @@ import { Events, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { constants } from "./constants";
-import { Service } from "./service";
+import { constants } from "./constants.js";
+import { Service } from "./service.js";
 
 describe<{
 	service: Service;

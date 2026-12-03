@@ -2,9 +2,9 @@ import { Enums, Events, Identifiers } from "@mainsail/constants";
 import { Application, Providers } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { constants } from "./constants";
-import { defaults } from "./defaults";
-import { Service } from "./service";
+import { constants } from "./constants.js";
+import { defaults } from "./defaults.js";
+import { Service } from "./service.js";
 
 describe<{
 	service: Service;

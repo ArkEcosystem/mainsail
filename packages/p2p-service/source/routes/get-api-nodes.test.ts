@@ -2,7 +2,7 @@ import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { GetApiNodesRoute } from "./get-api-nodes";
+import { GetApiNodesRoute } from "./get-api-nodes.js";
 
 describe<{
 	app: Application;

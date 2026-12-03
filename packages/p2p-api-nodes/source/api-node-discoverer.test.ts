@@ -3,9 +3,9 @@ import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 import dayjs from "dayjs";
 
-import { constants } from "./constants";
+import { constants } from "./constants.js";
 import { normalizeUrl } from "./utils/index.js";
-import { ApiNodeDiscoverer } from "./api-node-discoverer";
+import { ApiNodeDiscoverer } from "./api-node-discoverer.js";
 
 describe<{
 	discoverer: ApiNodeDiscoverer;

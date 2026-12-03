@@ -2,7 +2,7 @@ import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { HeaderHandleReceiveMiddleware } from "./header-handle";
+import { HeaderHandleReceiveMiddleware } from "./header-handle.js";
 
 const headers = {
 	blockNumber: 7,

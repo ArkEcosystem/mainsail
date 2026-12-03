@@ -3,7 +3,7 @@ import { ConnectionError } from "@mainsail/exceptions";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { PeerDisposer } from "./peer-disposer";
+import { PeerDisposer } from "./peer-disposer.js";
 
 describe<{
 	disposer: PeerDisposer;

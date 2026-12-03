@@ -2,8 +2,8 @@ import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { constants } from "./constants";
-import { DialQueue } from "./dial-queue";
+import { constants } from "./constants.js";
+import { DialQueue } from "./dial-queue.js";
 
 // Lets the dials that were started, and the ones their end starts, run.
 const flush = async (): Promise<void> => new Promise((resolve) => setImmediate(resolve));

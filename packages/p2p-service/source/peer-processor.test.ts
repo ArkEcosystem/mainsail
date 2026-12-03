@@ -2,7 +2,7 @@ import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { PeerProcessor } from "./peer-processor";
+import { PeerProcessor } from "./peer-processor.js";
 
 const ip = "178.165.55.55";
 
