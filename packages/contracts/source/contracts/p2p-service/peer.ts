@@ -19,7 +19,6 @@ export interface Peer {
 
 	setLatency(latency: number): void;
 
-	// A peer whose download failed is left alone by the downloaders for a while.
 	recordFailedDownload(): void;
 	hasFailedDownloadRecently(): boolean;
 
@@ -27,8 +26,6 @@ export interface Peer {
 	toData(): PeerData;
 }
 
-// A peer as plain data, under the field names of the peer itself. The header is missing until the peer
-// has answered or sent its first request.
 export interface PeerData {
 	ip: string;
 	port: number;
