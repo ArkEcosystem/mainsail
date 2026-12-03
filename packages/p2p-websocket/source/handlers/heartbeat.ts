@@ -1,13 +1,9 @@
+import type { Contracts } from "@mainsail/contracts";
+
 import { Enums } from "@mainsail/constants";
 import { ConnectionError } from "@mainsail/exceptions";
 
 import { constants } from "../constants.js";
-
-export type HeartbeatOptions = {
-	direction: Enums.P2P.Direction;
-	ping: () => void;
-	fail: (error: ConnectionError) => void;
-};
 
 // Detects a dead connection that the socket does not report, and a peer that misuses the heartbeat.
 // Only the dialer pings: every HEARTBEAT_INTERVAL it sends a ping, and it fails once the oldest ping
@@ -18,7 +14,7 @@ export type HeartbeatOptions = {
 // time (HEARTBEAT_MAX_PINGS; two arriving together after a retransmit is fine, a flood is not). A ping
 // on the dialer's side or a pong on the acceptor's side, or a pong nobody asked for, is a protocol error.
 export class Heartbeat {
-	readonly #options: HeartbeatOptions;
+	readonly #options: Contracts.P2PWebSocket.HeartbeatOptions;
 
 	#timer?: NodeJS.Timeout;
 	// Dialer: when each unanswered ping was sent. Acceptor: when the pings of the last timeout window
@@ -27,7 +23,7 @@ export class Heartbeat {
 	readonly #pings: number[] = [];
 	#stopped = false;
 
-	public constructor(options: HeartbeatOptions) {
+	public constructor(options: Contracts.P2PWebSocket.HeartbeatOptions) {
 		this.#options = options;
 	}
 

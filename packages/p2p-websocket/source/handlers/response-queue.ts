@@ -1,10 +1,9 @@
+import type { Contracts } from "@mainsail/contracts";
+
 type Waiting = {
 	frame: Buffer;
 	onSend: () => void;
 };
-
-// Hands a frame to the socket; `written` is called once the socket has written it, or has gone with it.
-export type ResponseSender = (frame: Buffer, written: () => void) => void;
 
 // Our responses on their way to the socket, which is handed one at a time and the next one only when
 // that has been written. What the peer has not read therefore waits here, where it still counts as the
@@ -12,12 +11,13 @@ export type ResponseSender = (frame: Buffer, written: () => void) => void;
 // anybody counting. The caller learns of the hand-over and not of the write: sockets confirm writes in
 // batches, so a peer can have read a response well before we are told that it was written.
 export class ResponseQueue {
-	readonly #send: ResponseSender;
+	// Hands a frame to the socket; `written` is called once the socket has written it, or has gone with it.
+	readonly #send: Contracts.P2PWebSocket.ResponseSender;
 	readonly #waiting: Waiting[] = [];
 
 	#sending = false;
 
-	public constructor(send: ResponseSender) {
+	public constructor(send: Contracts.P2PWebSocket.ResponseSender) {
 		this.#send = send;
 	}
 

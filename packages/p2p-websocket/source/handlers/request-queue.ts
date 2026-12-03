@@ -11,24 +11,22 @@ type Waiting = {
 	reject: (error: ConnectionError) => void;
 };
 
-// The route's limits for a path; `undefined` for a path we have no route for, which is then held to
-// the connection's limits only.
-export type RequestLimitsLookup = (path: string) => Contracts.P2PWebSocket.RequestLimits | undefined;
-
 // Holds our outgoing requests to the limits the peer enforces, so we never make it refuse us: at most
 // MAX_REQUESTS_IN_FLIGHT on the connection and `maxConcurrentRequests` per route may be on the wire.
 // A request beyond that waits in arrival order until both its slots are free, unless the queue of the
 // connection or of its route is full, in which case it fails at once; that failure is ours, not the
 // peer's. The caller sends the frame itself once `acquire` resolves and calls `release` when done.
 export class RequestQueue {
-	readonly #limitsFor: RequestLimitsLookup;
+	// The route's limits for a path; `undefined` for a path we have no route for, which is then held to
+	// the connection's limits only.
+	readonly #limitsFor: Contracts.P2PWebSocket.RequestLimitsLookup;
 	readonly #inFlight = new Map<string, number>();
 	readonly #queued = new Map<string, number>();
 	readonly #waiting: Waiting[] = [];
 
 	#inFlightTotal = 0;
 
-	public constructor(limitsFor: RequestLimitsLookup) {
+	public constructor(limitsFor: Contracts.P2PWebSocket.RequestLimitsLookup) {
 		this.#limitsFor = limitsFor;
 	}
 
