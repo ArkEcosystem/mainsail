@@ -263,7 +263,7 @@ describe<{
 	it("#download - should leave a peer alone for a while after its download failed, then ask it again", async ({
 		downloader,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date"] });
+		const fakeTimers = clock({ toFake: ["performance"] });
 		const peer = makePeer(3);
 		const getBlocks = stub(communicator, "getBlocks").rejectedValue(new Error("boom"));
 

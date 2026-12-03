@@ -84,7 +84,7 @@ describe<{
 	});
 
 	it("#hasFailedDownloadRecently - should hold for a while after a failed download was recorded", ({ peer }) => {
-		const fakeTimers = clock({ now: 1_000_000, toFake: ["Date"] });
+		const fakeTimers = clock({ toFake: ["performance"] });
 		assert.false(peer.hasFailedDownloadRecently());
 
 		peer.recordFailedDownload();
@@ -101,17 +101,28 @@ describe<{
 		assert.true(peer.hasFailedDownloadRecently());
 	});
 
-	it("#header - should record when a header was received", ({ peer }) => {
-		const fakeTimers = clock({ now: 1_000_000, toFake: ["Date"] });
-		assert.equal(peer.lastHeaderAt, 0);
+	it("#hasFailedDownloadRecently - should last as long when the time of day is set back meanwhile", ({ peer }) => {
+		const fakeTimers = clock({ toFake: ["Date", "performance"] });
+		peer.recordFailedDownload();
 
+		fakeTimers.setSystemTime(Date.now() - 3_600_000);
+		fakeTimers.tick(constants.FAILED_DOWNLOAD_COOLDOWN);
+
+		assert.false(peer.hasFailedDownloadRecently());
+	});
+
+	it("#header - should record when a header was received", ({ peer }) => {
+		const fakeTimers = clock({ toFake: ["performance"] });
+		assert.equal(peer.lastHeaderAt, Number.NEGATIVE_INFINITY);
+
+		fakeTimers.tick(1000);
 		peer.header = { blockNumber: 1 } as Contracts.P2PService.HeaderData;
-		assert.equal(peer.lastHeaderAt, 1_000_000);
+		assert.equal(peer.lastHeaderAt, 1000);
 
 		// An unchanged header counts too: the peer was heard from.
 		fakeTimers.tick(500);
 		peer.header = { blockNumber: 1 } as Contracts.P2PService.HeaderData;
-		assert.equal(peer.lastHeaderAt, 1_000_500);
+		assert.equal(peer.lastHeaderAt, 1500);
 	});
 
 	it("#header - should not be read before the peer has sent one", ({ peer }) => {
@@ -138,7 +149,7 @@ describe<{
 		assert.equal(peer.port, port);
 		assert.equal(peer.protocol, Enums.Api.Protocol.Http);
 		assert.equal(peer.plugins, {});
-		assert.equal(peer.lastDialAt, 0);
+		assert.equal(peer.lastDialAt, Number.NEGATIVE_INFINITY);
 		assert.equal(peer.dialAttempts, 0);
 		assert.undefined(peer.connection);
 	});

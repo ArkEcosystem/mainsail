@@ -369,7 +369,7 @@ describe<{
 		downloader,
 		peer,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date"] });
+		const fakeTimers = clock({ toFake: ["performance"] });
 		const getMessages = stub(communicator, "getMessages").rejectedValue(new Error("boom"));
 
 		downloader.download(peer);

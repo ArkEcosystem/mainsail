@@ -14,7 +14,7 @@ const makePeer = (ip: string, extra: Record<string, unknown> = {}): any => ({
 	dialAttempts: 0,
 	header: {},
 	ip,
-	lastDialAt: 0,
+	lastDialAt: Number.NEGATIVE_INFINITY,
 	port: 4002,
 	socketUrl: `ws://${ip}:4002`,
 	version: "0.0.1",
@@ -70,7 +70,7 @@ describe<{
 	});
 
 	it("#mainLoop - should re-arm every 2 seconds until disposed", async ({ service, repository }) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		const getKnownPeers = spy(repository, "getKnownPeers");
 
 		void service.mainLoop();
@@ -96,7 +96,7 @@ describe<{
 		repository,
 		websocketService,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		const known = [makePeer("1.1.1.1")];
 		repository.getKnownPeers = () => known;
 
@@ -121,7 +121,7 @@ describe<{
 		repository,
 		peerDiscoverer,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		repository.hasMinimumPeers = () => false;
 		repository.getActivePeers = () => [makePeer("1.1.1.1"), makePeer("2.2.2.2")];
 		const populateSeedPeers = spy(peerDiscoverer, "populateSeedPeers");
@@ -145,7 +145,7 @@ describe<{
 		repository,
 		peerDiscoverer,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		repository.hasMinimumPeers = () => false;
 		repository.getActivePeers = () => [makePeer("1.1.1.1"), makePeer("2.2.2.2")];
 		// Never answers: a sequential loop would not get past the first peer.
@@ -169,7 +169,7 @@ describe<{
 	});
 
 	it("#mainLoop - should log and re-arm when a check throws", async ({ service, repository, logger }) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		const error = spy(logger, "error");
 
 		let calls = 0;
@@ -221,7 +221,7 @@ describe<{
 		peerDiscoverer,
 		repository,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		const previous = process.env.MAINSAIL_ENV;
 		delete process.env.MAINSAIL_ENV;
 
@@ -264,9 +264,9 @@ describe<{
 		repository,
 		communicator,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
-		const fresh = makePeer("1.1.1.1", { lastHeaderAt: Date.now() - STALE_AFTER });
-		const stale = makePeer("2.2.2.2", { lastHeaderAt: Date.now() - STALE_AFTER - 1 });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
+		const fresh = makePeer("1.1.1.1", { lastHeaderAt: performance.now() - STALE_AFTER });
+		const stale = makePeer("2.2.2.2", { lastHeaderAt: performance.now() - STALE_AFTER - 1 });
 		repository.getActivePeers = () => [fresh, stale];
 		const getStatus = spy(communicator, "getStatus");
 
@@ -284,10 +284,10 @@ describe<{
 		repository,
 		communicator,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		// The higher the address, the older the header.
 		const peers = Array.from({ length: constants.HEADER_REFRESH_BATCH + 2 }, (_, index) =>
-			makePeer(`1.1.1.${index}`, { lastHeaderAt: Date.now() - STALE_AFTER - 1 - index }),
+			makePeer(`1.1.1.${index}`, { lastHeaderAt: performance.now() - STALE_AFTER - 1 - index }),
 		);
 		repository.getActivePeers = () => peers;
 
@@ -295,7 +295,7 @@ describe<{
 		communicator.getStatus = async (peer: any) => {
 			asked.push(peer.ip);
 			// The answer brings a header.
-			peer.lastHeaderAt = Date.now();
+			peer.lastHeaderAt = performance.now();
 		};
 
 		void service.mainLoop();
@@ -314,8 +314,8 @@ describe<{
 		repository,
 		communicator,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
-		const peer = makePeer("1.1.1.1", { lastHeaderAt: 0 });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
+		const peer = makePeer("1.1.1.1", { lastHeaderAt: Number.NEGATIVE_INFINITY });
 		repository.getActivePeers = () => [peer];
 
 		let answer!: () => void;
@@ -353,8 +353,8 @@ describe<{
 		peerDisposer,
 		logger,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
-		repository.getActivePeers = () => [makePeer("1.1.1.1", { lastHeaderAt: 0 })];
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
+		repository.getActivePeers = () => [makePeer("1.1.1.1", { lastHeaderAt: Number.NEGATIVE_INFINITY })];
 		const failure = new Error("boom");
 		communicator.getStatus = async () => {
 			throw failure;
@@ -391,7 +391,7 @@ describe<{
 		repository,
 		websocketService,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		const known = [makePeer("1.1.1.1"), makePeer("2.2.2.2")];
 		repository.getKnownPeers = () => known;
 		const dial = spy(websocketService, "dial");
@@ -411,12 +411,46 @@ describe<{
 		await service.dispose();
 	});
 
+	it("#mainLoop - should keep its intervals when the time of day is set back", async ({
+		service,
+		repository,
+		websocketService,
+		peerDiscoverer,
+		communicator,
+	}) => {
+		const fakeTimers = clock({ toFake: ["Date", "performance", "setTimeout", "clearTimeout"] });
+		const known = [makePeer("1.1.1.1")];
+		const active = [makePeer("2.2.2.2", { lastHeaderAt: performance.now() })];
+		repository.getKnownPeers = () => known;
+		repository.getActivePeers = () => active;
+		repository.hasMinimumPeers = () => false;
+		const dial = spy(websocketService, "dial");
+		const populateSeedPeers = spy(peerDiscoverer, "populateSeedPeers");
+		const getStatus = spy(communicator, "getStatus");
+
+		void service.mainLoop();
+		await fakeTimers.tickAsync(0);
+		dial.calledTimes(1);
+
+		// By the time of day, the dial, the header and the start of the loop are now an hour ahead.
+		fakeTimers.setSystemTime(Date.now() - 3_600_000);
+		await fakeTimers.tickAsync(constants.MIN_PEERS_CHECK_INTERVAL);
+
+		// The known peer was dialed every DIAL_SPACING until it was given up, the seeds were gone back to
+		// after the minute, and the peer whose header got stale was asked for its status.
+		dial.calledTimes(constants.MAX_DIAL_ATTEMPTS);
+		populateSeedPeers.calledOnce();
+		getStatus.called();
+
+		await service.dispose();
+	});
+
 	it("#mainLoop - should not dial a known peer that is pending", async ({
 		service,
 		repository,
 		websocketService,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		repository.getKnownPeers = () => [makePeer("1.1.1.1"), makePeer("2.2.2.2")];
 		repository.hasPendingPeer = (ip: string) => ip === "1.1.1.1";
 		const dial = spy(websocketService, "dial");
@@ -435,7 +469,7 @@ describe<{
 		repository,
 		websocketService,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		const peer = makePeer("1.1.1.1");
 		repository.getKnownPeers = () => [peer];
 		websocketService.dial = async () => {
@@ -456,7 +490,7 @@ describe<{
 		repository,
 		websocketService,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		const peer = makePeer("1.1.1.1");
 		repository.getKnownPeers = () => [peer];
 		websocketService.dial = async () => {
@@ -477,7 +511,7 @@ describe<{
 		repository,
 		websocketService,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		const peer = makePeer("1.1.1.1");
 		const known = [peer];
 		repository.getKnownPeers = () => [...known];
@@ -509,7 +543,7 @@ describe<{
 		repository,
 		websocketService,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		const peer = makePeer("1.1.1.1");
 		repository.getKnownPeers = () => [peer];
 		const dial = spy(websocketService, "dial");
@@ -529,7 +563,7 @@ describe<{
 		repository,
 		websocketService,
 	}) => {
-		const fakeTimers = clock({ now: Date.now(), toFake: ["Date", "setTimeout", "clearTimeout"] });
+		const fakeTimers = clock({ toFake: ["performance", "setTimeout", "clearTimeout"] });
 		const peer = makePeer("1.1.1.1");
 		repository.getKnownPeers = () => [peer];
 		// What the processor does when the verification succeeds.
