@@ -7,9 +7,6 @@ import { ensureError } from "@mainsail/utils";
 import { once } from "node:events";
 import { createServer, type Server as HttpServer } from "node:http";
 
-import type { ConnectionRepository } from "./connection-repository.js";
-import type { Listener } from "./listener.js";
-
 import { constants } from "./constants.js";
 
 // Owns the HTTP server and its lifecycle; the listener only accepts upgrades on it.
@@ -17,7 +14,7 @@ import { constants } from "./constants.js";
 const NAME = "P2P Server";
 
 @injectable()
-export class Server {
+export class Server implements Contracts.P2PWebSocket.Server {
 	@inject(Identifiers.Application.Instance)
 	private readonly app!: Contracts.Kernel.Application;
 
@@ -29,10 +26,10 @@ export class Server {
 	private readonly configuration!: Contracts.Kernel.PluginConfiguration;
 
 	@inject(Identifiers.P2P.WebSocket.Listener)
-	private readonly listener!: Listener;
+	private readonly listener!: Contracts.P2PWebSocket.Listener;
 
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
-	private readonly repository!: ConnectionRepository;
+	private readonly repository!: Contracts.P2PWebSocket.ConnectionRepository;
 
 	// The sockets the server holds, counted by the address they come from.
 	readonly #sockets = new Map<string | undefined, number>();

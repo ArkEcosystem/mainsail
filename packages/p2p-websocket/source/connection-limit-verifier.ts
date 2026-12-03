@@ -3,8 +3,6 @@ import type { Contracts } from "@mainsail/contracts";
 import { Enums, Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
 
-import type { ConnectionRepository } from "./connection-repository.js";
-
 // Bounds the connections of each direction, so that neither other nodes nor the addresses we learn can
 // take up an unlimited number of sockets and peer slots. The two sides have separate limits: connections
 // others open to us cannot use up the room for the peers we choose ourselves. The repository holds a
@@ -17,7 +15,7 @@ export class ConnectionLimitVerifier implements Contracts.P2PWebSocket.Connectio
 	private readonly configuration!: Contracts.Kernel.PluginConfiguration;
 
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
-	private readonly repository!: ConnectionRepository;
+	private readonly repository!: Contracts.P2PWebSocket.ConnectionRepository;
 
 	public verify(_: string, direction: Enums.P2P.Direction): Enums.P2P.CloseReason | undefined {
 		const limit = this.configuration.getRequired<number>(

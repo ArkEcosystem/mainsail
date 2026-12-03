@@ -4,8 +4,6 @@ import { Enums, Identifiers } from "@mainsail/constants";
 import { inject, injectable, optional, tagged } from "@mainsail/container";
 import { IpAddress } from "@mainsail/utils";
 
-import type { ConnectionRepository } from "./connection-repository.js";
-
 // Bounds the connections with one /24 subnet, in both directions together, so that a single network
 // cannot take most of our peer slots. The repository holds a connection from the moment it is accepted
 // or dialed, so sockets still in their handshake count too: connections from one subnet opened side by
@@ -19,7 +17,7 @@ export class SubnetLimitVerifier implements Contracts.P2PWebSocket.ConnectionVer
 	private readonly configuration!: Contracts.Kernel.PluginConfiguration;
 
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
-	private readonly repository!: ConnectionRepository;
+	private readonly repository!: Contracts.P2PWebSocket.ConnectionRepository;
 
 	@inject(Identifiers.P2P.WebSocket.Connection.SubnetLimitExemption)
 	@optional()

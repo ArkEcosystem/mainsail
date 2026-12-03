@@ -79,7 +79,7 @@ export class ServiceProvider extends Providers.ServiceProvider {
 		this.app.bind(Identifiers.P2P.Downloader.Message).to(MessageDownloader).inSingletonScope();
 
 		// Peers are assumed to listen on the same port we do; it is configured on the transport.
-		this.app.bind<(ip: string) => Peer>(Identifiers.P2P.Peer.Factory).toFactory(() => (ip: string) => {
+		this.app.bind<Contracts.P2PService.PeerFactory>(Identifiers.P2P.Peer.Factory).toFactory(() => (ip: string) => {
 			const sanitizedIp = IpAddress.sanitizeRemoteAddress(ip);
 			assert.string(sanitizedIp);
 

@@ -3,13 +3,6 @@ import type { Contracts } from "@mainsail/contracts";
 import { Enums, Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
 
-import type { BanList } from "./ban-list.js";
-import type { ConnectionRepository } from "./connection-repository.js";
-import type { Dialer } from "./dialer.js";
-import type { Listener } from "./listener.js";
-import type { Router } from "./router.js";
-import type { Server } from "./server.js";
-
 import { constants } from "./constants.js";
 import { isValidVersion } from "./is-valid-version.js";
 
@@ -28,22 +21,22 @@ export class Service implements Contracts.P2PWebSocket.Service {
 	private readonly events!: Contracts.Kernel.EventDispatcher;
 
 	@inject(Identifiers.P2P.WebSocket.Server)
-	private readonly server!: Server;
+	private readonly server!: Contracts.P2PWebSocket.Server;
 
 	@inject(Identifiers.P2P.WebSocket.Router)
-	private readonly router!: Router;
+	private readonly router!: Contracts.P2PWebSocket.Router;
 
 	@inject(Identifiers.P2P.WebSocket.Listener)
-	private readonly listener!: Listener;
+	private readonly listener!: Contracts.P2PWebSocket.Listener;
 
 	@inject(Identifiers.P2P.WebSocket.Dialer)
-	private readonly dialer!: Dialer;
+	private readonly dialer!: Contracts.P2PWebSocket.Dialer;
 
 	@inject(Identifiers.P2P.WebSocket.BanList)
-	private readonly banList!: BanList;
+	private readonly banList!: Contracts.P2PWebSocket.BanList;
 
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
-	private readonly repository!: ConnectionRepository;
+	private readonly repository!: Contracts.P2PWebSocket.ConnectionRepository;
 
 	readonly #milestoneListener: Contracts.Kernel.EventListener = {
 		handle: async (): Promise<void> => this.#closeUnsupportedConnections(),
