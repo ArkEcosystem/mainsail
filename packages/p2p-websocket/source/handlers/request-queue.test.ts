@@ -1,8 +1,8 @@
 import { describe } from "@mainsail/test-runner";
+import { Enums } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
 
 import { constants } from "../constants.js";
-import { CloseReason } from "../enums.js";
-import { ConnectionError } from "../errors.js";
 import { RequestQueue } from "./request-queue.js";
 
 const limits = { maxConcurrentRequests: 2, maxQueuedRequests: 1 };
@@ -43,7 +43,7 @@ describe<{
 
 		const error = await queue.acquire("echo").catch((error) => error);
 
-		assert.equal(error.reason, CloseReason.RequestQueueFull);
+		assert.equal(error.reason, Enums.P2P.CloseReason.RequestQueueFull);
 		assert.equal(error.message, "1 echo requests already queued");
 	});
 
@@ -79,7 +79,7 @@ describe<{
 
 		const error = await queue.acquire("raw").catch((error) => error);
 
-		assert.equal(error.reason, CloseReason.RequestQueueFull);
+		assert.equal(error.reason, Enums.P2P.CloseReason.RequestQueueFull);
 	});
 
 	it("should fail everything waiting on abort", async ({ queue }) => {
@@ -87,9 +87,9 @@ describe<{
 		await queue.acquire("echo");
 		const waiting = queue.acquire("echo").catch((error) => error);
 
-		queue.abort(new ConnectionError(CloseReason.RemoteClose, "closed"));
+		queue.abort(new ConnectionError(Enums.P2P.CloseReason.RemoteClose, "closed"));
 
-		assert.equal((await waiting).reason, CloseReason.RemoteClose);
+		assert.equal((await waiting).reason, Enums.P2P.CloseReason.RemoteClose);
 
 		// The queue is empty again: a slot freed later wakes nobody and a new request can queue.
 		queue.release("echo");

@@ -1,7 +1,7 @@
 import type { Contracts } from "@mainsail/contracts";
 import type { Socket } from "node:net";
 
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
 import { ensureError } from "@mainsail/utils";
 import { once } from "node:events";
@@ -11,7 +11,6 @@ import type { ConnectionRepository } from "./connection-repository.js";
 import type { Listener } from "./listener.js";
 
 import { constants } from "./constants.js";
-import { CloseReason } from "./enums.js";
 
 // Owns the HTTP server and its lifecycle; the listener only accepts upgrades on it.
 // initialize() is called by the service provider, boot() and dispose() by the bootstrapper.
@@ -64,7 +63,9 @@ export class Server {
 		try {
 			await this.listener.stop();
 			// The listener closed the inbound side; whatever is left was dialed by us.
-			await Promise.all(this.repository.all().map((connection) => connection.close(CloseReason.Shutdown)));
+			await Promise.all(
+				this.repository.all().map((connection) => connection.close(Enums.P2P.CloseReason.Shutdown)),
+			);
 			await this.#close();
 			this.logger.info(`${NAME} stopped at ${this.#hostname}:${this.#port}`, "p2p");
 		} catch (rawError) {

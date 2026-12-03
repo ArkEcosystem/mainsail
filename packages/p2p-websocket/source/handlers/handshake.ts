@@ -1,8 +1,9 @@
+import { Enums } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
+
 import type { HandshakeOptions, HelloMessage, RejectMessage } from "../interfaces/index.js";
 
 import { constants } from "../constants.js";
-import { CloseReason, Direction } from "../enums.js";
-import { ConnectionError } from "../errors.js";
 
 // The dialer sends hello and waits for the acceptor's hello back. The acceptor waits for the
 // dialer's hello, checks it, and either answers with its own hello or sends reject and closes. A hello
@@ -33,13 +34,13 @@ export class Handshake {
 	}
 
 	public async start(): Promise<void> {
-		if (this.#options.direction === Direction.Outbound) {
+		if (this.#options.direction === Enums.P2P.Direction.Outbound) {
 			this.#options.send(this.#hello());
 		}
 
 		if (!this.#settled) {
 			this.#timer = setTimeout(() => {
-				this.#fail(new ConnectionError(CloseReason.HandshakeTimeout, "Handshake timed out"));
+				this.#fail(new ConnectionError(Enums.P2P.CloseReason.HandshakeTimeout, "Handshake timed out"));
 			}, constants.HANDSHAKE_TIMEOUT);
 		}
 
@@ -48,7 +49,7 @@ export class Handshake {
 
 	public onHello(message: HelloMessage): void {
 		if (this.#settled) {
-			this.#options.fail(new ConnectionError(CloseReason.ProtocolError, "Unexpected hello"));
+			this.#options.fail(new ConnectionError(Enums.P2P.CloseReason.ProtocolError, "Unexpected hello"));
 			return;
 		}
 
@@ -65,7 +66,7 @@ export class Handshake {
 			return;
 		}
 
-		if (this.#options.direction === Direction.Inbound) {
+		if (this.#options.direction === Enums.P2P.Direction.Inbound) {
 			this.#options.send(this.#hello());
 		}
 
@@ -76,12 +77,12 @@ export class Handshake {
 
 	public onReject(message: RejectMessage): void {
 		if (this.#settled) {
-			this.#options.fail(new ConnectionError(CloseReason.ProtocolError, "Unexpected reject"));
+			this.#options.fail(new ConnectionError(Enums.P2P.CloseReason.ProtocolError, "Unexpected reject"));
 			return;
 		}
 
-		if (this.#options.direction !== Direction.Outbound) {
-			this.#fail(new ConnectionError(CloseReason.ProtocolError, "Unexpected reject"));
+		if (this.#options.direction !== Enums.P2P.Direction.Outbound) {
+			this.#fail(new ConnectionError(Enums.P2P.CloseReason.ProtocolError, "Unexpected reject"));
 			return;
 		}
 
@@ -94,11 +95,11 @@ export class Handshake {
 
 	// The acceptor tells the dialer why; the dialer just hangs up.
 	#refuse(message: string): void {
-		if (this.#options.direction === Direction.Inbound) {
-			this.#options.reject(CloseReason.VersionMismatch);
+		if (this.#options.direction === Enums.P2P.Direction.Inbound) {
+			this.#options.reject(Enums.P2P.CloseReason.VersionMismatch);
 		}
 
-		this.#fail(new ConnectionError(CloseReason.VersionMismatch, message));
+		this.#fail(new ConnectionError(Enums.P2P.CloseReason.VersionMismatch, message));
 	}
 
 	#hello(): HelloMessage {

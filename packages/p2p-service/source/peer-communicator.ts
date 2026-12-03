@@ -1,9 +1,8 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces } from "@mainsail/p2p-websocket";
 
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
-import { CloseReason, ConnectionError, ConnectionState } from "@mainsail/p2p-websocket";
+import { ConnectionError } from "@mainsail/exceptions";
 import { ensureError } from "@mainsail/utils";
 
 import type { Peer } from "./interfaces/index.js";
@@ -95,7 +94,7 @@ export class PeerCommunicator implements Contracts.P2PService.PeerCommunicator {
 
 	async #emit<TRequest extends { headers?: unknown }, TResponse>(
 		peer: Peer,
-		route: Interfaces.RouteDefinition<TRequest, TResponse>,
+		route: Contracts.P2PWebSocket.RouteDefinition<TRequest, TResponse>,
 		payload: Omit<TRequest, "headers">,
 	): Promise<TResponse> {
 		const connection = this.#connection(peer);
@@ -113,9 +112,9 @@ export class PeerCommunicator implements Contracts.P2PService.PeerCommunicator {
 		return response;
 	}
 
-	#connection(peer: Peer): Interfaces.Connection {
-		if (peer.connection?.state !== ConnectionState.Open) {
-			throw new ConnectionError(CloseReason.NotOpen, `No open connection to ${peer.ip}`);
+	#connection(peer: Peer): Contracts.P2PWebSocket.Connection {
+		if (peer.connection?.state !== Enums.P2P.ConnectionState.Open) {
+			throw new ConnectionError(Enums.P2P.CloseReason.NotOpen, `No open connection to ${peer.ip}`);
 		}
 
 		return peer.connection;

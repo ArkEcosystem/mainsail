@@ -1,10 +1,9 @@
-import { Events, Identifiers } from "@mainsail/constants";
+import { Enums, Events, Identifiers } from "@mainsail/constants";
 import { Application, Providers } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
 import { constants } from "./constants";
 import { defaults } from "./defaults";
-import { CloseReason } from "./enums";
 import { Service } from "./service";
 
 describe<{
@@ -20,9 +19,9 @@ describe<{
 	listeners: Map<string, any>;
 }>("Service", ({ it, assert, beforeEach, spy }) => {
 	const makeConnection = (remoteVersion: string | undefined) => {
-		const closed: CloseReason[] = [];
+		const closed: Enums.P2P.CloseReason[] = [];
 
-		return { close: async (reason: CloseReason) => void closed.push(reason), closed, remoteVersion };
+		return { close: async (reason: Enums.P2P.CloseReason) => void closed.push(reason), closed, remoteVersion };
 	};
 
 	beforeEach((context) => {
@@ -112,7 +111,7 @@ describe<{
 		milestone.p2p = { minimumVersions: ["^2.6.0"] };
 		await listeners.get(Events.CryptoEvent.MilestoneChanged).handle({ name: Events.CryptoEvent.MilestoneChanged });
 
-		assert.equal(outdated.closed, [CloseReason.VersionMismatch]);
+		assert.equal(outdated.closed, [Enums.P2P.CloseReason.VersionMismatch]);
 		assert.equal(current.closed, []);
 		// Its handshake checks the version once the hello is in.
 		assert.equal(handshaking.closed, []);
@@ -180,24 +179,24 @@ describe<{
 		await service.disconnect("178.165.55.55");
 		await service.disconnect("178.165.55.56");
 
-		assert.equal(connection.closed, [CloseReason.LocalClose]);
+		assert.equal(connection.closed, [Enums.P2P.CloseReason.LocalClose]);
 	});
 
 	it("#terminate - should drop the connection to an address at once, if there is one", ({ service, repository }) => {
-		const terminated: CloseReason[] = [];
-		const connection = { terminate: (reason: CloseReason) => terminated.push(reason) };
+		const terminated: Enums.P2P.CloseReason[] = [];
+		const connection = { terminate: (reason: Enums.P2P.CloseReason) => terminated.push(reason) };
 		repository.get = (ip: string) => (ip === "178.165.55.55" ? connection : undefined);
 
 		service.terminate("178.165.55.55");
-		service.terminate("178.165.55.55", CloseReason.ProtocolError);
+		service.terminate("178.165.55.55", Enums.P2P.CloseReason.ProtocolError);
 		service.terminate("178.165.55.56");
 
-		assert.equal(terminated, [CloseReason.LocalClose, CloseReason.ProtocolError]);
+		assert.equal(terminated, [Enums.P2P.CloseReason.LocalClose, Enums.P2P.CloseReason.ProtocolError]);
 	});
 
 	it("#ban - should put the address on the ban list and drop its connection", ({ service, repository, banList }) => {
-		const terminated: CloseReason[] = [];
-		const connection = { terminate: (reason: CloseReason) => terminated.push(reason) };
+		const terminated: Enums.P2P.CloseReason[] = [];
+		const connection = { terminate: (reason: Enums.P2P.CloseReason) => terminated.push(reason) };
 		repository.get = (ip: string) => (ip === "178.165.55.55" ? connection : undefined);
 		const ban = spy(banList, "ban");
 
@@ -208,7 +207,7 @@ describe<{
 		ban.calledTimes(2);
 		ban.calledWith("178.165.55.55", 1000);
 		ban.calledWith("178.165.55.56", 2000);
-		assert.equal(terminated, [CloseReason.Banned]);
+		assert.equal(terminated, [Enums.P2P.CloseReason.Banned]);
 	});
 
 	it("#isBanned and #bans - should answer from the ban list", ({ service, banList }) => {

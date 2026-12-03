@@ -1,13 +1,12 @@
+import type { Contracts } from "@mainsail/contracts";
+
+import { Enums } from "@mainsail/constants";
 import { injectable } from "@mainsail/container";
-
-import type { ConnectionVerifier } from "./interfaces/index.js";
-
-import { CloseReason } from "./enums.js";
 
 // Addresses that may not connect, each until a timestamp in milliseconds. Deciding whom to ban is
 // the caller's job; this only stores the result and enforces it at accept time.
 @injectable()
-export class BanList implements ConnectionVerifier {
+export class BanList implements Contracts.P2PWebSocket.ConnectionVerifier {
 	readonly #bans = new Map<string, number>();
 
 	public ban(ip: string, until: number): void {
@@ -38,8 +37,8 @@ export class BanList implements ConnectionVerifier {
 		return [...this.#bans].map(([ip, until]) => ({ ip, until }));
 	}
 
-	public verify(ip: string): CloseReason | undefined {
-		return this.isBanned(ip) ? CloseReason.Banned : undefined;
+	public verify(ip: string): Enums.P2P.CloseReason | undefined {
+		return this.isBanned(ip) ? Enums.P2P.CloseReason.Banned : undefined;
 	}
 
 	// Expired bans are otherwise only dropped when their own address is looked up again.

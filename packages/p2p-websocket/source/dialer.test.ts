@@ -1,18 +1,17 @@
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
+import { ConnectionError } from "@mainsail/exceptions";
 
 import { constants } from "./constants.js";
 import { Dialer } from "./dialer.js";
-import { CloseReason, ConnectionState, Direction } from "./enums.js";
-import { ConnectionError } from "./errors.js";
 
 describe<{
 	dialer: Dialer;
 	verified: string[];
 	repository: any;
 	router: any;
-	rejection: CloseReason | undefined;
+	rejection: Enums.P2P.CloseReason | undefined;
 	connections: any[];
 	openError: Error | undefined;
 }>("Dialer", ({ it, assert, beforeEach, clock }) => {
@@ -22,7 +21,7 @@ describe<{
 		context.openError = undefined;
 		context.repository = { add: () => {}, get: () => undefined, remove: () => {} };
 		context.router = { handle: async () => ({ payload: Buffer.alloc(0), statusCode: 200 }) };
-		context.rejection = CloseReason.Rejected;
+		context.rejection = Enums.P2P.CloseReason.Rejected;
 
 		const app = new Application();
 		// Reached only by a dial the verifiers pass. The socket is given up at once, before it reaches the
@@ -77,8 +76,8 @@ describe<{
 	it("should end quietly after a crossed dial when the peer's connection landed meanwhile", async (context) => {
 		const { dialer, verified, repository } = context;
 		const fakeTimers = clock({ toFake: ["setTimeout"] });
-		context.rejection = CloseReason.DuplicatePeer;
-		repository.get = () => ({ state: ConnectionState.Open });
+		context.rejection = Enums.P2P.CloseReason.DuplicatePeer;
+		repository.get = () => ({ state: Enums.P2P.ConnectionState.Open });
 
 		const dial = dialer.dial("ws://178.165.55.55:4002");
 		await fakeTimers.tickAsync(constants.DIAL_RETRY_MAX_DELAY);
@@ -90,15 +89,15 @@ describe<{
 	it("should dial again after a crossed dial when the address is only held by a closing connection", async (context) => {
 		const { dialer, verified, repository } = context;
 		const fakeTimers = clock({ toFake: ["setTimeout"] });
-		context.rejection = CloseReason.DuplicatePeer;
-		repository.get = () => ({ state: ConnectionState.Closing });
+		context.rejection = Enums.P2P.CloseReason.DuplicatePeer;
+		repository.get = () => ({ state: Enums.P2P.ConnectionState.Closing });
 
 		const dial = dialer.dial("ws://178.165.55.55:4002").catch((error) => error);
 		await fakeTimers.tickAsync(constants.DIAL_RETRY_MAX_DELAY);
 		const error = await dial;
 
 		assert.equal(verified.length, 2);
-		assert.equal(error.reason, CloseReason.DuplicatePeer);
+		assert.equal(error.reason, Enums.P2P.CloseReason.DuplicatePeer);
 	});
 
 	it("should hand the verifiers a host name as it is written", async ({ dialer, verified }) => {
@@ -118,7 +117,7 @@ describe<{
 		await dialer.dial("ws://178.165.55.55:4002");
 
 		const [connection] = connections;
-		assert.equal(connection.direction, Direction.Outbound);
+		assert.equal(connection.direction, Enums.P2P.Direction.Outbound);
 		assert.equal(connection.remoteAddress, "178.165.55.55");
 		assert.equal(order, ["added 178.165.55.55", "reported 178.165.55.55"]);
 
@@ -147,7 +146,7 @@ describe<{
 		const { dialer } = context;
 		const reported: unknown[] = [];
 		context.rejection = undefined;
-		context.openError = new ConnectionError(CloseReason.HandshakeTimeout, "Handshake timed out");
+		context.openError = new ConnectionError(Enums.P2P.CloseReason.HandshakeTimeout, "Handshake timed out");
 		dialer.onConnection = (connection) => reported.push(connection);
 
 		await assert.rejects(() => dialer.dial("ws://178.165.55.55:4002"), "Handshake timed out");
@@ -168,7 +167,7 @@ describe<{
 	it("should dial again after a crossed dial when the peer's connection has not landed", async (context) => {
 		const { dialer, verified, connections } = context;
 		const fakeTimers = clock({ toFake: ["setTimeout"] });
-		context.rejection = CloseReason.DuplicatePeer;
+		context.rejection = Enums.P2P.CloseReason.DuplicatePeer;
 
 		const dial = dialer.dial("ws://178.165.55.55:4002");
 		// The second attempt finds the address free.

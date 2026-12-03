@@ -1,6 +1,5 @@
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
-import { CloseReason, ConnectionState } from "@mainsail/p2p-websocket";
 import { describe } from "@mainsail/test-runner";
 
 import { PeerProcessor } from "./peer-processor";
@@ -49,7 +48,7 @@ const connect = async (websocketService: any, ip: string): Promise<any> => {
 		onClose: (listener: (reason: string, error?: Error) => void) => (connection.fireClose = listener),
 		remoteAddress: ip,
 		remoteVersion: "0.0.1",
-		state: ConnectionState.Open,
+		state: Enums.P2P.ConnectionState.Open,
 	};
 	websocketService.onConnection(connection);
 	await settle();
@@ -176,7 +175,7 @@ describe<{
 
 		peerVerifier.verify = async () => false;
 		const failed = await connect(websocketService, ip);
-		failed.fireClose(CloseReason.LocalClose);
+		failed.fireClose(Enums.P2P.CloseReason.LocalClose);
 		assert.equal(known.dialAttempts, 3);
 
 		peerVerifier.verify = async () => true;
@@ -201,7 +200,7 @@ describe<{
 		assert.false(repository.hasActivePeer(ip));
 
 		// The close listener clears the lists; an address seen for the first time is dropped.
-		connection.fireClose(CloseReason.LocalClose);
+		connection.fireClose(Enums.P2P.CloseReason.LocalClose);
 		assert.false(repository.hasPendingPeer(ip));
 		assert.false(repository.hasKnownPeer(ip));
 	});
@@ -216,7 +215,7 @@ describe<{
 		peerVerifier.verify = async () => false;
 
 		const connection = await connect(websocketService, ip);
-		connection.fireClose(CloseReason.LocalClose);
+		connection.fireClose(Enums.P2P.CloseReason.LocalClose);
 
 		assert.false(repository.hasActivePeer(ip));
 		assert.false(repository.hasPendingPeer(ip));
@@ -233,8 +232,8 @@ describe<{
 		const finish = deferVerification(peerVerifier);
 
 		const connection = await connect(websocketService, ip);
-		connection.state = ConnectionState.Closed;
-		connection.fireClose(CloseReason.RemoteClose);
+		connection.state = Enums.P2P.ConnectionState.Closed;
+		connection.fireClose(Enums.P2P.CloseReason.RemoteClose);
 		finish[0](true);
 		await settle();
 
@@ -253,14 +252,14 @@ describe<{
 		const connection = await connect(websocketService, ip);
 		const close = spy(connection, "close");
 		// The close has begun but its listeners have not run yet.
-		connection.state = ConnectionState.Closing;
+		connection.state = Enums.P2P.ConnectionState.Closing;
 		finish[0](true);
 		await settle();
 
 		assert.false(repository.hasActivePeer(ip));
 		close.neverCalled();
 
-		connection.fireClose(CloseReason.LocalClose);
+		connection.fireClose(Enums.P2P.CloseReason.LocalClose);
 		assert.false(repository.hasPendingPeer(ip));
 	});
 
@@ -275,7 +274,7 @@ describe<{
 		const close = spy(connection, "close");
 		// A ban removes the peer from every list and tears its connection down itself.
 		repository.demotePeer(ip);
-		connection.state = ConnectionState.Closing;
+		connection.state = Enums.P2P.ConnectionState.Closing;
 		finish[0](false);
 		await settle();
 
@@ -293,8 +292,8 @@ describe<{
 		const finish = deferVerification(peerVerifier);
 
 		const first = await connect(websocketService, ip);
-		first.state = ConnectionState.Closed;
-		first.fireClose(CloseReason.RemoteClose);
+		first.state = Enums.P2P.ConnectionState.Closed;
+		first.fireClose(Enums.P2P.CloseReason.RemoteClose);
 
 		// The same peer object is bound to the second connection and verified again.
 		const second = await connect(websocketService, ip);
@@ -321,8 +320,8 @@ describe<{
 		const finish = deferVerification(peerVerifier);
 
 		const first = await connect(websocketService, ip);
-		first.state = ConnectionState.Closed;
-		first.fireClose(CloseReason.RemoteClose);
+		first.state = Enums.P2P.ConnectionState.Closed;
+		first.fireClose(Enums.P2P.CloseReason.RemoteClose);
 
 		const second = await connect(websocketService, ip);
 		const close = spy(second, "close");
@@ -378,7 +377,7 @@ describe<{
 			close: async () => {},
 			onClose: () => {},
 			remoteAddress: ip,
-			state: ConnectionState.Open,
+			state: Enums.P2P.ConnectionState.Open,
 		};
 		const close = spy(connection, "close");
 		websocketService.onConnection(connection);
@@ -402,7 +401,7 @@ describe<{
 			close: async () => {},
 			onClose: () => {},
 			remoteAddress: ip,
-			state: ConnectionState.Open,
+			state: Enums.P2P.ConnectionState.Open,
 		};
 		const close = spy(connection, "close");
 		websocketService.onConnection(connection);
@@ -422,7 +421,7 @@ describe<{
 		const connection = await connect(websocketService, ip);
 
 		disposePeer.neverCalled();
-		connection.fireClose(CloseReason.RemoteClose);
+		connection.fireClose(Enums.P2P.CloseReason.RemoteClose);
 		disposePeer.calledWith(ip);
 		assert.false(repository.hasActivePeer(ip));
 		assert.true(repository.hasKnownPeer(ip));
@@ -433,7 +432,7 @@ describe<{
 		const disposePeer = spy(peerDisposer, "disposePeer");
 
 		const connection = await connect(websocketService, ip);
-		connection.fireClose(CloseReason.PayloadTooLarge, new Error("too big"));
+		connection.fireClose(Enums.P2P.CloseReason.PayloadTooLarge, new Error("too big"));
 
 		disposePeer.neverCalled();
 		assert.equal(banPeer.getCallArgs(0)[0], ip);

@@ -1,4 +1,4 @@
-import type { Interfaces } from "@mainsail/p2p-websocket";
+import type { Contracts } from "@mainsail/contracts";
 
 import { getApiNodes } from "./get-api-nodes.js";
 import { getBlocks } from "./get-blocks.js";
@@ -19,7 +19,7 @@ export const Schemas: Record<
 	| "getStatus"
 	| "postMessage"
 	| "postProposal",
-	Interfaces.RouteSchema
+	Contracts.P2PWebSocket.RouteSchema
 > = {
 	getApiNodes,
 	getBlocks,

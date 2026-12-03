@@ -1,5 +1,4 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces } from "@mainsail/p2p-websocket";
 
 import { Identifiers } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
@@ -9,20 +8,20 @@ import { ensureError } from "@mainsail/utils";
 // transport refuses before that (unknown path, over a limit, undecodable) does not get here. Without an
 // encoded response the request failed.
 @injectable()
-export class StatisticReceiveMiddleware implements Interfaces.ReceiveMiddleware {
+export class StatisticReceiveMiddleware implements Contracts.P2PWebSocket.ReceiveMiddleware {
 	@inject(Identifiers.P2P.Statistic.Service)
 	private readonly statisticService!: Contracts.P2PStatistic.Service;
 
 	@inject(Identifiers.Services.Log.Service)
 	private readonly logger!: Contracts.Kernel.Logger;
 
-	readonly #started = new WeakMap<Interfaces.ReceiveContext, number>();
+	readonly #started = new WeakMap<Contracts.P2PWebSocket.ReceiveContext, number>();
 
-	public async before(context: Interfaces.ReceiveContext): Promise<void> {
+	public async before(context: Contracts.P2PWebSocket.ReceiveContext): Promise<void> {
 		this.#started.set(context, performance.now());
 	}
 
-	public async finally(context: Interfaces.ReceiveContext): Promise<void> {
+	public async finally(context: Contracts.P2PWebSocket.ReceiveContext): Promise<void> {
 		const started = this.#started.get(context);
 		if (started === undefined) {
 			return;

@@ -1,11 +1,10 @@
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { CloseReason, ConnectionState, Direction } from "./enums.js";
 import { SubnetLimitVerifier } from "./subnet-limit-verifier.js";
 
-type FakeConnection = { remoteAddress: string; direction: Direction; state: ConnectionState };
+type FakeConnection = { remoteAddress: string; direction: Enums.P2P.Direction; state: Enums.P2P.ConnectionState };
 
 describe<{
 	app: Application;
@@ -16,8 +15,8 @@ describe<{
 
 	const connection = (
 		remoteAddress: string,
-		direction = Direction.Inbound,
-		state = ConnectionState.Open,
+		direction = Enums.P2P.Direction.Inbound,
+		state = Enums.P2P.ConnectionState.Open,
 	): FakeConnection => ({ direction, remoteAddress, state });
 
 	beforeEach((context) => {
@@ -45,19 +44,19 @@ describe<{
 	it("should reject an address once its subnet is at the limit", ({ verifier, connections }) => {
 		connections.push(connection("178.165.55.1"), connection("178.165.55.2"), connection("178.165.55.3"));
 
-		assert.equal(verifier.verify("178.165.55.4"), CloseReason.Full);
+		assert.equal(verifier.verify("178.165.55.4"), Enums.P2P.CloseReason.Full);
 	});
 
 	it("should count the connections of both directions and of every state", ({ verifier, connections }) => {
 		// A socket still in its handshake counts: sockets from one subnet opened side by side would
 		// otherwise all be let in before any of them is a peer.
 		connections.push(
-			connection("178.165.55.1", Direction.Inbound, ConnectionState.Handshaking),
-			connection("178.165.55.2", Direction.Outbound, ConnectionState.Open),
-			connection("178.165.55.3", Direction.Inbound, ConnectionState.Closing),
+			connection("178.165.55.1", Enums.P2P.Direction.Inbound, Enums.P2P.ConnectionState.Handshaking),
+			connection("178.165.55.2", Enums.P2P.Direction.Outbound, Enums.P2P.ConnectionState.Open),
+			connection("178.165.55.3", Enums.P2P.Direction.Inbound, Enums.P2P.ConnectionState.Closing),
 		);
 
-		assert.equal(verifier.verify("178.165.55.4"), CloseReason.Full);
+		assert.equal(verifier.verify("178.165.55.4"), Enums.P2P.CloseReason.Full);
 	});
 
 	it("should count each /24 subnet by itself", ({ verifier, connections }) => {
@@ -72,7 +71,7 @@ describe<{
 		assert.undefined(verifier.verify("178.165.56.2"));
 		assert.undefined(verifier.verify("178.165.5.5"));
 		assert.undefined(verifier.verify("17.81.65.55"));
-		assert.equal(verifier.verify("178.165.55.200"), CloseReason.Full);
+		assert.equal(verifier.verify("178.165.55.200"), Enums.P2P.CloseReason.Full);
 	});
 
 	it("should let no more sockets of a subnet in than the limit, however fast they arrive", ({
@@ -85,7 +84,7 @@ describe<{
 			const ip = `178.165.55.${host}`;
 
 			if (verifier.verify(ip) === undefined) {
-				connections.push(connection(ip, Direction.Inbound, ConnectionState.Handshaking));
+				connections.push(connection(ip, Enums.P2P.Direction.Inbound, Enums.P2P.ConnectionState.Handshaking));
 				accepted.push(ip);
 			}
 		}
@@ -111,7 +110,7 @@ describe<{
 
 		connections.push(connection("178.165.55.1"), connection("178.165.55.2"), connection("178.165.55.3"));
 		assert.undefined(verifier.verify("178.165.55.4"));
-		assert.equal(verifier.verify("178.165.55.5"), CloseReason.Full);
+		assert.equal(verifier.verify("178.165.55.5"), Enums.P2P.CloseReason.Full);
 
 		// Two of the three have left, the exempt one is connected: with it the subnet holds two.
 		connections.splice(0, 2);
@@ -119,12 +118,12 @@ describe<{
 		assert.undefined(verifier.verify("178.165.55.5"));
 
 		connections.push(connection("178.165.55.5"));
-		assert.equal(verifier.verify("178.165.55.6"), CloseReason.Full);
+		assert.equal(verifier.verify("178.165.55.6"), Enums.P2P.CloseReason.Full);
 	});
 
 	it("should work without anybody naming exempt addresses", ({ verifier, connections }) => {
 		connections.push(connection("178.165.55.1"), connection("178.165.55.2"), connection("178.165.55.3"));
 
-		assert.equal(verifier.verify("178.165.55.4"), CloseReason.Full);
+		assert.equal(verifier.verify("178.165.55.4"), Enums.P2P.CloseReason.Full);
 	});
 });

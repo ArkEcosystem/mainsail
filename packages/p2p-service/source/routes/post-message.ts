@@ -1,5 +1,4 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces } from "@mainsail/p2p-websocket";
 
 import { Enums, Identifiers, Units } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
@@ -11,7 +10,7 @@ import { Schemas } from "../schemas/index.js";
 type Request = ReturnType<typeof Codecs.postMessage.request.deserialize>;
 type Response = ReturnType<typeof Codecs.postMessage.response.deserialize>;
 
-export const PostMessage: Interfaces.RouteDefinition<Request, Response> = {
+export const PostMessage: Contracts.P2PWebSocket.RouteDefinition<Request, Response> = {
 	codec: Codecs.postMessage,
 	maxConcurrentRequests: 8,
 	maxPayload: { request: Units.KILOBYTE, response: Units.KILOBYTE },
@@ -23,7 +22,7 @@ export const PostMessage: Interfaces.RouteDefinition<Request, Response> = {
 // A message that cannot be read or fails the checks of the consensus costs its sender a ban: an
 // honest peer forwards only what it accepted itself.
 @injectable()
-export class PostMessageRoute implements Interfaces.Route<Request, Response> {
+export class PostMessageRoute implements Contracts.P2PWebSocket.Route<Request, Response> {
 	@inject(Identifiers.Consensus.Processor.Message)
 	private readonly messageProcessor!: Contracts.Consensus.MessageProcessor;
 
@@ -40,7 +39,7 @@ export class PostMessageRoute implements Interfaces.Route<Request, Response> {
 	public readonly maxQueuedRequests = PostMessage.maxQueuedRequests;
 	public readonly schema = PostMessage.schema;
 
-	public async handle(connection: Interfaces.Connection, data: Request): Promise<Response> {
+	public async handle(connection: Contracts.P2PWebSocket.Connection, data: Request): Promise<Response> {
 		try {
 			const message = await this.factory.makeMessageFromBytes(data.message);
 			if ((await this.messageProcessor.process(message)) === Enums.Consensus.ProcessorResult.Invalid) {

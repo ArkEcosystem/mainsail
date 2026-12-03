@@ -1,13 +1,10 @@
 import type { Contracts } from "@mainsail/contracts";
 
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { inject, injectable, optional, tagged } from "@mainsail/container";
 import { IpAddress } from "@mainsail/utils";
 
 import type { ConnectionRepository } from "./connection-repository.js";
-import type { ConnectionVerifier, SubnetLimitExemption } from "./interfaces/index.js";
-
-import { CloseReason } from "./enums.js";
 
 // Bounds the connections with one /24 subnet, in both directions together, so that a single network
 // cannot take most of our peer slots. The repository holds a connection from the moment it is accepted
@@ -16,7 +13,7 @@ import { CloseReason } from "./enums.js";
 // connection still counts for the rest of its subnet. IPv6 addresses belong to no /24. A subnet at its
 // limit is full for now, not refused for good: the answer tells a dialer to keep the address.
 @injectable()
-export class SubnetLimitVerifier implements ConnectionVerifier {
+export class SubnetLimitVerifier implements Contracts.P2PWebSocket.ConnectionVerifier {
 	@inject(Identifiers.ServiceProvider.Configuration)
 	@tagged("plugin", "p2p-websocket")
 	private readonly configuration!: Contracts.Kernel.PluginConfiguration;
@@ -26,12 +23,12 @@ export class SubnetLimitVerifier implements ConnectionVerifier {
 
 	@inject(Identifiers.P2P.WebSocket.Connection.SubnetLimitExemption)
 	@optional()
-	private readonly subnetLimitExemption?: SubnetLimitExemption;
+	private readonly subnetLimitExemption?: Contracts.P2PWebSocket.SubnetLimitExemption;
 
 	@inject(Identifiers.P2P.WebSocket.Logger)
 	private readonly logger!: Contracts.Kernel.Logger;
 
-	public verify(ip: string): CloseReason | undefined {
+	public verify(ip: string): Enums.P2P.CloseReason | undefined {
 		const subnet = this.#subnet(ip);
 		if (subnet === undefined || this.subnetLimitExemption?.isExempt(ip)) {
 			return undefined;
@@ -48,7 +45,7 @@ export class SubnetLimitVerifier implements ConnectionVerifier {
 
 		this.logger.debug(`Refused ${ip}: already ${limit} connections with the subnet ${subnet}.0/24`, "p2p");
 
-		return CloseReason.Full;
+		return Enums.P2P.CloseReason.Full;
 	}
 
 	// The first three numbers of an IPv4 address.

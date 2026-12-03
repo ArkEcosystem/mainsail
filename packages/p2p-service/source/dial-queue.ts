@@ -1,5 +1,4 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Service as WebSocketService } from "@mainsail/p2p-websocket";
 
 import { Identifiers } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
@@ -14,7 +13,7 @@ import { constants } from "./constants.js";
 @injectable()
 export class DialQueue implements Contracts.P2PService.DialQueue {
 	@inject(Identifiers.P2P.WebSocket.Service)
-	private readonly websocketService!: WebSocketService;
+	private readonly websocketService!: Contracts.P2PWebSocket.Service;
 
 	@inject(Identifiers.P2P.Peer.Repository)
 	private readonly repository!: Contracts.P2PService.PeerRepository;

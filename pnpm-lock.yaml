@@ -2588,12 +2588,12 @@ importers:
       '@mainsail/container':
         specifier: workspace:*
         version: link:../container
+      '@mainsail/exceptions':
+        specifier: workspace:*
+        version: link:../exceptions
       '@mainsail/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@mainsail/p2p-websocket':
-        specifier: workspace:*
-        version: link:../p2p-websocket
       '@mainsail/utils':
         specifier: workspace:*
         version: link:../utils
@@ -2646,9 +2646,6 @@ importers:
       '@mainsail/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@mainsail/p2p-websocket':
-        specifier: workspace:*
-        version: link:../p2p-websocket
       '@mainsail/utils':
         specifier: workspace:*
         version: link:../utils
@@ -2674,6 +2671,9 @@ importers:
       '@mainsail/container':
         specifier: workspace:*
         version: link:../container
+      '@mainsail/exceptions':
+        specifier: workspace:*
+        version: link:../exceptions
       '@mainsail/kernel':
         specifier: workspace:*
         version: link:../kernel

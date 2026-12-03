@@ -1,17 +1,16 @@
+import type { Contracts } from "@mainsail/contracts";
+
 import { injectable } from "@mainsail/container";
-
-import type { SendContext, SendMiddleware } from "../../interfaces/index.js";
-
-import { RequestError } from "../../errors.js";
+import { RequestError } from "@mainsail/exceptions";
 
 // Encodes an outgoing request with the route's codec and decodes the response with it.
 @injectable()
-export class SendCodecMiddleware implements SendMiddleware {
-	public async before(context: SendContext): Promise<void> {
+export class SendCodecMiddleware implements Contracts.P2PWebSocket.SendMiddleware {
+	public async before(context: Contracts.P2PWebSocket.SendContext): Promise<void> {
 		context.request.payload = context.route.codec.request.serialize(context.request.data);
 	}
 
-	public async after(context: SendContext): Promise<void> {
+	public async after(context: Contracts.P2PWebSocket.SendContext): Promise<void> {
 		const { codec } = context.route;
 
 		try {

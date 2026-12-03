@@ -1,7 +1,7 @@
-import { Events, Identifiers } from "@mainsail/constants";
+import { Enums, Events, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
-import { CloseReason, ConnectionError } from "@mainsail/p2p-websocket";
 import { describe } from "@mainsail/test-runner";
+import { ConnectionError } from "@mainsail/exceptions";
 
 import { PeerDisposer } from "./peer-disposer";
 
@@ -59,11 +59,11 @@ describe<{
 		const dispatch = spy(events, "dispatch");
 
 		const reasons = [
-			CloseReason.LocalClose,
-			CloseReason.RemoteClose,
-			CloseReason.RequestTimeout,
-			CloseReason.HeartbeatTimeout,
-			CloseReason.NotOpen,
+			Enums.P2P.CloseReason.LocalClose,
+			Enums.P2P.CloseReason.RemoteClose,
+			Enums.P2P.CloseReason.RequestTimeout,
+			Enums.P2P.CloseReason.HeartbeatTimeout,
+			Enums.P2P.CloseReason.NotOpen,
 		];
 		for (const reason of reasons) {
 			disposer.banPeer("1.1.1.1", new ConnectionError(reason, "gone"));
@@ -91,7 +91,10 @@ describe<{
 		const removePeer = spy(repository, "removePeer");
 		const dispatch = spy(events, "dispatch");
 
-		disposer.banPeer("1.1.1.1", new ConnectionError(CloseReason.RequestQueueFull, "64 requests already queued"));
+		disposer.banPeer(
+			"1.1.1.1",
+			new ConnectionError(Enums.P2P.CloseReason.RequestQueueFull, "64 requests already queued"),
+		);
 
 		ban.neverCalled();
 		demotePeer.neverCalled();
@@ -241,8 +244,8 @@ describe<{
 		await disposer.disposePeers();
 
 		terminate.calledTimes(3);
-		terminate.calledWith("1.1.1.1", CloseReason.Shutdown);
-		terminate.calledWith("3.3.3.3", CloseReason.Shutdown);
+		terminate.calledWith("1.1.1.1", Enums.P2P.CloseReason.Shutdown);
+		terminate.calledWith("3.3.3.3", Enums.P2P.CloseReason.Shutdown);
 		disconnect.neverCalled();
 	});
 

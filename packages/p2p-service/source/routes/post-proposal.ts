@@ -1,5 +1,4 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces } from "@mainsail/p2p-websocket";
 
 import { Enums, Identifiers, Units } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
@@ -11,7 +10,7 @@ import { Schemas } from "../schemas/index.js";
 type Request = ReturnType<typeof Codecs.postProposal.request.deserialize>;
 type Response = ReturnType<typeof Codecs.postProposal.response.deserialize>;
 
-export const PostProposal: Interfaces.RouteDefinition<Request, Response> = {
+export const PostProposal: Contracts.P2PWebSocket.RouteDefinition<Request, Response> = {
 	codec: Codecs.postProposal,
 	// One proposal per round; a second one in flight covers the round changing while the peer is slow.
 	maxConcurrentRequests: 2,
@@ -24,7 +23,7 @@ export const PostProposal: Interfaces.RouteDefinition<Request, Response> = {
 // A proposal that cannot be read or fails the checks of the consensus costs its sender a ban: an
 // honest peer forwards only what it accepted itself.
 @injectable()
-export class PostProposalRoute implements Interfaces.Route<Request, Response> {
+export class PostProposalRoute implements Contracts.P2PWebSocket.Route<Request, Response> {
 	@inject(Identifiers.Consensus.Processor.Proposal)
 	private readonly proposalProcessor!: Contracts.Consensus.ProposalProcessor;
 
@@ -41,7 +40,7 @@ export class PostProposalRoute implements Interfaces.Route<Request, Response> {
 	public readonly maxQueuedRequests = PostProposal.maxQueuedRequests;
 	public readonly schema = PostProposal.schema;
 
-	public async handle(connection: Interfaces.Connection, data: Request): Promise<Response> {
+	public async handle(connection: Contracts.P2PWebSocket.Connection, data: Request): Promise<Response> {
 		try {
 			const proposal = await this.factory.makeProposalFromBytes(data.proposal);
 			if ((await this.proposalProcessor.process(proposal)) === Enums.Consensus.ProcessorResult.Invalid) {

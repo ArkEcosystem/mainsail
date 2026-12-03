@@ -1,4 +1,4 @@
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 import { once } from "node:events";
@@ -6,7 +6,6 @@ import { createServer, get, type IncomingMessage, type Server as HttpServer } fr
 import { type AddressInfo, connect } from "node:net";
 
 import { constants } from "./constants.js";
-import { CloseReason } from "./enums.js";
 import { Server } from "./server.js";
 
 describe<{
@@ -233,10 +232,10 @@ describe<{
 		calls,
 		logged,
 	}) => {
-		const closedWith: CloseReason[] = [];
+		const closedWith: Enums.P2P.CloseReason[] = [];
 		repository.all = () => [
-			{ close: async (reason: CloseReason) => void closedWith.push(reason) },
-			{ close: async (reason: CloseReason) => void closedWith.push(reason) },
+			{ close: async (reason: Enums.P2P.CloseReason) => void closedWith.push(reason) },
+			{ close: async (reason: Enums.P2P.CloseReason) => void closedWith.push(reason) },
 		];
 		server.initialize();
 		await server.boot();
@@ -244,7 +243,7 @@ describe<{
 		await server.dispose();
 
 		assert.equal(calls, ["listener.start", "listener.stop"]);
-		assert.equal(closedWith, [CloseReason.Shutdown, CloseReason.Shutdown]);
+		assert.equal(closedWith, [Enums.P2P.CloseReason.Shutdown, Enums.P2P.CloseReason.Shutdown]);
 		assert.false(http().listening);
 		assert.equal(logged, ["P2P Server started at 127.0.0.1:0", "P2P Server stopped at 127.0.0.1:0"]);
 	});
