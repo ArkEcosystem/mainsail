@@ -1,17 +1,11 @@
 import type { Peer } from "./peer.js";
 
-// Peers are kept in three lists: active (verified, the ones the node talks to), pending (open connection,
-// verification running) and known (seeds and formerly active peers, dialed by the service loop). A known
-// peer stays known while it is pending and leaves the list only when it becomes active.
 export interface PeerRepository {
-	// Any list. A peer may be in two of them: the active one is returned first, then the pending one,
-	// then the known one.
 	hasPeer(ip: string): boolean;
 	getPeer(ip: string): Peer;
 
 	getActivePeers(): Peer[];
 	getActivePeer(ip: string): Peer;
-	// Moves the peer here from the pending and known lists.
 	setActivePeer(peer: Peer): void;
 	hasActivePeer(ip: string): boolean;
 
@@ -25,13 +19,9 @@ export interface PeerRepository {
 	forgetKnownPeer(peer: Peer): void;
 	hasKnownPeer(ip: string): boolean;
 
-	// Removes the peer from every list.
 	removePeer(ip: string): void;
 
-	// An active peer that lost its connection becomes known again, so it can be dialed later; a pending
-	// one only loses its pending entry, so it stays known if it was and is dropped otherwise.
 	demotePeer(ip: string): void;
 
-	// Whether there are at least `minimumNetworkReach` active peers; always true with a minimum of 0.
 	hasMinimumPeers(): boolean;
 }
