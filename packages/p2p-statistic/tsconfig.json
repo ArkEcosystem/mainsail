@@ -16,9 +16,6 @@
 			"path": "../kernel"
 		},
 		{
-			"path": "../p2p-websocket"
-		},
-		{
 			"path": "../utils"
 		}
 	]

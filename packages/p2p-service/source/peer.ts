@@ -1,5 +1,4 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces } from "@mainsail/p2p-websocket";
 
 import { Enums } from "@mainsail/constants";
 import { injectable } from "@mainsail/container";
@@ -21,7 +20,7 @@ export class Peer implements PeerInterface {
 
 	public plugins: Contracts.P2PService.PeerPlugins = {};
 
-	public connection?: Interfaces.Connection;
+	public connection?: Contracts.P2PWebSocket.Connection;
 
 	// The three times below are read off the clock that only runs forward (performance.now): they are
 	// compared with intervals, and the time of day can be set. Before the first dial, header or failed

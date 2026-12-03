@@ -1,9 +1,8 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Service as WebSocketService } from "@mainsail/p2p-websocket";
 
-import { Events, Identifiers } from "@mainsail/constants";
+import { Enums, Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
-import { CloseReason, ConnectionError } from "@mainsail/p2p-websocket";
+import { ConnectionError } from "@mainsail/exceptions";
 import dayjs from "dayjs";
 
 @injectable()
@@ -13,7 +12,7 @@ export class PeerDisposer implements Contracts.P2PService.PeerDisposer {
 	private readonly configuration!: Contracts.Kernel.PluginConfiguration;
 
 	@inject(Identifiers.P2P.WebSocket.Service)
-	private readonly websocketService!: WebSocketService;
+	private readonly websocketService!: Contracts.P2PWebSocket.Service;
 
 	@inject(Identifiers.P2P.Peer.Repository)
 	private readonly repository!: Contracts.P2PService.PeerRepository;
@@ -36,7 +35,7 @@ export class PeerDisposer implements Contracts.P2PService.PeerDisposer {
 	// once, but a peer that is in no list must not keep a connection.
 	public banPeer(ip: string, error: Error): void {
 		if (error instanceof ConnectionError) {
-			if (error.reason !== CloseReason.RequestQueueFull) {
+			if (error.reason !== Enums.P2P.CloseReason.RequestQueueFull) {
 				this.repository.demotePeer(ip);
 			}
 
@@ -88,7 +87,7 @@ export class PeerDisposer implements Contracts.P2PService.PeerDisposer {
 	// on a dead link, so the connections are torn down at once instead.
 	public async disposePeers(): Promise<void> {
 		for (const peer of [...this.repository.getPendingPeers(), ...this.repository.getActivePeers()]) {
-			this.websocketService.terminate(peer.ip, CloseReason.Shutdown);
+			this.websocketService.terminate(peer.ip, Enums.P2P.CloseReason.Shutdown);
 		}
 	}
 

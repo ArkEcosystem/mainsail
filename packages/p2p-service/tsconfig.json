@@ -16,10 +16,10 @@
 			"path": "../container"
 		},
 		{
-			"path": "../kernel"
+			"path": "../exceptions"
 		},
 		{
-			"path": "../p2p-websocket"
+			"path": "../kernel"
 		},
 		{
 			"path": "../utils"

@@ -1,7 +1,7 @@
 import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
-import { RequestError } from "@mainsail/p2p-websocket";
 import { describe } from "@mainsail/test-runner";
+import { RequestError } from "@mainsail/exceptions";
 
 import { ValidateSendMiddleware } from "./validate";
 

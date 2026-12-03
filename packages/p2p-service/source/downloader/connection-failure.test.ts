@@ -1,7 +1,7 @@
 import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
-import { CloseReason, ConnectionError } from "@mainsail/p2p-websocket";
 import { describe } from "@mainsail/test-runner";
+import { ConnectionError } from "@mainsail/exceptions";
 
 import { downloadCooldown } from "../../test/helpers/peer";
 import { PeerDisposer } from "../peer-disposer";
@@ -41,7 +41,7 @@ describe<{
 					return new Promise(() => {});
 				}
 
-				throw new ConnectionError(CloseReason.NotOpen, "No open connection to 1.2.3.4");
+				throw new ConnectionError(Enums.P2P.CloseReason.NotOpen, "No open connection to 1.2.3.4");
 			},
 		};
 

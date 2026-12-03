@@ -1,46 +1,39 @@
 import type { Contracts } from "@mainsail/contracts";
 
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
+import { ConnectionError } from "@mainsail/exceptions";
 import { ensureError } from "@mainsail/utils";
 import { once } from "node:events";
 import WebSocket from "ws";
 
-import type { Direction } from "./enums.js";
 import type {
-	Connection as ConnectionInterface,
 	ConnectionOptions,
 	HelloMessage,
 	Message,
-	RequestHandler,
 	RequestMessage,
-	Response,
-	RouteDefinition,
 	RouteLookup,
 	RouteSender,
-	SendOptions,
 } from "./interfaces/index.js";
 
 import { constants } from "./constants.js";
-import { CloseReason, ConnectionState } from "./enums.js";
-import { ConnectionError } from "./errors.js";
 import { Handshake, Heartbeat, RequestLimiter, RequestQueue, RequestTable, ResponseQueue } from "./handlers/index.js";
 import { isValidVersion } from "./is-valid-version.js";
 import { decode, encode } from "./message.js";
 
 // ws receiver error codes: WS_ERR_UNSUPPORTED_MESSAGE_LENGTH is a frame over maxPayload, every other
 // WS_ERR_* code (bad opcode, UTF-8, masking, RSV bits) is a malformed frame; anything else is the socket.
-const wsErrorReason = (code: string | undefined): CloseReason => {
+const wsErrorReason = (code: string | undefined): Enums.P2P.CloseReason => {
 	if (code === "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH") {
-		return CloseReason.PayloadTooLarge;
+		return Enums.P2P.CloseReason.PayloadTooLarge;
 	}
 
-	return code?.startsWith("WS_ERR_") ? CloseReason.ProtocolError : CloseReason.SocketError;
+	return code?.startsWith("WS_ERR_") ? Enums.P2P.CloseReason.ProtocolError : Enums.P2P.CloseReason.SocketError;
 };
 
 // One per socket, created through Identifiers.P2P.WebSocket.Connection.Factory and set up with init().
 @injectable()
-export class Connection implements ConnectionInterface {
+export class Connection implements Contracts.P2PWebSocket.Connection {
 	@inject(Identifiers.Application.Instance)
 	private readonly app!: Contracts.Kernel.Application;
 
@@ -53,9 +46,9 @@ export class Connection implements ConnectionInterface {
 	@inject(Identifiers.P2P.WebSocket.Router)
 	private readonly router!: RouteLookup;
 
-	public onRequest?: RequestHandler;
+	public onRequest?: Contracts.P2PWebSocket.RequestHandler;
 
-	readonly #closeListeners: ((reason: CloseReason, error?: Error) => void)[] = [];
+	readonly #closeListeners: ((reason: Enums.P2P.CloseReason, error?: Error) => void)[] = [];
 	readonly #requestTable = new RequestTable();
 	// Our requests and the peer's are held to the same limits: ours wait for a slot, the peer's may not exceed them.
 	readonly #requestQueue = new RequestQueue((path) => this.router.get(path));
@@ -65,12 +58,12 @@ export class Connection implements ConnectionInterface {
 	#ws!: WebSocket;
 	#handshake!: Handshake;
 	#heartbeat!: Heartbeat;
-	#direction!: Direction;
+	#direction!: Enums.P2P.Direction;
 	#remoteAddress!: string;
 	#remoteVersion?: string;
 
-	#state = ConnectionState.Handshaking;
-	#closeReason?: CloseReason;
+	#state = Enums.P2P.ConnectionState.Handshaking;
+	#closeReason?: Enums.P2P.CloseReason;
 	#closeError?: Error;
 	#closed?: Promise<void>;
 
@@ -107,11 +100,11 @@ export class Connection implements ConnectionInterface {
 
 	// Several owners (repository, peer) need to know; listeners run in registration order, once, each
 	// whatever becomes of the others.
-	public onClose(listener: (reason: CloseReason, error?: Error) => void): void {
+	public onClose(listener: (reason: Enums.P2P.CloseReason, error?: Error) => void): void {
 		this.#closeListeners.push(listener);
 	}
 
-	public get direction(): Direction {
+	public get direction(): Enums.P2P.Direction {
 		return this.#direction;
 	}
 
@@ -123,7 +116,7 @@ export class Connection implements ConnectionInterface {
 		return this.#remoteVersion;
 	}
 
-	public get state(): ConnectionState {
+	public get state(): Enums.P2P.ConnectionState {
 		return this.#state;
 	}
 
@@ -134,14 +127,17 @@ export class Connection implements ConnectionInterface {
 			await this.#waitForOpen();
 			await this.#handshake.start();
 		} catch (error) {
-			this.terminate(error instanceof ConnectionError ? error.reason : CloseReason.ProtocolError, error as Error);
+			this.terminate(
+				error instanceof ConnectionError ? error.reason : Enums.P2P.CloseReason.ProtocolError,
+				error as Error,
+			);
 			throw error;
 		}
 	}
 
 	// Graceful close; resolves once the socket has emitted "close". Idempotent. A peer that does not
 	// answer the closing handshake within CLOSE_TIMEOUT has its socket destroyed.
-	public async close(reason: CloseReason = CloseReason.LocalClose): Promise<void> {
+	public async close(reason: Enums.P2P.CloseReason = Enums.P2P.CloseReason.LocalClose): Promise<void> {
 		if (!this.#closed) {
 			this.#begin(reason);
 			this.#closed = this.#waitForClose();
@@ -161,9 +157,9 @@ export class Connection implements ConnectionInterface {
 
 	// Typed request through the send middleware; see Sender.
 	public async send<TRequest, TResponse>(
-		route: RouteDefinition<TRequest, TResponse>,
+		route: Contracts.P2PWebSocket.RouteDefinition<TRequest, TResponse>,
 		data: TRequest,
-		options: SendOptions = {},
+		options: Contracts.P2PWebSocket.SendOptions = {},
 	): Promise<TResponse> {
 		return this.sender.send(this, route, data, options);
 	}
@@ -172,9 +168,13 @@ export class Connection implements ConnectionInterface {
 	// response, or rejects on timeout or close. A peer that lets a request time out is treated as gone:
 	// the connection is torn down, so every failure of a connection ends in its close and the owner
 	// needs only the close to react.
-	public async request(path: string, payload: Buffer, options: SendOptions = {}): Promise<Response> {
-		if (this.#state !== ConnectionState.Open) {
-			throw new ConnectionError(CloseReason.NotOpen, `Connection is ${this.#state}`);
+	public async request(
+		path: string,
+		payload: Buffer,
+		options: Contracts.P2PWebSocket.SendOptions = {},
+	): Promise<Contracts.P2PWebSocket.Response> {
+		if (this.#state !== Enums.P2P.ConnectionState.Open) {
+			throw new ConnectionError(Enums.P2P.CloseReason.NotOpen, `Connection is ${this.#state}`);
 		}
 
 		await this.#requestQueue.acquire(path);
@@ -187,8 +187,8 @@ export class Connection implements ConnectionInterface {
 
 			return await response;
 		} catch (error) {
-			if (error instanceof ConnectionError && error.reason === CloseReason.RequestTimeout) {
-				this.terminate(CloseReason.RequestTimeout, error);
+			if (error instanceof ConnectionError && error.reason === Enums.P2P.CloseReason.RequestTimeout) {
+				this.terminate(Enums.P2P.CloseReason.RequestTimeout, error);
 			}
 
 			throw error;
@@ -199,7 +199,7 @@ export class Connection implements ConnectionInterface {
 
 	// Tells the peer why it is being refused, then terminates once the frame has been flushed.
 	// Meant for the acceptor during the handshake; after that a plain close() is enough.
-	public reject(reason: CloseReason): void {
+	public reject(reason: Enums.P2P.CloseReason): void {
 		if (this.#closed) {
 			return;
 		}
@@ -215,7 +215,7 @@ export class Connection implements ConnectionInterface {
 	}
 
 	// Immediate close without the closing handshake.
-	public terminate(reason: CloseReason, error?: Error): void {
+	public terminate(reason: Enums.P2P.CloseReason, error?: Error): void {
 		if (this.#closed) {
 			return;
 		}
@@ -230,7 +230,7 @@ export class Connection implements ConnectionInterface {
 		try {
 			message = decode(Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer));
 		} catch (error) {
-			this.terminate(CloseReason.ProtocolError, error as Error);
+			this.terminate(Enums.P2P.CloseReason.ProtocolError, error as Error);
 			return;
 		}
 
@@ -252,7 +252,10 @@ export class Connection implements ConnectionInterface {
 				// close, and a close in progress makes terminate() a no-op. What is left is a response to a
 				// request we never sent.
 				if (!this.#requestTable.onResponse(message)) {
-					this.terminate(CloseReason.ProtocolError, new Error(`Response ${message.id} answers no request`));
+					this.terminate(
+						Enums.P2P.CloseReason.ProtocolError,
+						new Error(`Response ${message.id} answers no request`),
+					);
 				}
 				break;
 			}
@@ -264,19 +267,19 @@ export class Connection implements ConnectionInterface {
 	// is handed to the socket, which takes one response at a time: a peer that asks without reading the
 	// answers runs out of slots instead of filling our memory with them.
 	async #onRequest(message: RequestMessage): Promise<void> {
-		if (this.#state !== ConnectionState.Open) {
-			this.terminate(CloseReason.ProtocolError, new Error("Request before handshake"));
+		if (this.#state !== Enums.P2P.ConnectionState.Open) {
+			this.terminate(Enums.P2P.CloseReason.ProtocolError, new Error("Request before handshake"));
 			return;
 		}
 
 		try {
 			this.#requestLimiter.acquire(message.path);
 		} catch (error) {
-			this.terminate(CloseReason.ProtocolError, error as Error);
+			this.terminate(Enums.P2P.CloseReason.ProtocolError, error as Error);
 			return;
 		}
 
-		let response: Response;
+		let response: Contracts.P2PWebSocket.Response;
 		try {
 			response = this.onRequest
 				? await this.onRequest(message.path, message.payload)
@@ -303,9 +306,9 @@ export class Connection implements ConnectionInterface {
 
 	// A close that began during the handshake wins; only an untouched connection opens.
 	#open(hello: HelloMessage): void {
-		if (this.#state === ConnectionState.Handshaking) {
+		if (this.#state === Enums.P2P.ConnectionState.Handshaking) {
 			this.#remoteVersion = hello.version;
-			this.#state = ConnectionState.Open;
+			this.#state = Enums.P2P.ConnectionState.Open;
 			this.#heartbeat.start();
 		}
 	}
@@ -324,10 +327,10 @@ export class Connection implements ConnectionInterface {
 		this.#closed ??= Promise.resolve();
 
 		this.#heartbeat.stop();
-		this.#handshake.abort(new ConnectionError(CloseReason.RemoteClose, "Socket closed during handshake"));
+		this.#handshake.abort(new ConnectionError(Enums.P2P.CloseReason.RemoteClose, "Socket closed during handshake"));
 
 		if (this.#closeReason === undefined) {
-			this.#closeReason = CloseReason.RemoteClose;
+			this.#closeReason = Enums.P2P.CloseReason.RemoteClose;
 		}
 
 		const closed = new ConnectionError(this.#closeReason, "Connection closed", { cause: this.#closeError });
@@ -335,7 +338,7 @@ export class Connection implements ConnectionInterface {
 		this.#requestTable.abort(closed);
 		this.#responseQueue.abort();
 
-		this.#state = ConnectionState.Closed;
+		this.#state = Enums.P2P.ConnectionState.Closed;
 		this.logger.debug(
 			`${this.#direction} connection to ${this.#remoteAddress} closed: ${this.#closeReason}` +
 				(this.#closeError ? ` (${this.#closeError.message})` : ""),
@@ -355,8 +358,8 @@ export class Connection implements ConnectionInterface {
 		}
 	}
 
-	#begin(reason: CloseReason, error?: Error): void {
-		this.#state = ConnectionState.Closing;
+	#begin(reason: Enums.P2P.CloseReason, error?: Error): void {
+		this.#state = Enums.P2P.ConnectionState.Closing;
 		this.#closeReason = reason;
 		this.#closeError = error;
 		this.#heartbeat.stop();
@@ -378,7 +381,7 @@ export class Connection implements ConnectionInterface {
 		}
 
 		if (this.#ws.readyState !== WebSocket.CONNECTING) {
-			throw new ConnectionError(CloseReason.SocketError, "Socket is not open");
+			throw new ConnectionError(Enums.P2P.CloseReason.SocketError, "Socket is not open");
 		}
 
 		const timeout = new AbortController();
@@ -389,7 +392,7 @@ export class Connection implements ConnectionInterface {
 		} catch (rawError) {
 			const error = ensureError(rawError);
 			throw new ConnectionError(
-				CloseReason.SocketError,
+				Enums.P2P.CloseReason.SocketError,
 				timeout.signal.aborted ? `Socket did not open within ${constants.CONNECT_TIMEOUT} ms` : error.message,
 				{ cause: error },
 			);

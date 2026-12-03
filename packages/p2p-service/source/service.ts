@@ -1,9 +1,8 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Service as WebSocketService } from "@mainsail/p2p-websocket";
 
-import { EnvironmentVariables, Identifiers } from "@mainsail/constants";
+import { Enums, EnvironmentVariables, Identifiers } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
-import { CloseReason, ConnectionError } from "@mainsail/p2p-websocket";
+import { ConnectionError } from "@mainsail/exceptions";
 import { ensureError, shuffle } from "@mainsail/utils";
 
 import type { Peer } from "./interfaces/index.js";
@@ -12,14 +11,18 @@ import { constants } from "./constants.js";
 import { percentile } from "./utils/index.js";
 
 // Reasons a dial fails for that make the address not worth another dial.
-const REFUSED_REASONS = new Set<CloseReason>([CloseReason.Banned, CloseReason.Rejected, CloseReason.VersionMismatch]);
+const REFUSED_REASONS = new Set<Enums.P2P.CloseReason>([
+	Enums.P2P.CloseReason.Banned,
+	Enums.P2P.CloseReason.Rejected,
+	Enums.P2P.CloseReason.VersionMismatch,
+]);
 
 // Boots and stops the peer layer and runs its main loop. It owns the lifecycle of the transport and
 // the redialing of known peers.
 @injectable()
 export class Service implements Contracts.P2PService.Service {
 	@inject(Identifiers.P2P.WebSocket.Service)
-	private readonly websocketService!: WebSocketService;
+	private readonly websocketService!: Contracts.P2PWebSocket.Service;
 
 	@inject(Identifiers.P2P.Peer.Discoverer)
 	private readonly peerDiscoverer!: Contracts.P2PService.PeerDiscoverer;

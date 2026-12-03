@@ -4,9 +4,10 @@ import { Application, Providers } from "@mainsail/kernel";
 import type { Server as HttpServer } from "node:http";
 import net from "node:net";
 import WebSocket from "ws";
+import type { Contracts } from "@mainsail/contracts";
 
 import type { ConnectionRepository } from "../../source/connection-repository.js";
-import type { Connection, Message, Route } from "../../source/interfaces/index.js";
+import type { Message } from "../../source/interfaces/index.js";
 import type { Service } from "../../source/service.js";
 
 import { constants } from "../../source/constants.js";
@@ -69,9 +70,9 @@ const identity = { deserialize: (payload: Buffer) => payload, serialize: (payloa
 // A route that carries bytes as they are.
 export const makeRoute = (
 	path: string,
-	handle: (connection: Connection, data: Buffer) => Promise<Buffer>,
+	handle: (connection: Contracts.P2PWebSocket.Connection, data: Buffer) => Promise<Buffer>,
 	overrides: object = {},
-): Route<Buffer, Buffer> =>
+): Contracts.P2PWebSocket.Route<Buffer, Buffer> =>
 	({
 		codec: { request: identity, response: identity },
 		handle,
@@ -81,7 +82,7 @@ export const makeRoute = (
 		path,
 		schema: { request: {}, response: {} },
 		...overrides,
-	}) as Route<Buffer, Buffer>;
+	}) as Contracts.P2PWebSocket.Route<Buffer, Buffer>;
 
 @injectable()
 class Verifiers {
@@ -94,7 +95,12 @@ export type Node = Awaited<ReturnType<typeof startNode>>;
 // `loopback` lets the node connect with 127.0.0.1, which the address rule refuses: two nodes on one
 // machine can only see each other as that. Everything else stays as shipped.
 export const startNode = async (
-	options: { loopback?: boolean; routes?: Route<Buffer, Buffer>[]; server?: object; version?: string } = {},
+	options: {
+		loopback?: boolean;
+		routes?: Contracts.P2PWebSocket.Route<Buffer, Buffer>[];
+		server?: object;
+		version?: string;
+	} = {},
 ) => {
 	const logs: string[] = [];
 	const port = await freePort();

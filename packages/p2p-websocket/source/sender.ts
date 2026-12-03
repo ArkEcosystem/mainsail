@@ -2,18 +2,10 @@ import type { Contracts } from "@mainsail/contracts";
 
 import { Identifiers } from "@mainsail/constants";
 import { inject, injectable, multiInject, optional } from "@mainsail/container";
+import { RequestError } from "@mainsail/exceptions";
 import { ensureError } from "@mainsail/utils";
 
-import type {
-	Connection,
-	RouteDefinition,
-	RouteSender,
-	SendContext,
-	SendMiddleware,
-	SendOptions,
-} from "./interfaces/index.js";
-
-import { RequestError } from "./errors.js";
+import type { RouteSender } from "./interfaces/index.js";
 
 // Typed client side of a route: runs the send middleware, sends the frame and hands back the
 // decoded response. A non-200 answer becomes a RequestError with that status code.
@@ -24,15 +16,15 @@ export class Sender implements RouteSender {
 
 	@multiInject(Identifiers.P2P.WebSocket.SendMiddleware)
 	@optional()
-	private readonly middleware: SendMiddleware[] = [];
+	private readonly middleware: Contracts.P2PWebSocket.SendMiddleware[] = [];
 
 	public async send<TRequest, TResponse>(
-		connection: Connection,
-		route: RouteDefinition<TRequest, TResponse>,
+		connection: Contracts.P2PWebSocket.Connection,
+		route: Contracts.P2PWebSocket.RouteDefinition<TRequest, TResponse>,
 		data: TRequest,
-		options: SendOptions = {},
+		options: Contracts.P2PWebSocket.SendOptions = {},
 	): Promise<TResponse> {
-		const context: SendContext = {
+		const context: Contracts.P2PWebSocket.SendContext = {
 			connection,
 			options,
 			request: { data },
@@ -40,7 +32,7 @@ export class Sender implements RouteSender {
 			route,
 		};
 
-		const started: SendMiddleware[] = [];
+		const started: Contracts.P2PWebSocket.SendMiddleware[] = [];
 
 		try {
 			// Reverse: the codec is bound first and must encode last, after the other steps shaped the data.

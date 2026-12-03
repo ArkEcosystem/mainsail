@@ -1,7 +1,7 @@
 import { describe } from "@mainsail/test-runner";
+import { Enums } from "@mainsail/constants";
 
 import { AddressFamilyVerifier } from "./address-family-verifier.js";
-import { CloseReason } from "./enums.js";
 
 describe<{
 	verifier: AddressFamilyVerifier;
@@ -16,7 +16,7 @@ describe<{
 	});
 
 	it("should reject IPv6 addresses", ({ verifier }) => {
-		assert.equal(verifier.verify("2001:db8::1"), CloseReason.Rejected);
-		assert.equal(verifier.verify("::1"), CloseReason.Rejected);
+		assert.equal(verifier.verify("2001:db8::1"), Enums.P2P.CloseReason.Rejected);
+		assert.equal(verifier.verify("::1"), Enums.P2P.CloseReason.Rejected);
 	});
 });

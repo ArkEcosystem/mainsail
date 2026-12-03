@@ -1,8 +1,9 @@
+import { Enums } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
+
 import type { RequestLimits } from "../interfaces/index.js";
 
 import { constants } from "../constants.js";
-import { CloseReason } from "../enums.js";
-import { ConnectionError } from "../errors.js";
 
 type Waiting = {
 	path: string;
@@ -40,12 +41,18 @@ export class RequestQueue {
 		}
 
 		if (this.#waiting.length >= constants.MAX_QUEUED_REQUESTS) {
-			throw new ConnectionError(CloseReason.RequestQueueFull, `${this.#waiting.length} requests already queued`);
+			throw new ConnectionError(
+				Enums.P2P.CloseReason.RequestQueueFull,
+				`${this.#waiting.length} requests already queued`,
+			);
 		}
 
 		const queued = this.#queued.get(path) ?? 0;
 		if (limits && queued >= limits.maxQueuedRequests) {
-			throw new ConnectionError(CloseReason.RequestQueueFull, `${queued} ${path} requests already queued`);
+			throw new ConnectionError(
+				Enums.P2P.CloseReason.RequestQueueFull,
+				`${queued} ${path} requests already queued`,
+			);
 		}
 
 		this.#queued.set(path, queued + 1);

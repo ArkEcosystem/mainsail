@@ -2,17 +2,17 @@ import type { Contracts } from "@mainsail/contracts";
 import type { Server as HttpServer } from "node:http";
 import type { Server as HttpsServer } from "node:https";
 
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { inject, injectable, multiInject } from "@mainsail/container";
 import { IpAddress } from "@mainsail/utils";
 import { WebSocketServer } from "ws";
 
 import type { ConnectionRepository } from "./connection-repository.js";
-import type { Connection, ConnectionFactory, ConnectionVerifier } from "./interfaces/index.js";
+import type { ConnectionFactory } from "./interfaces/index.js";
 import type { Router } from "./router.js";
 
 import { constants } from "./constants.js";
-import { CloseReason, Direction, ListenerState } from "./enums.js";
+import { ListenerState } from "./enums.js";
 
 // Accepts WebSocket upgrades on a server it does not own and turns them into connections.
 // Attach it before the server starts listening, otherwise upgrades in between are refused.
@@ -28,13 +28,13 @@ export class Listener {
 	private readonly repository!: ConnectionRepository;
 
 	@multiInject(Identifiers.P2P.WebSocket.Connection.Verifiers)
-	private readonly verifiers!: ConnectionVerifier[];
+	private readonly verifiers!: Contracts.P2PWebSocket.ConnectionVerifier[];
 
 	@inject(Identifiers.P2P.WebSocket.Router)
 	private readonly router!: Router;
 
 	// Called once the handshake has completed.
-	public onConnection?: (connection: Connection) => void;
+	public onConnection?: (connection: Contracts.P2PWebSocket.Connection) => void;
 
 	// Owned by the caller: it is listened on and closed outside the listener.
 	#server!: HttpServer | HttpsServer;
@@ -78,7 +78,7 @@ export class Listener {
 				return;
 			}
 
-			const connection = this.createConnection(ws, { direction: Direction.Inbound, remoteAddress });
+			const connection = this.createConnection(ws, { direction: Enums.P2P.Direction.Inbound, remoteAddress });
 			connection.onRequest = (path, payload) => this.router.handle(connection, path, payload);
 
 			const rejection = this.#verify(remoteAddress);
@@ -108,8 +108,8 @@ export class Listener {
 		await Promise.all(
 			this.repository
 				.all()
-				.filter((connection) => connection.direction === Direction.Inbound)
-				.map((connection) => connection.close(CloseReason.Shutdown)),
+				.filter((connection) => connection.direction === Enums.P2P.Direction.Inbound)
+				.map((connection) => connection.close(Enums.P2P.CloseReason.Shutdown)),
 		);
 
 		this.#wss?.close();
@@ -121,14 +121,14 @@ export class Listener {
 		this.#state = ListenerState.Stopped;
 	}
 
-	#verify(remoteAddress: string): CloseReason | undefined {
+	#verify(remoteAddress: string): Enums.P2P.CloseReason | undefined {
 		// Sockets that complete the upgrade while stop() is in progress are dropped.
 		if (this.#state !== ListenerState.Listening) {
-			return CloseReason.Shutdown;
+			return Enums.P2P.CloseReason.Shutdown;
 		}
 
 		for (const verifier of this.verifiers) {
-			const rejection = verifier.verify(remoteAddress, Direction.Inbound);
+			const rejection = verifier.verify(remoteAddress, Enums.P2P.Direction.Inbound);
 			if (rejection) {
 				return rejection;
 			}
@@ -137,7 +137,7 @@ export class Listener {
 		return undefined;
 	}
 
-	async #open(connection: Connection): Promise<void> {
+	async #open(connection: Contracts.P2PWebSocket.Connection): Promise<void> {
 		try {
 			await connection.open();
 		} catch {

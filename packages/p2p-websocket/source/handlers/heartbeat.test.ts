@@ -1,7 +1,7 @@
 import { describe } from "@mainsail/test-runner";
+import { Enums } from "@mainsail/constants";
 
 import { constants } from "../constants.js";
-import { CloseReason, Direction } from "../enums.js";
 import { Heartbeat } from "./heartbeat.js";
 
 type Probe = { heartbeat: Heartbeat; pings: number; failures: string[] };
@@ -9,7 +9,7 @@ type Probe = { heartbeat: Heartbeat; pings: number; failures: string[] };
 // Lets the look at the socket that follows an expired timer happen.
 const settle = async (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-const make = (direction: Direction): Probe => {
+const make = (direction: Enums.P2P.Direction): Probe => {
 	const probe: Probe = { failures: [], heartbeat: undefined as unknown as Heartbeat, pings: 0 };
 	probe.heartbeat = new Heartbeat({
 		direction,
@@ -30,8 +30,8 @@ describe<{
 			now: 1_000_000,
 			toFake: ["Date", "performance", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
 		});
-		context.dialer = make(Direction.Outbound);
-		context.acceptor = make(Direction.Inbound);
+		context.dialer = make(Enums.P2P.Direction.Outbound);
+		context.acceptor = make(Enums.P2P.Direction.Inbound);
 	});
 
 	afterEach(({ dialer, acceptor }) => {
@@ -66,7 +66,7 @@ describe<{
 		assert.equal(dialer.failures, []);
 
 		fakeTimers.tick(constants.HEARTBEAT_INTERVAL);
-		assert.equal(dialer.failures, [`${CloseReason.HeartbeatTimeout}: Peer did not answer the heartbeat`]);
+		assert.equal(dialer.failures, [`${Enums.P2P.CloseReason.HeartbeatTimeout}: Peer did not answer the heartbeat`]);
 
 		// It stopped itself.
 		fakeTimers.tick(constants.HEARTBEAT_INTERVAL * 3);
@@ -85,14 +85,14 @@ describe<{
 		assert.equal(dialer.failures, []);
 
 		dialer.heartbeat.onPong();
-		assert.equal(dialer.failures, [`${CloseReason.ProtocolError}: Unexpected pong`]);
+		assert.equal(dialer.failures, [`${Enums.P2P.CloseReason.ProtocolError}: Unexpected pong`]);
 	});
 
 	it("dialer - should fail on a pong nobody asked for and ignore everything after", ({ dialer, fakeTimers }) => {
 		dialer.heartbeat.start();
 
 		dialer.heartbeat.onPong();
-		assert.equal(dialer.failures, [`${CloseReason.ProtocolError}: Unexpected pong`]);
+		assert.equal(dialer.failures, [`${Enums.P2P.CloseReason.ProtocolError}: Unexpected pong`]);
 
 		dialer.heartbeat.onPong();
 		dialer.heartbeat.onPing();
@@ -102,17 +102,17 @@ describe<{
 	});
 
 	it("dialer - should fail on a second pong to one ping and on a ping", ({ fakeTimers }) => {
-		const doublePong = make(Direction.Outbound);
+		const doublePong = make(Enums.P2P.Direction.Outbound);
 		doublePong.heartbeat.start();
 		fakeTimers.tick(constants.HEARTBEAT_INTERVAL);
 		doublePong.heartbeat.onPong();
 		doublePong.heartbeat.onPong();
-		assert.equal(doublePong.failures, [`${CloseReason.ProtocolError}: Unexpected pong`]);
+		assert.equal(doublePong.failures, [`${Enums.P2P.CloseReason.ProtocolError}: Unexpected pong`]);
 
-		const pinged = make(Direction.Outbound);
+		const pinged = make(Enums.P2P.Direction.Outbound);
 		pinged.heartbeat.start();
 		pinged.heartbeat.onPing();
-		assert.equal(pinged.failures, [`${CloseReason.ProtocolError}: Unexpected ping`]);
+		assert.equal(pinged.failures, [`${Enums.P2P.CloseReason.ProtocolError}: Unexpected ping`]);
 	});
 
 	it("acceptor - should never ping and should accept pings that keep coming in time", ({ acceptor, fakeTimers }) => {
@@ -136,7 +136,7 @@ describe<{
 
 		fakeTimers.tick(1);
 		await settle();
-		assert.equal(acceptor.failures, [`${CloseReason.HeartbeatTimeout}: Peer stopped sending heartbeats`]);
+		assert.equal(acceptor.failures, [`${Enums.P2P.CloseReason.HeartbeatTimeout}: Peer stopped sending heartbeats`]);
 	});
 
 	it("acceptor - should accept a ping that is read only after the timer ran, as after a stall of the loop", async ({
@@ -154,7 +154,7 @@ describe<{
 		// From that ping on the peer has the timeout again.
 		fakeTimers.tick(constants.HEARTBEAT_TIMEOUT);
 		await settle();
-		assert.equal(acceptor.failures, [`${CloseReason.HeartbeatTimeout}: Peer stopped sending heartbeats`]);
+		assert.equal(acceptor.failures, [`${Enums.P2P.CloseReason.HeartbeatTimeout}: Peer stopped sending heartbeats`]);
 	});
 
 	it("acceptor - should not fail a heartbeat that is stopped right after its timer ran", async ({
@@ -188,7 +188,7 @@ describe<{
 
 		fakeTimers.tick(100);
 		acceptor.heartbeat.onPing();
-		assert.equal(acceptor.failures, [`${CloseReason.ProtocolError}: Too many pings`]);
+		assert.equal(acceptor.failures, [`${Enums.P2P.CloseReason.ProtocolError}: Too many pings`]);
 	});
 
 	it("acceptor - should forget pings older than the timeout window", ({ acceptor, fakeTimers }) => {
@@ -248,6 +248,6 @@ describe<{
 
 		acceptor.heartbeat.onPong();
 
-		assert.equal(acceptor.failures, [`${CloseReason.ProtocolError}: Unexpected pong`]);
+		assert.equal(acceptor.failures, [`${Enums.P2P.CloseReason.ProtocolError}: Unexpected pong`]);
 	});
 });

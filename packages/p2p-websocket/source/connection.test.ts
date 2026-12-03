@@ -1,16 +1,15 @@
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { Application, Providers } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 import { EventEmitter } from "node:events";
 import WebSocket from "ws";
+import { ConnectionError } from "@mainsail/exceptions";
 
 import type { Message, RequestMessage } from "./interfaces/index.js";
 
 import { Connection } from "./connection.js";
 import { constants } from "./constants.js";
 import { defaults } from "./defaults.js";
-import { CloseReason, ConnectionState, Direction } from "./enums.js";
-import { ConnectionError } from "./errors.js";
 import { decode, encode } from "./message.js";
 
 // Stands in for the socket of the ws library: records what the connection does with it and lets a
@@ -91,7 +90,7 @@ class FakeSocket extends EventEmitter {
 type Probe = {
 	connection: Connection;
 	socket: FakeSocket;
-	closed: CloseReason[];
+	closed: Enums.P2P.CloseReason[];
 	closeErrors: (Error | undefined)[];
 };
 
@@ -118,7 +117,7 @@ const open = async ({ connection, socket }: Probe): Promise<void> => {
 };
 
 describe<{
-	make: (direction: Direction, socket?: FakeSocket) => Probe;
+	make: (direction: Enums.P2P.Direction, socket?: FakeSocket) => Probe;
 	inbound: Probe;
 	outbound: Probe;
 	logged: string[];
@@ -164,23 +163,23 @@ describe<{
 			return probe;
 		};
 
-		context.inbound = context.make(Direction.Inbound);
-		context.outbound = context.make(Direction.Outbound);
+		context.inbound = context.make(Enums.P2P.Direction.Inbound);
+		context.outbound = context.make(Enums.P2P.Direction.Outbound);
 	});
 
 	afterEach(({ inbound, outbound }) => {
-		inbound.connection.terminate(CloseReason.LocalClose);
-		outbound.connection.terminate(CloseReason.LocalClose);
+		inbound.connection.terminate(Enums.P2P.CloseReason.LocalClose);
+		outbound.connection.terminate(Enums.P2P.CloseReason.LocalClose);
 	});
 
 	it("should start out handshaking, with the direction and the address it was created for", ({
 		inbound,
 		outbound,
 	}) => {
-		assert.equal(inbound.connection.direction, Direction.Inbound);
-		assert.equal(outbound.connection.direction, Direction.Outbound);
+		assert.equal(inbound.connection.direction, Enums.P2P.Direction.Inbound);
+		assert.equal(outbound.connection.direction, Enums.P2P.Direction.Outbound);
 		assert.equal(inbound.connection.remoteAddress, REMOTE_ADDRESS);
-		assert.equal(inbound.connection.state, ConnectionState.Handshaking);
+		assert.equal(inbound.connection.state, Enums.P2P.ConnectionState.Handshaking);
 		assert.undefined(inbound.connection.remoteVersion);
 	});
 
@@ -190,12 +189,12 @@ describe<{
 		const opened = connection.open();
 		await settle();
 		assert.equal(socket.frames(), [hello]);
-		assert.equal(connection.state, ConnectionState.Handshaking);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Handshaking);
 
 		socket.receive({ ...hello, version: "1.4.0" });
 		await opened;
 
-		assert.equal(connection.state, ConnectionState.Open);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Open);
 		assert.equal(connection.remoteVersion, "1.4.0");
 		assert.equal(socket.sent.length, 1);
 	});
@@ -211,7 +210,7 @@ describe<{
 		await opened;
 
 		assert.equal(socket.frames(), [hello]);
-		assert.equal(connection.state, ConnectionState.Open);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Open);
 		assert.equal(connection.remoteVersion, "1.4.0");
 	});
 
@@ -230,7 +229,7 @@ describe<{
 
 		socket.receive(hello);
 		await opened;
-		assert.equal(connection.state, ConnectionState.Open);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Open);
 	});
 
 	it("#open - should fail and close when the socket cannot connect", async ({ outbound }) => {
@@ -243,10 +242,10 @@ describe<{
 		const error = await opened;
 
 		assert.instance(error, ConnectionError);
-		assert.equal(error.reason, CloseReason.SocketError);
+		assert.equal(error.reason, Enums.P2P.CloseReason.SocketError);
 		assert.equal(error.message, "connect ECONNREFUSED");
-		assert.equal(closed, [CloseReason.SocketError]);
-		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(closed, [Enums.P2P.CloseReason.SocketError]);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Closed);
 	});
 
 	it("#open - should fail and close when the socket does not open within the connect timeout", async ({
@@ -266,11 +265,11 @@ describe<{
 		const error = await opened;
 
 		assert.instance(error, ConnectionError);
-		assert.equal(error.reason, CloseReason.SocketError);
+		assert.equal(error.reason, Enums.P2P.CloseReason.SocketError);
 		assert.equal(error.message, `Socket did not open within ${constants.CONNECT_TIMEOUT} ms`);
 		assert.equal(socket.terminateCalls, 1);
-		assert.equal(closed, [CloseReason.SocketError]);
-		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(closed, [Enums.P2P.CloseReason.SocketError]);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Closed);
 	});
 
 	it("#open - should give a socket that opened in time no deadline for what follows", async ({
@@ -291,7 +290,7 @@ describe<{
 		fakeTimers.tick(constants.CONNECT_TIMEOUT);
 
 		assert.equal(closed, []);
-		assert.equal(connection.state, ConnectionState.Open);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Open);
 	});
 
 	it("#open - should fail for a socket that is neither open nor connecting", async ({ outbound }) => {
@@ -300,9 +299,9 @@ describe<{
 
 		const error = await connection.open().catch((error) => error);
 
-		assert.equal(error.reason, CloseReason.SocketError);
+		assert.equal(error.reason, Enums.P2P.CloseReason.SocketError);
 		assert.equal(error.message, "Socket is not open");
-		assert.equal(closed, [CloseReason.SocketError]);
+		assert.equal(closed, [Enums.P2P.CloseReason.SocketError]);
 	});
 
 	it("#open - should close with a protocol error when the handshake breaks on anything else", async ({
@@ -316,7 +315,7 @@ describe<{
 		const error = await connection.open().catch((error) => error);
 
 		assert.equal(error.message, "socket is gone");
-		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closed, [Enums.P2P.CloseReason.ProtocolError]);
 		assert.is(closeErrors[0], error);
 	});
 
@@ -331,9 +330,9 @@ describe<{
 		fakeTimers.tick(constants.HANDSHAKE_TIMEOUT);
 		const error = await opened;
 
-		assert.equal(error.reason, CloseReason.HandshakeTimeout);
-		assert.equal(closed, [CloseReason.HandshakeTimeout]);
-		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(error.reason, Enums.P2P.CloseReason.HandshakeTimeout);
+		assert.equal(closed, [Enums.P2P.CloseReason.HandshakeTimeout]);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Closed);
 	});
 
 	it("#open - acceptor should tell a dialer whose software it does not connect with, then drop the socket", async ({
@@ -346,10 +345,10 @@ describe<{
 		socket.receive({ ...hello, version: "0.9.0" });
 		const error = await opened;
 
-		assert.equal(error.reason, CloseReason.VersionMismatch);
-		assert.equal(socket.frames(), [{ reason: CloseReason.VersionMismatch, type: "reject" }]);
+		assert.equal(error.reason, Enums.P2P.CloseReason.VersionMismatch);
+		assert.equal(socket.frames(), [{ reason: Enums.P2P.CloseReason.VersionMismatch, type: "reject" }]);
 		assert.equal(socket.terminateCalls, 1);
-		assert.equal(closed, [CloseReason.VersionMismatch]);
+		assert.equal(closed, [Enums.P2P.CloseReason.VersionMismatch]);
 		assert.undefined(connection.remoteVersion);
 	});
 
@@ -358,12 +357,12 @@ describe<{
 
 		const opened = connection.open().catch((error) => error);
 		await settle();
-		socket.receive({ reason: CloseReason.Full, type: "reject" });
+		socket.receive({ reason: Enums.P2P.CloseReason.Full, type: "reject" });
 		const error = await opened;
 
-		assert.equal(error.reason, CloseReason.Full);
+		assert.equal(error.reason, Enums.P2P.CloseReason.Full);
 		assert.equal(error.message, "Rejected by peer: full");
-		assert.equal(closed, [CloseReason.Full]);
+		assert.equal(closed, [Enums.P2P.CloseReason.Full]);
 	});
 
 	it("#open - should fail when the peer closes the socket during the handshake", async ({ inbound }) => {
@@ -374,46 +373,46 @@ describe<{
 		socket.drop();
 		const error = await opened;
 
-		assert.equal(error.reason, CloseReason.RemoteClose);
+		assert.equal(error.reason, Enums.P2P.CloseReason.RemoteClose);
 		assert.equal(error.message, "Socket closed during handshake");
-		assert.equal(closed, [CloseReason.RemoteClose]);
+		assert.equal(closed, [Enums.P2P.CloseReason.RemoteClose]);
 	});
 
 	it("#reject - should only drop a socket that cannot carry the reason", ({ inbound }) => {
 		const { connection, socket, closed } = inbound;
 		socket.readyState = WebSocket.CONNECTING;
 
-		connection.reject(CloseReason.Banned);
+		connection.reject(Enums.P2P.CloseReason.Banned);
 
 		assert.equal(socket.sent.length, 0);
 		assert.equal(socket.terminateCalls, 1);
-		assert.equal(closed, [CloseReason.Banned]);
+		assert.equal(closed, [Enums.P2P.CloseReason.Banned]);
 	});
 
 	it("#reject and #terminate - should do nothing once the connection is on its way out", ({ inbound }) => {
 		const { connection, socket, closed } = inbound;
-		connection.terminate(CloseReason.Shutdown);
+		connection.terminate(Enums.P2P.CloseReason.Shutdown);
 
-		connection.reject(CloseReason.Banned);
-		connection.terminate(CloseReason.Banned);
+		connection.reject(Enums.P2P.CloseReason.Banned);
+		connection.terminate(Enums.P2P.CloseReason.Banned);
 
 		assert.equal(socket.sent.length, 0);
 		assert.equal(socket.terminateCalls, 1);
-		assert.equal(closed, [CloseReason.Shutdown]);
+		assert.equal(closed, [Enums.P2P.CloseReason.Shutdown]);
 	});
 
 	it("#close - should close the socket gracefully and tell the listeners once", async ({ outbound, fakeTimers }) => {
 		const { connection, socket, closed, closeErrors } = outbound;
 		await open(outbound);
 
-		await Promise.all([connection.close(), connection.close(CloseReason.Shutdown)]);
+		await Promise.all([connection.close(), connection.close(Enums.P2P.CloseReason.Shutdown)]);
 		fakeTimers.tick(constants.CLOSE_TIMEOUT);
 
 		assert.equal(socket.closeCalls, 1);
 		assert.equal(socket.terminateCalls, 0);
-		assert.equal(closed, [CloseReason.LocalClose]);
+		assert.equal(closed, [Enums.P2P.CloseReason.LocalClose]);
 		assert.equal(closeErrors, [undefined]);
-		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Closed);
 	});
 
 	it("#close - should destroy the socket of a peer that does not answer the closing handshake", async ({
@@ -426,25 +425,25 @@ describe<{
 
 		const closed = connection.close();
 		await settle();
-		assert.equal(connection.state, ConnectionState.Closing);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Closing);
 		assert.equal(socket.terminateCalls, 0);
 
 		fakeTimers.tick(constants.CLOSE_TIMEOUT);
 		await closed;
 
 		assert.equal(socket.terminateCalls, 1);
-		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Closed);
 	});
 
 	it("#close - should drop a socket that is already closing", async ({ outbound }) => {
 		const { connection, socket, closed } = outbound;
 		socket.readyState = WebSocket.CLOSING;
 
-		await connection.close(CloseReason.Shutdown);
+		await connection.close(Enums.P2P.CloseReason.Shutdown);
 
 		assert.equal(socket.closeCalls, 0);
 		assert.equal(socket.terminateCalls, 1);
-		assert.equal(closed, [CloseReason.Shutdown]);
+		assert.equal(closed, [Enums.P2P.CloseReason.Shutdown]);
 	});
 
 	it("should leave a connection the peer has closed as it is, whatever is asked of it afterwards", async ({
@@ -455,12 +454,12 @@ describe<{
 		socket.drop();
 		const sent = socket.sent.length;
 
-		await connection.close(CloseReason.Shutdown);
-		connection.terminate(CloseReason.Banned);
-		connection.reject(CloseReason.Full);
+		await connection.close(Enums.P2P.CloseReason.Shutdown);
+		connection.terminate(Enums.P2P.CloseReason.Banned);
+		connection.reject(Enums.P2P.CloseReason.Full);
 
-		assert.equal(connection.state, ConnectionState.Closed);
-		assert.equal(closed, [CloseReason.RemoteClose]);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Closed);
+		assert.equal(closed, [Enums.P2P.CloseReason.RemoteClose]);
 		assert.equal(socket.closeCalls, 0);
 		assert.equal(socket.terminateCalls, 0);
 		assert.equal(socket.sent.length, sent);
@@ -469,7 +468,7 @@ describe<{
 	it("#close - should resolve around a socket that was gone before the connection was made", async ({ make }) => {
 		const socket = new FakeSocket();
 		socket.readyState = WebSocket.CLOSED;
-		const { connection } = make(Direction.Outbound, socket);
+		const { connection } = make(Enums.P2P.Direction.Outbound, socket);
 
 		await connection.close();
 
@@ -479,7 +478,7 @@ describe<{
 	it("#request - should refuse while the connection is not open", async ({ inbound }) => {
 		const error = await inbound.connection.request("echo", Buffer.alloc(0)).catch((error) => error);
 
-		assert.equal(error.reason, CloseReason.NotOpen);
+		assert.equal(error.reason, Enums.P2P.CloseReason.NotOpen);
 		assert.equal(error.message, "Connection is handshaking");
 	});
 
@@ -494,7 +493,7 @@ describe<{
 		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
 
 		assert.equal(await response, { payload: Buffer.from("ho"), statusCode: 200 });
-		assert.equal(connection.state, ConnectionState.Open);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Open);
 	});
 
 	it("should drop a peer that sends a response to a request we never sent", async ({ outbound }) => {
@@ -505,10 +504,10 @@ describe<{
 
 		socket.receive({ id: 99, payload: Buffer.from("??"), statusCode: 200, type: "response" });
 
-		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closed, [Enums.P2P.CloseReason.ProtocolError]);
 		assert.equal(closeErrors[0]?.message, "Response 99 answers no request");
 		// The request that was open fails with the connection.
-		assert.equal((await response).reason, CloseReason.ProtocolError);
+		assert.equal((await response).reason, Enums.P2P.CloseReason.ProtocolError);
 	});
 
 	it("should drop a peer that answers the same request twice", async ({ outbound }) => {
@@ -523,7 +522,7 @@ describe<{
 
 		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
 
-		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closed, [Enums.P2P.CloseReason.ProtocolError]);
 	});
 
 	it("should not hold a response against a peer that arrives while we are closing the connection", async ({
@@ -542,8 +541,8 @@ describe<{
 		fakeTimers.tick(constants.CLOSE_TIMEOUT);
 		await closing;
 
-		assert.equal((await response).reason, CloseReason.LocalClose);
-		assert.equal(closed, [CloseReason.LocalClose]);
+		assert.equal((await response).reason, Enums.P2P.CloseReason.LocalClose);
+		assert.equal(closed, [Enums.P2P.CloseReason.LocalClose]);
 		assert.equal(closeErrors, [undefined]);
 	});
 
@@ -559,7 +558,7 @@ describe<{
 		assert.equal(socket.sent.length, 2);
 
 		const third = await connection.request("echo", Buffer.from("3")).catch((error) => error);
-		assert.equal(third.reason, CloseReason.RequestQueueFull);
+		assert.equal(third.reason, Enums.P2P.CloseReason.RequestQueueFull);
 
 		socket.receive({ id: 1, payload: Buffer.alloc(0), statusCode: 200, type: "response" });
 		await first;
@@ -582,10 +581,10 @@ describe<{
 		fakeTimers.tick(100);
 		const error = await response;
 
-		assert.equal(error.reason, CloseReason.RequestTimeout);
-		assert.equal(closed, [CloseReason.RequestTimeout]);
+		assert.equal(error.reason, Enums.P2P.CloseReason.RequestTimeout);
+		assert.equal(closed, [Enums.P2P.CloseReason.RequestTimeout]);
 		assert.is(closeErrors[0], error);
-		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Closed);
 	});
 
 	it("#request - should fail a request that cannot be put on the wire and leave nothing of it behind", async ({
@@ -640,7 +639,7 @@ describe<{
 		assert.equal(await response, { payload: Buffer.from("ho"), statusCode: 200 });
 		await settle();
 		assert.equal(closed, []);
-		assert.equal(connection.state, ConnectionState.Open);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Open);
 	});
 
 	it("#request - should fail the requests on the wire and the ones waiting when the connection closes", async ({
@@ -657,7 +656,7 @@ describe<{
 		socket.drop();
 
 		for (const error of [await sent, await waiting]) {
-			assert.equal(error.reason, CloseReason.RemoteClose);
+			assert.equal(error.reason, Enums.P2P.CloseReason.RemoteClose);
 			assert.equal(error.message, "Connection closed");
 		}
 		// The close is the peer's; nothing is left for us to tear down.
@@ -688,7 +687,7 @@ describe<{
 
 		socket.emit("message", Buffer.from([9]));
 
-		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closed, [Enums.P2P.CloseReason.ProtocolError]);
 		assert.instance(closeErrors[0], ConnectionError);
 	});
 
@@ -701,7 +700,7 @@ describe<{
 		socket.emit("message", frame.buffer.slice(frame.byteOffset, frame.byteOffset + frame.byteLength));
 		await opened;
 
-		assert.equal(connection.state, ConnectionState.Open);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Open);
 	});
 
 	it("should drop a peer that sends a request before the handshake is done", ({ inbound }) => {
@@ -709,7 +708,7 @@ describe<{
 
 		socket.receive(request(1));
 
-		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closed, [Enums.P2P.CloseReason.ProtocolError]);
 		assert.equal(closeErrors[0]?.message, "Request before handshake");
 	});
 
@@ -765,7 +764,7 @@ describe<{
 
 		socket.receive(request(constants.MAX_REQUESTS_IN_FLIGHT + 1));
 
-		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closed, [Enums.P2P.CloseReason.ProtocolError]);
 		assert.equal(closeErrors[0]?.message, `More than ${constants.MAX_REQUESTS_IN_FLIGHT} requests in flight`);
 	});
 
@@ -813,7 +812,7 @@ describe<{
 
 		socket.receive(request(constants.MAX_REQUESTS_IN_FLIGHT + 2));
 
-		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closed, [Enums.P2P.CloseReason.ProtocolError]);
 		assert.equal(closeErrors[0]?.message, `More than ${constants.MAX_REQUESTS_IN_FLIGHT} requests in flight`);
 	});
 
@@ -856,7 +855,7 @@ describe<{
 
 		socket.receive(request(4));
 
-		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closed, [Enums.P2P.CloseReason.ProtocolError]);
 		assert.equal(closeErrors[0]?.message, "More than 2 echo requests in flight");
 	});
 
@@ -869,7 +868,7 @@ describe<{
 		socket.receive(request(1));
 		socket.receive(request(2));
 		await settle();
-		connection.terminate(CloseReason.LocalClose);
+		connection.terminate(Enums.P2P.CloseReason.LocalClose);
 		// The socket confirms the write it had on its way out.
 		socket.read();
 
@@ -883,7 +882,7 @@ describe<{
 		await open(inbound);
 
 		socket.receive(request(7));
-		connection.terminate(CloseReason.LocalClose);
+		connection.terminate(Enums.P2P.CloseReason.LocalClose);
 		answer({ payload: Buffer.from("ho"), statusCode: 200 });
 		await settle();
 
@@ -898,13 +897,13 @@ describe<{
 		await open(inbound);
 		inbound.socket.receive(hello);
 
-		assert.equal(inbound.closed, [CloseReason.ProtocolError]);
+		assert.equal(inbound.closed, [Enums.P2P.CloseReason.ProtocolError]);
 		assert.equal(inbound.closeErrors[0]?.message, "Unexpected hello");
 
 		await open(outbound);
-		outbound.socket.receive({ reason: CloseReason.Full, type: "reject" });
+		outbound.socket.receive({ reason: Enums.P2P.CloseReason.Full, type: "reject" });
 
-		assert.equal(outbound.closed, [CloseReason.ProtocolError]);
+		assert.equal(outbound.closed, [Enums.P2P.CloseReason.ProtocolError]);
 		assert.equal(outbound.closeErrors[0]?.message, "Unexpected reject");
 	});
 
@@ -919,7 +918,7 @@ describe<{
 		assert.equal(closed, []);
 
 		socket.emit("ping");
-		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closed, [Enums.P2P.CloseReason.ProtocolError]);
 		assert.equal(closeErrors[0]?.message, "Unexpected ping");
 	});
 
@@ -930,7 +929,7 @@ describe<{
 		fakeTimers.tick(constants.HEARTBEAT_INTERVAL + constants.HEARTBEAT_TIMEOUT);
 
 		assert.equal(socket.pings, 2);
-		assert.equal(closed, [CloseReason.HeartbeatTimeout]);
+		assert.equal(closed, [Enums.P2P.CloseReason.HeartbeatTimeout]);
 	});
 
 	it("acceptor - should drop a peer that stops pinging", async ({ inbound, fakeTimers }) => {
@@ -945,7 +944,7 @@ describe<{
 
 		fakeTimers.tick(1);
 		await settle();
-		assert.equal(closed, [CloseReason.HeartbeatTimeout]);
+		assert.equal(closed, [Enums.P2P.CloseReason.HeartbeatTimeout]);
 	});
 
 	it("acceptor - should drop a peer that sends a pong", async ({ inbound }) => {
@@ -954,7 +953,7 @@ describe<{
 
 		socket.emit("pong");
 
-		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closed, [Enums.P2P.CloseReason.ProtocolError]);
 		assert.equal(closeErrors[0]?.message, "Unexpected pong");
 	});
 
@@ -969,16 +968,16 @@ describe<{
 	});
 
 	it("should close with the reason an error of the socket stands for", ({ make }) => {
-		const reasons: [string | undefined, CloseReason][] = [
+		const reasons: [string | undefined, Enums.P2P.CloseReason][] = [
 			// A frame over the largest payload, a malformed frame, and the network.
-			["WS_ERR_UNSUPPORTED_MESSAGE_LENGTH", CloseReason.PayloadTooLarge],
-			["WS_ERR_INVALID_OPCODE", CloseReason.ProtocolError],
-			["ECONNRESET", CloseReason.SocketError],
-			[undefined, CloseReason.SocketError],
+			["WS_ERR_UNSUPPORTED_MESSAGE_LENGTH", Enums.P2P.CloseReason.PayloadTooLarge],
+			["WS_ERR_INVALID_OPCODE", Enums.P2P.CloseReason.ProtocolError],
+			["ECONNRESET", Enums.P2P.CloseReason.SocketError],
+			[undefined, Enums.P2P.CloseReason.SocketError],
 		];
 
 		for (const [code, reason] of reasons) {
-			const { socket, closed, closeErrors } = make(Direction.Inbound);
+			const { socket, closed, closeErrors } = make(Enums.P2P.Direction.Inbound);
 
 			socket.fail("socket error", code);
 
@@ -995,7 +994,7 @@ describe<{
 		socket.fail("Max payload size exceeded", "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH");
 		const error = await opened;
 
-		assert.equal(error.reason, CloseReason.PayloadTooLarge);
+		assert.equal(error.reason, Enums.P2P.CloseReason.PayloadTooLarge);
 		assert.equal(error.message, "Max payload size exceeded");
 	});
 
@@ -1012,7 +1011,7 @@ describe<{
 		socket.drop();
 
 		assert.equal(order, ["first: remoteClose", "second: remoteClose"]);
-		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Closed);
 		assert.equal(logged, [`inbound connection to ${REMOTE_ADDRESS} closed: remoteClose`]);
 	});
 
@@ -1031,9 +1030,9 @@ describe<{
 		// An error that left through the socket's event would be thrown here.
 		socket.drop();
 
-		assert.equal(closed, [CloseReason.RemoteClose]);
+		assert.equal(closed, [Enums.P2P.CloseReason.RemoteClose]);
 		assert.equal(order, ["after: remoteClose"]);
-		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Closed);
 		assert.equal(logged, [
 			`inbound connection to ${REMOTE_ADDRESS} closed: remoteClose`,
 			`error: A close listener of the connection to ${REMOTE_ADDRESS} failed: cannot let go`,
@@ -1041,7 +1040,7 @@ describe<{
 	});
 
 	it("should log the error a connection was closed for", ({ outbound, logged }) => {
-		outbound.connection.terminate(CloseReason.ProtocolError, new Error("bad frame"));
+		outbound.connection.terminate(Enums.P2P.CloseReason.ProtocolError, new Error("bad frame"));
 
 		assert.equal(logged, [`outbound connection to ${REMOTE_ADDRESS} closed: protocolError (bad frame)`]);
 	});
