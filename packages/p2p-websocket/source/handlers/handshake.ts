@@ -5,21 +5,6 @@ import { ConnectionError } from "@mainsail/exceptions";
 
 import { constants } from "../constants.js";
 
-export type HandshakeOptions = {
-	direction: Enums.P2P.Direction;
-	// The version of our software, which the hello tells the peer.
-	version: string;
-	// Whether we connect with a peer whose hello names this version of its software.
-	isValidVersion: (version: string) => boolean;
-	send: (message: Contracts.P2PWebSocket.Message) => void;
-	reject: (reason: Enums.P2P.CloseReason) => void;
-	// Called synchronously with the peer's hello once it has been accepted, before any later frame is
-	// processed.
-	open: (hello: Contracts.P2PWebSocket.HelloMessage) => void;
-	// Called for a hello or reject that arrives once the handshake is over; the connection is to be closed.
-	fail: (error: ConnectionError) => void;
-};
-
 // The dialer sends hello and waits for the acceptor's hello back. The acceptor waits for the
 // dialer's hello, checks it, and either answers with its own hello or sends reject and closes. A hello
 // names the version of the wire protocol, which must be ours, and the version of the sender's software,
@@ -30,7 +15,7 @@ export type HandshakeOptions = {
 // first request may arrive in the same TCP chunk as its hello, and ws emits both messages in one
 // tick, before a promise continuation would have run.
 export class Handshake {
-	readonly #options: HandshakeOptions;
+	readonly #options: Contracts.P2PWebSocket.HandshakeOptions;
 	readonly #done: Promise<void>;
 
 	#resolve!: () => void;
@@ -38,7 +23,7 @@ export class Handshake {
 	#settled = false;
 	#timer?: NodeJS.Timeout;
 
-	public constructor(options: HandshakeOptions) {
+	public constructor(options: Contracts.P2PWebSocket.HandshakeOptions) {
 		this.#options = options;
 		this.#done = new Promise<void>((resolve, reject) => {
 			this.#resolve = resolve;
