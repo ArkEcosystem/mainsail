@@ -1,3 +1,4 @@
+import type { Connection } from "../p2p-websocket/index.js";
 import type { PeerProtocol } from "./enums.js";
 import type { HeaderData } from "./header.js";
 
@@ -10,9 +11,16 @@ export interface Peer {
 	readonly protocol: PeerProtocol;
 
 	readonly ip: string;
+	readonly socketUrl: string;
 
 	readonly version: string | undefined;
 	readonly latency: number | undefined;
+
+	connection?: Connection;
+
+	lastDialAt: number;
+	dialAttempts: number;
+	lastHeaderAt: number;
 
 	header: HeaderData;
 	plugins: PeerPlugins;

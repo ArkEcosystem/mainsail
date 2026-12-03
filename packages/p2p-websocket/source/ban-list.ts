@@ -6,7 +6,7 @@ import { injectable } from "@mainsail/container";
 // Addresses that may not connect, each until a timestamp in milliseconds. Deciding whom to ban is
 // the caller's job; this only stores the result and enforces it at accept time.
 @injectable()
-export class BanList implements Contracts.P2PWebSocket.ConnectionVerifier {
+export class BanList implements Contracts.P2PWebSocket.BanList {
 	readonly #bans = new Map<string, number>();
 
 	public ban(ip: string, until: number): void {

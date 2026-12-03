@@ -5,8 +5,6 @@ import { inject, injectable } from "@mainsail/container";
 import { ConnectionError } from "@mainsail/exceptions";
 import { ensureError } from "@mainsail/utils";
 
-import type { Peer } from "./interfaces/index.js";
-
 import { constants } from "./constants.js";
 import {
 	GetApiNodes,
@@ -35,7 +33,7 @@ export class PeerCommunicator implements Contracts.P2PService.PeerCommunicator {
 	@inject(Identifiers.P2P.Logger)
 	private readonly logger!: Contracts.P2PService.Logger;
 
-	public async postProposal(peer: Peer, proposal: Buffer): Promise<void> {
+	public async postProposal(peer: Contracts.P2PService.Peer, proposal: Buffer): Promise<void> {
 		try {
 			await this.#emit(peer, PostProposal, { proposal });
 		} catch (rawError) {
@@ -43,7 +41,7 @@ export class PeerCommunicator implements Contracts.P2PService.PeerCommunicator {
 		}
 	}
 
-	public async postMessage(peer: Peer, message: Buffer): Promise<void> {
+	public async postMessage(peer: Contracts.P2PService.Peer, message: Buffer): Promise<void> {
 		try {
 			await this.#emit(peer, PostMessage, { message });
 		} catch (rawError) {
@@ -51,12 +49,12 @@ export class PeerCommunicator implements Contracts.P2PService.PeerCommunicator {
 		}
 	}
 
-	public async getStatus(peer: Peer): Promise<Contracts.P2PService.GetStatusResponse> {
+	public async getStatus(peer: Contracts.P2PService.Peer): Promise<Contracts.P2PService.GetStatusResponse> {
 		return (await this.#emit(peer, GetStatus, {})) as unknown as Contracts.P2PService.GetStatusResponse;
 	}
 
 	public async getBlocks(
-		peer: Peer,
+		peer: Contracts.P2PService.Peer,
 		{ fromBlockNumber, limit = constants.MAX_DOWNLOAD_BLOCKS }: { fromBlockNumber: number; limit?: number },
 	): Promise<Contracts.P2PService.GetBlocksResponse> {
 		return (await this.#emit(peer, GetBlocks, {
@@ -66,34 +64,34 @@ export class PeerCommunicator implements Contracts.P2PService.PeerCommunicator {
 	}
 
 	public async getProposal(
-		peer: Peer,
+		peer: Contracts.P2PService.Peer,
 		query: Contracts.P2PService.GetProposalQuery,
 	): Promise<Contracts.P2PService.GetProposalResponse> {
 		return (await this.#emit(peer, GetProposal, { query })) as unknown as Contracts.P2PService.GetProposalResponse;
 	}
 
 	public async getMessages(
-		peer: Peer,
+		peer: Contracts.P2PService.Peer,
 		query: Contracts.P2PService.GetMessagesQuery,
 	): Promise<Contracts.P2PService.GetMessagesResponse> {
 		return (await this.#emit(peer, GetMessages, { query })) as unknown as Contracts.P2PService.GetMessagesResponse;
 	}
 
-	public async getPeers(peer: Peer): Promise<Contracts.P2PService.GetPeersResponse> {
+	public async getPeers(peer: Contracts.P2PService.Peer): Promise<Contracts.P2PService.GetPeersResponse> {
 		this.logger.debug(`Fetching a fresh peer list from ${peer.ip}`, "p2p");
 
 		return (await this.#emit(peer, GetPeers, {})) as unknown as Contracts.P2PService.GetPeersResponse;
 	}
 
 	// Asked on behalf of @mainsail/p2p-api-nodes; a peer without that plugin answers with an empty list.
-	public async getApiNodes(peer: Peer): Promise<Contracts.P2PService.GetApiNodesResponse> {
+	public async getApiNodes(peer: Contracts.P2PService.Peer): Promise<Contracts.P2PService.GetApiNodesResponse> {
 		this.logger.debug(`Fetching API nodes from ${peer.ip}`, "p2p");
 
 		return (await this.#emit(peer, GetApiNodes, {})) as unknown as Contracts.P2PService.GetApiNodesResponse;
 	}
 
 	async #emit<TRequest extends { headers?: unknown }, TResponse>(
-		peer: Peer,
+		peer: Contracts.P2PService.Peer,
 		route: Contracts.P2PWebSocket.RouteDefinition<TRequest, TResponse>,
 		payload: Omit<TRequest, "headers">,
 	): Promise<TResponse> {
@@ -112,7 +110,7 @@ export class PeerCommunicator implements Contracts.P2PService.PeerCommunicator {
 		return response;
 	}
 
-	#connection(peer: Peer): Contracts.P2PWebSocket.Connection {
+	#connection(peer: Contracts.P2PService.Peer): Contracts.P2PWebSocket.Connection {
 		if (peer.connection?.state !== Enums.P2P.ConnectionState.Open) {
 			throw new ConnectionError(Enums.P2P.CloseReason.NotOpen, `No open connection to ${peer.ip}`);
 		}

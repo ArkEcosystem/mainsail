@@ -7,7 +7,7 @@ import { injectable } from "@mainsail/container";
 // it is accepted or dialed (before its handshake) so a second socket from the same address is
 // refused while the first one is still being set up.
 @injectable()
-export class ConnectionRepository implements Contracts.P2PWebSocket.ConnectionVerifier {
+export class ConnectionRepository implements Contracts.P2PWebSocket.ConnectionRepository {
 	readonly #connections = new Map<string, Contracts.P2PWebSocket.Connection>();
 
 	public add(connection: Contracts.P2PWebSocket.Connection): void {

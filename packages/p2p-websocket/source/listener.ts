@@ -7,15 +7,12 @@ import { inject, injectable, multiInject } from "@mainsail/container";
 import { IpAddress } from "@mainsail/utils";
 import { WebSocketServer } from "ws";
 
-import type { ConnectionRepository } from "./connection-repository.js";
-import type { Router } from "./router.js";
-
 import { constants } from "./constants.js";
 
 // Accepts WebSocket upgrades on a server it does not own and turns them into connections.
 // Attach it before the server starts listening, otherwise upgrades in between are refused.
 @injectable()
-export class Listener {
+export class Listener implements Contracts.P2PWebSocket.Listener {
 	@inject(Identifiers.P2P.WebSocket.Logger)
 	private readonly logger!: Contracts.Kernel.Logger;
 
@@ -23,13 +20,13 @@ export class Listener {
 	private readonly createConnection!: Contracts.P2PWebSocket.ConnectionFactory;
 
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
-	private readonly repository!: ConnectionRepository;
+	private readonly repository!: Contracts.P2PWebSocket.ConnectionRepository;
 
 	@multiInject(Identifiers.P2P.WebSocket.Connection.Verifiers)
 	private readonly verifiers!: Contracts.P2PWebSocket.ConnectionVerifier[];
 
 	@inject(Identifiers.P2P.WebSocket.Router)
-	private readonly router!: Router;
+	private readonly router!: Contracts.P2PWebSocket.Router;
 
 	// Called once the handshake has completed.
 	public onConnection?: (connection: Contracts.P2PWebSocket.Connection) => void;

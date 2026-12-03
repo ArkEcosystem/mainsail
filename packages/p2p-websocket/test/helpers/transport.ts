@@ -7,7 +7,6 @@ import { Application, Providers } from "@mainsail/kernel";
 import net from "node:net";
 import WebSocket from "ws";
 
-import type { ConnectionRepository } from "../../source/connection-repository.js";
 import type { Service } from "../../source/service.js";
 
 import { constants } from "../../source/constants.js";
@@ -152,7 +151,9 @@ export const startNode = async (
 	};
 
 	const service = app.get<Service>(Identifiers.P2P.WebSocket.Service);
-	const repository = app.get<ConnectionRepository>(Identifiers.P2P.WebSocket.Connection.Repository);
+	const repository = app.get<Contracts.P2PWebSocket.ConnectionRepository>(
+		Identifiers.P2P.WebSocket.Connection.Repository,
+	);
 	service.initialize();
 	for (const route of options.routes ?? [makeRoute("echo", async (_, data) => data)]) {
 		service.registerRoute(route);

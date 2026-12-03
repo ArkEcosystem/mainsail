@@ -5,8 +5,6 @@ import { inject, injectable } from "@mainsail/container";
 import { ConnectionError } from "@mainsail/exceptions";
 import { ensureError, shuffle } from "@mainsail/utils";
 
-import type { Peer } from "./interfaces/index.js";
-
 import { constants } from "./constants.js";
 import { percentile } from "./utils/index.js";
 
@@ -103,16 +101,18 @@ export class Service implements Contracts.P2PService.Service {
 	// they become active or are given up. One that is pending already has a connection and is being verified.
 	async #dialKnownPeers(): Promise<void> {
 		const now = performance.now();
-		const due = (this.repository.getKnownPeers() as Peer[]).filter(
-			(peer) => !this.repository.hasPendingPeer(peer.ip) && now - peer.lastDialAt >= constants.DIAL_SPACING,
-		);
+		const due = this.repository
+			.getKnownPeers()
+			.filter(
+				(peer) => !this.repository.hasPendingPeer(peer.ip) && now - peer.lastDialAt >= constants.DIAL_SPACING,
+			);
 
 		await Promise.all(due.map((peer) => this.#dial(peer)));
 	}
 
 	// A dial counts as failed until the peer is verified: the count is cleared only when the processor
 	// makes the peer active, so a peer that answers but never passes the verification is given up too.
-	async #dial(peer: Peer): Promise<void> {
+	async #dial(peer: Contracts.P2PService.Peer): Promise<void> {
 		if (this.#isGivenUp(peer)) {
 			this.repository.forgetKnownPeer(peer);
 
@@ -136,7 +136,7 @@ export class Service implements Contracts.P2PService.Service {
 
 	// Seeds get no exception, so that a node with enough peers does not keep knocking on them; a node
 	// that is short of peers records them again in #checkMinPeers.
-	#isGivenUp(peer: Peer): boolean {
+	#isGivenUp(peer: Contracts.P2PService.Peer): boolean {
 		return peer.dialAttempts >= constants.MAX_DIAL_ATTEMPTS;
 	}
 
@@ -177,7 +177,8 @@ export class Service implements Contracts.P2PService.Service {
 		const { blockTime } = this.cryptoConfiguration.getMilestone().timeouts;
 		const staleBefore = performance.now() - constants.HEADER_STALE_AFTER_BLOCKS * blockTime;
 
-		const stalePeers = (this.repository.getActivePeers() as Peer[])
+		const stalePeers = this.repository
+			.getActivePeers()
 			.filter((peer) => peer.lastHeaderAt < staleBefore && !this.#refreshingPeers.has(peer.ip))
 			.sort((a, b) => a.lastHeaderAt - b.lastHeaderAt)
 			.slice(0, constants.HEADER_REFRESH_BATCH);
@@ -189,7 +190,7 @@ export class Service implements Contracts.P2PService.Service {
 
 	// The communicator hands the header of the answer to the header service. A failed connection has
 	// already disposed the peer; any other failure is the peer's and bans it.
-	async #refreshHeader(peer: Peer): Promise<void> {
+	async #refreshHeader(peer: Contracts.P2PService.Peer): Promise<void> {
 		this.#refreshingPeers.add(peer.ip);
 
 		try {

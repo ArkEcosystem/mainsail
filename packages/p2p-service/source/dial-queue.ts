@@ -4,8 +4,6 @@ import { Identifiers } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
 import { ensureError, IpAddress } from "@mainsail/utils";
 
-import type { Peer } from "./interfaces/index.js";
-
 import { constants } from "./constants.js";
 
 // Dials new addresses, learned from other peers, with a bounded number of dials in flight. Known peers
@@ -19,7 +17,7 @@ export class DialQueue implements Contracts.P2PService.DialQueue {
 	private readonly repository!: Contracts.P2PService.PeerRepository;
 
 	@inject(Identifiers.P2P.Peer.Factory)
-	private readonly peerFactory!: (ip: string) => Peer;
+	private readonly peerFactory!: Contracts.P2PService.PeerFactory;
 
 	@inject(Identifiers.P2P.Logger)
 	private readonly logger!: Contracts.P2PService.Logger;

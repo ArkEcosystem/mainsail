@@ -4,8 +4,6 @@ import { Enums, Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable, postConstruct } from "@mainsail/container";
 import { ensureError } from "@mainsail/utils";
 
-import type { Peer } from "./interfaces/index.js";
-
 const BAN_REASONS = new Set<Enums.P2P.CloseReason>([
 	Enums.P2P.CloseReason.PayloadTooLarge,
 	Enums.P2P.CloseReason.ProtocolError,
@@ -21,7 +19,7 @@ export class PeerProcessor {
 	private readonly websocketService!: Contracts.P2PWebSocket.Service;
 
 	@inject(Identifiers.P2P.Peer.Factory)
-	private readonly peerFactory!: (ip: string) => Peer;
+	private readonly peerFactory!: Contracts.P2PService.PeerFactory;
 
 	@inject(Identifiers.P2P.Peer.Repository)
 	private readonly repository!: Contracts.P2PService.PeerRepository;
@@ -75,9 +73,7 @@ export class PeerProcessor {
 			return;
 		}
 
-		const peer = this.repository.hasKnownPeer(ip)
-			? (this.repository.getKnownPeer(ip) as Peer)
-			: this.peerFactory(ip);
+		const peer = this.repository.hasKnownPeer(ip) ? this.repository.getKnownPeer(ip) : this.peerFactory(ip);
 		peer.connection = connection;
 		connection.onClose((reason, error) => this.#onClose(ip, reason, error));
 
@@ -100,7 +96,7 @@ export class PeerProcessor {
 	// closes and the disposer takes it off. A known peer (a seed, or one that was active before) stays known
 	// while it is pending, so a failed verification costs it only the pending entry and the service loop
 	// dials it again; an address seen for the first time is dropped. A ban removes the peer from every list.
-	async #verifyPeer(peer: Peer, connection: Contracts.P2PWebSocket.Connection): Promise<void> {
+	async #verifyPeer(peer: Contracts.P2PService.Peer, connection: Contracts.P2PWebSocket.Connection): Promise<void> {
 		this.repository.setPendingPeer(peer);
 
 		const verified = await this.peerVerifier.verify(peer);

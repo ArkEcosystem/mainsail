@@ -9,7 +9,7 @@ import { ensureError } from "@mainsail/utils";
 // bound under Identifiers.P2P.WebSocket.ReceiveMiddleware; routes are registered by the package that
 // owns them when it boots, since they depend on services (consensus) that depend on the transport.
 @injectable()
-export class Router {
+export class Router implements Contracts.P2PWebSocket.Router {
 	@inject(Identifiers.P2P.WebSocket.Logger)
 	private readonly logger!: Contracts.Kernel.Logger;
 

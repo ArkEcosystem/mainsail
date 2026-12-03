@@ -6,26 +6,23 @@ import { ConnectionError } from "@mainsail/exceptions";
 import { IpAddress, randomNumber, sleep } from "@mainsail/utils";
 import WebSocket from "ws";
 
-import type { ConnectionRepository } from "./connection-repository.js";
-import type { Router } from "./router.js";
-
 import { constants } from "./constants.js";
 
 // Opens outbound sockets and runs the handshake. Open connections are reported through
 // `onConnection`, the same way the listener reports inbound ones, so the caller has one path.
 @injectable()
-export class Dialer {
+export class Dialer implements Contracts.P2PWebSocket.Dialer {
 	@inject(Identifiers.P2P.WebSocket.Connection.Factory)
 	private readonly createConnection!: Contracts.P2PWebSocket.ConnectionFactory;
 
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
-	private readonly repository!: ConnectionRepository;
+	private readonly repository!: Contracts.P2PWebSocket.ConnectionRepository;
 
 	@multiInject(Identifiers.P2P.WebSocket.Connection.Verifiers)
 	private readonly verifiers!: Contracts.P2PWebSocket.ConnectionVerifier[];
 
 	@inject(Identifiers.P2P.WebSocket.Router)
-	private readonly router!: Router;
+	private readonly router!: Contracts.P2PWebSocket.Router;
 
 	// Called once the handshake has completed.
 	public onConnection?: (connection: Contracts.P2PWebSocket.Connection) => void;

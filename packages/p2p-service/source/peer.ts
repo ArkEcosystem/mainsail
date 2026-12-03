@@ -4,12 +4,10 @@ import { Enums } from "@mainsail/constants";
 import { injectable } from "@mainsail/container";
 import { assert, IpAddress } from "@mainsail/utils";
 
-import type { Peer as PeerInterface } from "./interfaces/index.js";
-
 import { constants } from "./constants.js";
 
 @injectable()
-export class Peer implements PeerInterface {
+export class Peer implements Contracts.P2PService.Peer {
 	public ip!: string;
 
 	public port!: number;
