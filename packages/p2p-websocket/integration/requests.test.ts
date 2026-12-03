@@ -3,16 +3,7 @@ import { describe } from "@mainsail/test-runner";
 
 import { constants } from "../source/constants.js";
 import { decode } from "../source/message.js";
-import {
-	cleanup,
-	Client,
-	connectPeer,
-	makeRoute,
-	override,
-	sleep,
-	startNode,
-	until,
-} from "../test/helpers/transport.js";
+import { cleanup, connectPeer, makeRoute, override, sleep, startNode, until } from "../test/helpers/transport.js";
 
 const MEGABYTE = 1024 * 1024;
 
