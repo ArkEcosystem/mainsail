@@ -1,7 +1,8 @@
+import type { Contracts } from "@mainsail/contracts";
+
 import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
-import type { Contracts } from "@mainsail/contracts";
 
 import { SendCodecMiddleware } from "./middleware/index.js";
 import { Sender } from "./sender.js";

@@ -1,6 +1,6 @@
-import { describe } from "@mainsail/test-runner";
 import { Enums } from "@mainsail/constants";
 import { ConnectionError } from "@mainsail/exceptions";
+import { describe } from "@mainsail/test-runner";
 
 import { constants } from "../constants.js";
 import { RequestQueue } from "./request-queue.js";
