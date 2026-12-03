@@ -84,8 +84,7 @@ export class Service implements Contracts.P2PService.Service {
 		}
 	}
 
-	// Same order as the old provider: stop the loop and the dialing of new addresses, say goodbye to the
-	// peers, then stop the transport.
+	// Stop the loop and the dialing of new addresses, say goodbye to the peers, then stop the transport.
 	public async dispose(): Promise<void> {
 		this.#disposed = true;
 		clearTimeout(this.#mainLoopTimeout);
