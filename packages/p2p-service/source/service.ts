@@ -5,7 +5,6 @@ import { EnvironmentVariables, Identifiers } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
 import { CloseReason, ConnectionError } from "@mainsail/p2p-websocket";
 import { ensureError, shuffle } from "@mainsail/utils";
-import dayjs from "dayjs";
 
 import type { Peer } from "./interfaces/index.js";
 
@@ -46,7 +45,8 @@ export class Service implements Contracts.P2PService.Service {
 	@inject(Identifiers.Services.Log.Service)
 	private readonly logger!: Contracts.Kernel.Logger;
 
-	#lastMinPeerCheck: dayjs.Dayjs = dayjs();
+	// On the clock that only runs forward, like every interval here: the time of day can be set.
+	#lastMinPeerCheckAt?: number;
 	readonly #refreshingPeers = new Set<string>();
 	#disposed = false;
 	#mainLoopTimeout?: NodeJS.Timeout = undefined;
@@ -100,7 +100,7 @@ export class Service implements Contracts.P2PService.Service {
 	// Known peers are the seeds and peers that lost their connection; they are dialed, spaced out, until
 	// they become active or are given up. One that is pending already has a connection and is being verified.
 	async #dialKnownPeers(): Promise<void> {
-		const now = Date.now();
+		const now = performance.now();
 		const due = (this.repository.getKnownPeers() as Peer[]).filter(
 			(peer) => !this.repository.hasPendingPeer(peer.ip) && now - peer.lastDialAt >= constants.DIAL_SPACING,
 		);
@@ -117,7 +117,7 @@ export class Service implements Contracts.P2PService.Service {
 			return;
 		}
 
-		peer.lastDialAt = Date.now();
+		peer.lastDialAt = performance.now();
 		peer.dialAttempts += 1;
 
 		try {
@@ -146,10 +146,12 @@ export class Service implements Contracts.P2PService.Service {
 	}
 
 	async #checkMinPeers(): Promise<void> {
-		if (this.#lastMinPeerCheck.isAfter(dayjs().subtract(1, "minute"))) {
+		// The first turn of the loop starts the interval: a node that has just started has no peers yet.
+		this.#lastMinPeerCheckAt ??= performance.now();
+		if (performance.now() - this.#lastMinPeerCheckAt < constants.MIN_PEERS_CHECK_INTERVAL) {
 			return;
 		}
-		this.#lastMinPeerCheck = dayjs();
+		this.#lastMinPeerCheckAt = performance.now();
 
 		if (!this.repository.hasMinimumPeers()) {
 			this.logger.info(`Couldn't find enough peers. Falling back to seed peers.`, "p2p");
@@ -171,7 +173,7 @@ export class Service implements Contracts.P2PService.Service {
 	// few per turn, and the loop does not wait for the answers.
 	#refreshStaleHeaders(): void {
 		const { blockTime } = this.cryptoConfiguration.getMilestone().timeouts;
-		const staleBefore = Date.now() - constants.HEADER_STALE_AFTER_BLOCKS * blockTime;
+		const staleBefore = performance.now() - constants.HEADER_STALE_AFTER_BLOCKS * blockTime;
 
 		const stalePeers = (this.repository.getActivePeers() as Peer[])
 			.filter((peer) => peer.lastHeaderAt < staleBefore && !this.#refreshingPeers.has(peer.ip))

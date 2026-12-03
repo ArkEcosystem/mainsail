@@ -42,6 +42,10 @@ export const constants = {
 
 	MAX_QUEUED_DIALS: 100,
 
+	// A node with fewer peers than it wants goes back to its seeds and asks its peers for theirs, not more
+	// often than this.
+	MIN_PEERS_CHECK_INTERVAL: 60_000,
+
 	// Per-block framing cost of one protobuf `repeated bytes` entry: 1 tag byte + up to a 4-byte length
 	// varint. The get-blocks route adds this per block when budgeting the response against the route's
 	// response limit.

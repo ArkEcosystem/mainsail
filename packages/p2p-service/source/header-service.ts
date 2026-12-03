@@ -52,7 +52,6 @@ export class HeaderService implements Contracts.P2PService.HeaderService {
 
 		this.#pending.delete(peer);
 
-
 		if (!this.repository.hasActivePeer(peer.ip) || this.repository.getActivePeer(peer.ip) !== peer) {
 			return;
 		}
