@@ -19,15 +19,31 @@ class FakeSocket extends EventEmitter {
 	public readyState: number = WebSocket.OPEN;
 	// A peer that does not answer leaves the closing handshake open.
 	public answersClose = true;
+	// A peer that does not read leaves what it is sent unwritten, until it reads.
+	public reads = true;
 	public pings = 0;
 	public closeCalls = 0;
 	public terminateCalls = 0;
 
 	public readonly sent: Buffer[] = [];
 
-	public send(data: Buffer, callback?: () => void): void {
+	readonly #unwritten: (() => void)[] = [];
+
+	public send(data: Buffer, callback: () => void = () => {}): void {
 		this.sent.push(data);
-		callback?.();
+
+		if (this.reads) {
+			callback();
+		} else {
+			this.#unwritten.push(callback);
+		}
+	}
+
+	// The peer reads what the socket has for it.
+	public read(): void {
+		for (const written of this.#unwritten.splice(0)) {
+			written();
+		}
 	}
 
 	public ping(): void {
@@ -102,7 +118,7 @@ const open = async ({ connection, socket }: Probe): Promise<void> => {
 };
 
 describe<{
-	make: (direction: Direction) => Probe;
+	make: (direction: Direction, socket?: FakeSocket) => Probe;
 	inbound: Probe;
 	outbound: Probe;
 	logged: string[];
@@ -112,7 +128,7 @@ describe<{
 }>("Connection", ({ it, assert, beforeEach, afterEach, clock }) => {
 	beforeEach((context) => {
 		context.fakeTimers = clock({
-			toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+			toFake: ["Date", "performance", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
 		});
 		context.logged = [];
 		context.sender = { send: async () => "response" };
@@ -122,6 +138,7 @@ describe<{
 		app.bind(Identifiers.Application.Version).toConstantValue(hello.version);
 		app.bind(Identifiers.P2P.WebSocket.Logger).toConstantValue({
 			debug: (message: string) => context.logged.push(message),
+			error: (message: string) => context.logged.push(`error: ${message}`),
 		});
 		app.bind(Identifiers.P2P.WebSocket.Sender).toConstantValue(context.sender);
 		app.bind(Identifiers.P2P.WebSocket.Router).toConstantValue(context.router);
@@ -133,8 +150,7 @@ describe<{
 			.toConstantValue(new Providers.PluginConfiguration().from("", { ...defaults, minimumVersions: ["^1.0.0"] }))
 			.whenTagged("plugin", "p2p-websocket");
 
-		context.make = (direction) => {
-			const socket = new FakeSocket();
+		context.make = (direction, socket = new FakeSocket()) => {
 			const connection = app
 				.resolve(Connection)
 				.init(socket as unknown as WebSocket, { direction, remoteAddress: REMOTE_ADDRESS });
@@ -231,6 +247,51 @@ describe<{
 		assert.equal(error.message, "connect ECONNREFUSED");
 		assert.equal(closed, [CloseReason.SocketError]);
 		assert.equal(connection.state, ConnectionState.Closed);
+	});
+
+	it("#open - should fail and close when the socket does not open within the connect timeout", async ({
+		outbound,
+		fakeTimers,
+	}) => {
+		const { connection, socket, closed } = outbound;
+		socket.readyState = WebSocket.CONNECTING;
+
+		const opened = connection.open().catch((error) => error);
+		await settle();
+		fakeTimers.tick(constants.CONNECT_TIMEOUT - 1);
+		await settle();
+		assert.equal(closed, []);
+
+		fakeTimers.tick(1);
+		const error = await opened;
+
+		assert.instance(error, ConnectionError);
+		assert.equal(error.reason, CloseReason.SocketError);
+		assert.equal(error.message, `Socket did not open within ${constants.CONNECT_TIMEOUT} ms`);
+		assert.equal(socket.terminateCalls, 1);
+		assert.equal(closed, [CloseReason.SocketError]);
+		assert.equal(connection.state, ConnectionState.Closed);
+	});
+
+	it("#open - should give a socket that opened in time no deadline for what follows", async ({
+		outbound,
+		fakeTimers,
+	}) => {
+		const { connection, socket, closed } = outbound;
+		socket.readyState = WebSocket.CONNECTING;
+
+		const opened = connection.open();
+		await settle();
+		socket.readyState = WebSocket.OPEN;
+		socket.emit("open");
+		await settle();
+		socket.receive(hello);
+		await opened;
+
+		fakeTimers.tick(constants.CONNECT_TIMEOUT);
+
+		assert.equal(closed, []);
+		assert.equal(connection.state, ConnectionState.Open);
 	});
 
 	it("#open - should fail for a socket that is neither open nor connecting", async ({ outbound }) => {
@@ -386,16 +447,33 @@ describe<{
 		assert.equal(closed, [CloseReason.Shutdown]);
 	});
 
-	it("#close - should resolve for a connection the peer has closed, without telling the listeners again", async ({
+	it("should leave a connection the peer has closed as it is, whatever is asked of it afterwards", async ({
 		outbound,
 	}) => {
 		const { connection, socket, closed } = outbound;
 		await open(outbound);
 		socket.drop();
+		const sent = socket.sent.length;
+
+		await connection.close(CloseReason.Shutdown);
+		connection.terminate(CloseReason.Banned);
+		connection.reject(CloseReason.Full);
+
+		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(closed, [CloseReason.RemoteClose]);
+		assert.equal(socket.closeCalls, 0);
+		assert.equal(socket.terminateCalls, 0);
+		assert.equal(socket.sent.length, sent);
+	});
+
+	it("#close - should resolve around a socket that was gone before the connection was made", async ({ make }) => {
+		const socket = new FakeSocket();
+		socket.readyState = WebSocket.CLOSED;
+		const { connection } = make(Direction.Outbound, socket);
 
 		await connection.close();
 
-		assert.equal(closed, [CloseReason.RemoteClose]);
+		assert.equal(socket.closeCalls, 0);
 	});
 
 	it("#request - should refuse while the connection is not open", async ({ inbound }) => {
@@ -413,12 +491,60 @@ describe<{
 		await settle();
 		assert.equal(socket.frames()[1], request(1));
 
-		// A response nobody waits for changes nothing.
-		socket.receive({ id: 99, payload: Buffer.from("??"), statusCode: 200, type: "response" });
 		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
 
 		assert.equal(await response, { payload: Buffer.from("ho"), statusCode: 200 });
 		assert.equal(connection.state, ConnectionState.Open);
+	});
+
+	it("should drop a peer that sends a response to a request we never sent", async ({ outbound }) => {
+		const { connection, socket, closed, closeErrors } = outbound;
+		await open(outbound);
+		const response = connection.request("echo", Buffer.from("hi")).catch((error) => error);
+		await settle();
+
+		socket.receive({ id: 99, payload: Buffer.from("??"), statusCode: 200, type: "response" });
+
+		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closeErrors[0]?.message, "Response 99 answers no request");
+		// The request that was open fails with the connection.
+		assert.equal((await response).reason, CloseReason.ProtocolError);
+	});
+
+	it("should drop a peer that answers the same request twice", async ({ outbound }) => {
+		const { connection, socket, closed } = outbound;
+		await open(outbound);
+		const response = connection.request("echo", Buffer.from("hi"));
+		await settle();
+
+		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
+		await response;
+		assert.equal(closed, []);
+
+		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
+
+		assert.equal(closed, [CloseReason.ProtocolError]);
+	});
+
+	it("should not hold a response against a peer that arrives while we are closing the connection", async ({
+		outbound,
+		fakeTimers,
+	}) => {
+		const { connection, socket, closed, closeErrors } = outbound;
+		await open(outbound);
+		const response = connection.request("echo", Buffer.from("hi")).catch((error) => error);
+		await settle();
+		socket.answersClose = false;
+
+		// The close fails the request; the peer answered it before it learned of the close.
+		const closing = connection.close();
+		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
+		fakeTimers.tick(constants.CLOSE_TIMEOUT);
+		await closing;
+
+		assert.equal((await response).reason, CloseReason.LocalClose);
+		assert.equal(closed, [CloseReason.LocalClose]);
+		assert.equal(closeErrors, [undefined]);
 	});
 
 	it("#request - should hold its requests to the limits of the route", async ({ outbound, router }) => {
@@ -460,6 +586,61 @@ describe<{
 		assert.equal(closed, [CloseReason.RequestTimeout]);
 		assert.is(closeErrors[0], error);
 		assert.equal(connection.state, ConnectionState.Closed);
+	});
+
+	it("#request - should fail a request that cannot be put on the wire and leave nothing of it behind", async ({
+		outbound,
+		fakeTimers,
+	}) => {
+		const { connection, socket, closed } = outbound;
+		await open(outbound);
+		const unhandled: unknown[] = [];
+		const onUnhandled = (error: unknown) => unhandled.push(error);
+		process.on("unhandledRejection", onUnhandled);
+
+		try {
+			const error = await connection
+				.request("p".repeat(constants.MAX_PATH_LENGTH + 1), Buffer.alloc(0))
+				.catch((error) => error);
+			assert.equal(error.message, "Request path too long");
+			// Only the hello of the handshake went out.
+			assert.equal(socket.sent.length, 1);
+
+			// No entry waits for a response that cannot come: its timeout has nothing to fail.
+			fakeTimers.tick(constants.REQUEST_TIMEOUT);
+			await settle();
+			await settle();
+			assert.equal(unhandled, []);
+			assert.equal(closed, []);
+
+			// The slot of the request is free again and the next one has the next id.
+			const response = connection.request("echo", Buffer.from("hi"));
+			await settle();
+			assert.equal(socket.frames()[1], request(2));
+			socket.receive({ id: 2, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
+			assert.equal((await response).statusCode, 200);
+		} finally {
+			process.off("unhandledRejection", onUnhandled);
+		}
+	});
+
+	it("#request - should take a response that is read only after its timer ran, as after a stall of the loop", async ({
+		outbound,
+		fakeTimers,
+	}) => {
+		const { connection, socket, closed } = outbound;
+		await open(outbound);
+
+		const response = connection.request("echo", Buffer.alloc(0), { timeout: 100 });
+		await settle();
+		// The response was waiting in the socket while the loop was blocked; the timer runs first.
+		fakeTimers.tick(100);
+		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
+
+		assert.equal(await response, { payload: Buffer.from("ho"), statusCode: 200 });
+		await settle();
+		assert.equal(closed, []);
+		assert.equal(connection.state, ConnectionState.Open);
 	});
 
 	it("#request - should fail the requests on the wire and the ones waiting when the connection closes", async ({
@@ -569,7 +750,7 @@ describe<{
 		await settle();
 
 		assert.equal(socket.frames()[1], { id: 7, payload: Buffer.alloc(0), statusCode: 500, type: "response" });
-		assert.equal(logged, [`Request echo from ${REMOTE_ADDRESS} failed: boom`]);
+		assert.equal(logged, [`Request "echo" from ${REMOTE_ADDRESS} failed: boom`]);
 	});
 
 	it("should drop a peer that has more requests in flight than a connection may", async ({ inbound }) => {
@@ -586,6 +767,113 @@ describe<{
 
 		assert.equal(closed, [CloseReason.ProtocolError]);
 		assert.equal(closeErrors[0]?.message, `More than ${constants.MAX_REQUESTS_IN_FLIGHT} requests in flight`);
+	});
+
+	it("should hand the socket one response at a time, the next one once that is written", async ({ inbound }) => {
+		const { connection, socket } = inbound;
+		connection.onRequest = async (_, payload) => ({ payload, statusCode: 200 });
+		await open(inbound);
+		socket.reads = false;
+
+		socket.receive(request(1, "a"));
+		socket.receive(request(2, "b"));
+		socket.receive(request(3, "c"));
+		await settle();
+		// The hello and the first response; the others wait for the peer to read it.
+		assert.equal(socket.sent.length, 2);
+
+		socket.read();
+		assert.equal(socket.sent.length, 3);
+
+		socket.read();
+		assert.equal(
+			socket.frames().slice(1),
+			["a", "b", "c"].map((payload, index) => ({
+				id: index + 1,
+				payload: Buffer.from(payload),
+				statusCode: 200,
+				type: "response",
+			})),
+		);
+	});
+
+	it("should keep a request in flight until its response is handed to the socket", async ({ inbound }) => {
+		const { connection, socket, closed, closeErrors } = inbound;
+		connection.onRequest = async () => ({ payload: Buffer.from("ho"), statusCode: 200 });
+		await open(inbound);
+		socket.reads = false;
+
+		// The socket has the first response; every further one waits and keeps its request in flight.
+		for (let id = 1; id <= constants.MAX_REQUESTS_IN_FLIGHT + 1; id++) {
+			socket.receive(request(id));
+			await settle();
+		}
+		assert.equal(socket.sent.length, 2);
+		assert.equal(closed, []);
+
+		socket.receive(request(constants.MAX_REQUESTS_IN_FLIGHT + 2));
+
+		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closeErrors[0]?.message, `More than ${constants.MAX_REQUESTS_IN_FLIGHT} requests in flight`);
+	});
+
+	it("should free the slot of a request when its response is handed to the socket", async ({ inbound }) => {
+		const { connection, socket, closed } = inbound;
+		connection.onRequest = async () => ({ payload: Buffer.from("ho"), statusCode: 200 });
+		await open(inbound);
+		socket.reads = false;
+
+		for (let id = 1; id <= constants.MAX_REQUESTS_IN_FLIGHT + 1; id++) {
+			socket.receive(request(id));
+			await settle();
+		}
+
+		// The peer reads one response: the next one leaves, and its slot with it.
+		socket.read();
+		socket.receive(request(constants.MAX_REQUESTS_IN_FLIGHT + 2));
+		await settle();
+
+		assert.equal(socket.sent.length, 3);
+		assert.equal(closed, []);
+	});
+
+	it("should drop a peer that has more requests in flight on a route than the route allows", async ({
+		inbound,
+		router,
+	}) => {
+		const { connection, socket, closed, closeErrors } = inbound;
+		router.get = () => ({ maxConcurrentRequests: 2, maxQueuedRequests: 0 });
+		connection.onRequest = async () => ({ payload: Buffer.from("ho"), statusCode: 200 });
+		await open(inbound);
+		socket.reads = false;
+
+		// The first response is with the socket, the other two wait: the route's slots are taken.
+		for (let id = 1; id <= 3; id++) {
+			socket.receive(request(id));
+			await settle();
+		}
+		assert.equal(closed, []);
+
+		socket.receive(request(4));
+
+		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closeErrors[0]?.message, "More than 2 echo requests in flight");
+	});
+
+	it("should drop the responses that still wait for the socket when the connection closes", async ({ inbound }) => {
+		const { connection, socket } = inbound;
+		connection.onRequest = async () => ({ payload: Buffer.from("ho"), statusCode: 200 });
+		await open(inbound);
+		socket.reads = false;
+
+		socket.receive(request(1));
+		socket.receive(request(2));
+		await settle();
+		connection.terminate(CloseReason.LocalClose);
+		// The socket confirms the write it had on its way out.
+		socket.read();
+
+		assert.equal(socket.sent.length, 2);
 	});
 
 	it("should not answer a request once the connection is gone", async ({ inbound }) => {
@@ -652,9 +940,11 @@ describe<{
 		fakeTimers.tick(constants.HEARTBEAT_TIMEOUT - 1);
 		socket.emit("ping");
 		fakeTimers.tick(constants.HEARTBEAT_TIMEOUT - 1);
+		await settle();
 		assert.equal(closed, []);
 
 		fakeTimers.tick(1);
+		await settle();
 		assert.equal(closed, [CloseReason.HeartbeatTimeout]);
 	});
 
@@ -724,6 +1014,30 @@ describe<{
 		assert.equal(order, ["first: remoteClose", "second: remoteClose"]);
 		assert.equal(connection.state, ConnectionState.Closed);
 		assert.equal(logged, [`inbound connection to ${REMOTE_ADDRESS} closed: remoteClose`]);
+	});
+
+	it("should tell the other listeners of the close when one of them throws, and log its error", async ({
+		inbound,
+		logged,
+	}) => {
+		const { connection, socket, closed } = inbound;
+		const order: string[] = [];
+		connection.onClose(() => {
+			throw new Error("cannot let go");
+		});
+		connection.onClose((reason) => order.push(`after: ${reason}`));
+		await open(inbound);
+
+		// An error that left through the socket's event would be thrown here.
+		socket.drop();
+
+		assert.equal(closed, [CloseReason.RemoteClose]);
+		assert.equal(order, ["after: remoteClose"]);
+		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(logged, [
+			`inbound connection to ${REMOTE_ADDRESS} closed: remoteClose`,
+			`error: A close listener of the connection to ${REMOTE_ADDRESS} failed: cannot let go`,
+		]);
 	});
 
 	it("should log the error a connection was closed for", ({ outbound, logged }) => {

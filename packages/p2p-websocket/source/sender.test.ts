@@ -29,12 +29,27 @@ describe<{
 	sender: Sender;
 	connection: any;
 	calls: string[];
+	logged: string[];
+	// Makes the finally of the step between the codec and the recording one throw.
+	tidying: { fails: boolean };
 }>("Sender", ({ it, assert, beforeEach }) => {
 	beforeEach((context) => {
 		context.calls = [];
+		context.logged = [];
+		context.tidying = { fails: false };
 
 		const app = new Application();
+		app.bind(Identifiers.P2P.WebSocket.Logger).toConstantValue({
+			error: (message: string) => context.logged.push(message),
+		});
 		app.bind(Identifiers.P2P.WebSocket.SendMiddleware).to(SendCodecMiddleware);
+		app.bind(Identifiers.P2P.WebSocket.SendMiddleware).toConstantValue({
+			finally: async () => {
+				if (context.tidying.fails) {
+					throw new Error("cannot tidy up");
+				}
+			},
+		});
 		// A second step, bound after the codec like the steps of other packages; it records when it runs.
 		app.bind(Identifiers.P2P.WebSocket.SendMiddleware).toConstantValue({
 			after: async () => void context.calls.push("after"),
@@ -88,6 +103,21 @@ describe<{
 		await sender.send(connection, route, "hi");
 
 		assert.equal(calls, ["before", "after", "finally:200"]);
+	});
+
+	it("should let a finally step that throws neither keep the others from running nor fail the request", async ({
+		sender,
+		connection,
+		calls,
+		logged,
+		tidying,
+	}) => {
+		tidying.fails = true;
+
+		assert.equal(await sender.send(connection, route, "hi"), "echo:hi");
+
+		assert.equal(calls, ["before", "after", "finally:200"]);
+		assert.equal(logged, ["A finally step of echo failed: cannot tidy up"]);
 	});
 
 	it("should run the finally step when the peer answers with an error", async ({ sender, connection, calls }) => {

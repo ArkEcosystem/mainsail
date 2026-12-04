@@ -1,8 +1,8 @@
 import type { Contracts } from "@mainsail/contracts";
 import type { Interfaces } from "@mainsail/p2p-websocket";
 
-import { Enums, Events, Identifiers } from "@mainsail/constants";
-import { inject, injectable } from "@mainsail/container";
+import { Enums } from "@mainsail/constants";
+import { injectable } from "@mainsail/container";
 import { assert, IpAddress } from "@mainsail/utils";
 
 import type { Peer as PeerInterface } from "./interfaces/index.js";
@@ -11,9 +11,6 @@ import { constants } from "./constants.js";
 
 @injectable()
 export class Peer implements PeerInterface {
-	@inject(Identifiers.Services.EventDispatcher.Service)
-	private readonly events!: Contracts.Kernel.EventDispatcher;
-
 	public ip!: string;
 
 	public port!: number;
@@ -61,18 +58,8 @@ export class Peer implements PeerInterface {
 	}
 
 	public set header(header: Contracts.P2PService.HeaderData) {
-		const previousHeader = this.#header;
-
 		this.#header = header;
 		this.lastHeaderAt = Date.now();
-
-		if (previousHeader === undefined) {
-			return;
-		}
-
-		if (previousHeader.blockNumber !== this.#header.blockNumber) {
-			void this.events.dispatch(Events.PeerEvent.Updated, this.toData());
-		}
 	}
 
 	public setLatency(latency: number): void {

@@ -10,13 +10,11 @@ describe<{
 	route: GetPeersRoute;
 }>("GetPeersRoute", ({ it, assert, beforeEach, stub }) => {
 	const peerRepository = { getActivePeers: () => {} };
-	const eventDispatcher = { dispatch: () => {}, listen: () => {} };
 
 	beforeEach((context) => {
 		context.app = new Application();
 
 		context.app.bind(Identifiers.P2P.Peer.Repository).toConstantValue(peerRepository);
-		context.app.bind(Identifiers.Services.EventDispatcher.Service).toConstantValue(eventDispatcher);
 
 		context.route = context.app.resolve(GetPeersRoute);
 	});

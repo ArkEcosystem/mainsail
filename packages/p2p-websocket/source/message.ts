@@ -38,10 +38,6 @@ const byteToReason = new Map<number, CloseReason>(
 	Object.entries(reasonToByte).map(([reason, byte]) => [byte, reason as CloseReason]),
 );
 
-const HELLO_HEADER_LENGTH = 1 + 2 + 1;
-const REQUEST_HEADER_LENGTH = 1 + 4 + 1;
-const RESPONSE_HEADER_LENGTH = 1 + 4 + 2;
-
 const protocolError = (message: string): ConnectionError => new ConnectionError(CloseReason.ProtocolError, message);
 
 const encode = (message: Message): Buffer => {
@@ -52,7 +48,7 @@ const encode = (message: Message): Buffer => {
 				throw protocolError("Hello version too long");
 			}
 
-			const header = Buffer.alloc(HELLO_HEADER_LENGTH);
+			const header = Buffer.alloc(constants.HELLO_HEADER_LENGTH);
 			header.writeUInt8(MessageType.Hello, 0);
 			header.writeUInt16BE(message.protocolVersion, 1);
 			header.writeUInt8(version.byteLength, 3);
@@ -70,14 +66,14 @@ const encode = (message: Message): Buffer => {
 				throw protocolError("Request path too long");
 			}
 
-			const header = Buffer.alloc(REQUEST_HEADER_LENGTH);
+			const header = Buffer.alloc(constants.REQUEST_HEADER_LENGTH);
 			header.writeUInt8(MessageType.Request, 0);
 			header.writeUInt32BE(message.id, 1);
 			header.writeUInt8(path.byteLength, 5);
 			return Buffer.concat([header, path, message.payload]);
 		}
 		case "response": {
-			const header = Buffer.alloc(RESPONSE_HEADER_LENGTH);
+			const header = Buffer.alloc(constants.RESPONSE_HEADER_LENGTH);
 			header.writeUInt8(MessageType.Response, 0);
 			header.writeUInt32BE(message.id, 1);
 			header.writeUInt16BE(message.statusCode, 5);
@@ -87,19 +83,19 @@ const encode = (message: Message): Buffer => {
 };
 
 const decodeHello = (buffer: Buffer): HelloMessage => {
-	if (buffer.byteLength < HELLO_HEADER_LENGTH) {
+	if (buffer.byteLength < constants.HELLO_HEADER_LENGTH) {
 		throw protocolError("Invalid hello length");
 	}
 
 	const versionLength = buffer.readUInt8(3);
-	if (versionLength > constants.MAX_VERSION_LENGTH || buffer.byteLength !== HELLO_HEADER_LENGTH + versionLength) {
+	if (buffer.byteLength !== constants.HELLO_HEADER_LENGTH + versionLength) {
 		throw protocolError("Invalid hello version length");
 	}
 
 	return {
 		protocolVersion: buffer.readUInt16BE(1),
 		type: "hello",
-		version: buffer.subarray(HELLO_HEADER_LENGTH).toString(),
+		version: buffer.subarray(constants.HELLO_HEADER_LENGTH).toString(),
 	};
 };
 
@@ -125,31 +121,34 @@ const decode = (buffer: Buffer): Message => {
 			return { reason, type: "reject" };
 		}
 		case MessageType.Request: {
-			if (buffer.byteLength < REQUEST_HEADER_LENGTH) {
+			if (buffer.byteLength < constants.REQUEST_HEADER_LENGTH) {
 				throw protocolError("Invalid request length");
 			}
 
 			const pathLength = buffer.readUInt8(5);
-			if (pathLength > constants.MAX_PATH_LENGTH || buffer.byteLength < REQUEST_HEADER_LENGTH + pathLength) {
+			if (
+				pathLength > constants.MAX_PATH_LENGTH ||
+				buffer.byteLength < constants.REQUEST_HEADER_LENGTH + pathLength
+			) {
 				throw protocolError("Invalid request path length");
 			}
 
-			const pathEnd = REQUEST_HEADER_LENGTH + pathLength;
+			const pathEnd = constants.REQUEST_HEADER_LENGTH + pathLength;
 			return {
 				id: buffer.readUInt32BE(1),
-				path: buffer.subarray(REQUEST_HEADER_LENGTH, pathEnd).toString(),
+				path: buffer.subarray(constants.REQUEST_HEADER_LENGTH, pathEnd).toString(),
 				payload: buffer.subarray(pathEnd),
 				type: "request",
 			};
 		}
 		case MessageType.Response: {
-			if (buffer.byteLength < RESPONSE_HEADER_LENGTH) {
+			if (buffer.byteLength < constants.RESPONSE_HEADER_LENGTH) {
 				throw protocolError("Invalid response length");
 			}
 
 			return {
 				id: buffer.readUInt32BE(1),
-				payload: buffer.subarray(RESPONSE_HEADER_LENGTH),
+				payload: buffer.subarray(constants.RESPONSE_HEADER_LENGTH),
 				statusCode: buffer.readUInt16BE(5),
 				type: "response",
 			};

@@ -1,5 +1,8 @@
+import type { Contracts } from "@mainsail/contracts";
+
 import { Identifiers } from "@mainsail/constants";
-import { injectable, multiInject, optional } from "@mainsail/container";
+import { inject, injectable, multiInject, optional } from "@mainsail/container";
+import { ensureError } from "@mainsail/utils";
 
 import type {
 	Connection,
@@ -16,6 +19,9 @@ import { RequestError } from "./errors.js";
 // decoded response. A non-200 answer becomes a RequestError with that status code.
 @injectable()
 export class Sender implements RouteSender {
+	@inject(Identifiers.P2P.WebSocket.Logger)
+	private readonly logger!: Contracts.Kernel.Logger;
+
 	@multiInject(Identifiers.P2P.WebSocket.SendMiddleware)
 	@optional()
 	private readonly middleware: SendMiddleware[] = [];
@@ -70,9 +76,17 @@ export class Sender implements RouteSender {
 
 			return context.response.data as TResponse;
 		} finally {
-			// Steps whose `before` completed get their `finally`, whether the request succeeded or not.
+			// Steps whose `before` completed get their `finally`, whether the request succeeded or not. A step
+			// that fails to tidy up keeps no other step from it and does not change what the request came to.
 			for (const step of started.reverse()) {
-				await step.finally?.(context);
+				try {
+					await step.finally?.(context);
+				} catch (rawError) {
+					this.logger.error(
+						`A finally step of ${route.path} failed: ${ensureError(rawError).message}`,
+						"p2p",
+					);
+				}
 			}
 		}
 	}
