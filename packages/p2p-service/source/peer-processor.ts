@@ -18,9 +18,6 @@ export class PeerProcessor {
 	@inject(Identifiers.P2P.WebSocket.Service)
 	private readonly websocketService!: Contracts.P2PWebSocket.Service;
 
-	@inject(Identifiers.P2P.Peer.Factory)
-	private readonly peerFactory!: Contracts.P2PService.PeerFactory;
-
 	@inject(Identifiers.P2P.Peer.Repository)
 	private readonly repository!: Contracts.P2PService.PeerRepository;
 
@@ -73,7 +70,9 @@ export class PeerProcessor {
 			return;
 		}
 
-		const peer = this.repository.hasKnownPeer(ip) ? this.repository.getKnownPeer(ip) : this.peerFactory(ip);
+		const peer = this.repository.hasKnownPeer(ip)
+			? this.repository.getKnownPeer(ip)
+			: this.repository.createPeer(ip);
 		peer.connection = connection;
 		connection.onClose((reason, error) => this.#onClose(ip, reason, error));
 

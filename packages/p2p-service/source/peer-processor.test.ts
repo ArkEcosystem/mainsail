@@ -15,6 +15,7 @@ const makeRepository = (): any => {
 	const known = new Map<string, any>();
 
 	return {
+		createPeer: (ip: string) => makePeer(ip),
 		demotePeer: (ip: string) => {
 			const peer = active.get(ip);
 			if (peer) {
@@ -89,7 +90,6 @@ describe<{
 		app.bind(Identifiers.P2P.Peer.Verifier).toConstantValue(context.peerVerifier);
 		app.bind(Identifiers.P2P.Peer.Disposer).toConstantValue(context.peerDisposer);
 		app.bind(Identifiers.P2P.Peer.Discoverer).toConstantValue(context.peerDiscoverer);
-		app.bind(Identifiers.P2P.Peer.Factory).toConstantValue((ip: string) => makePeer(ip));
 		app.bind(Identifiers.P2P.WebSocket.Service).toConstantValue(context.websocketService);
 		app.bind(Identifiers.TransactionPool.Worker).toConstantValue(context.transactionPoolWorker);
 		app.bind(Identifiers.P2P.Logger).toConstantValue(context.logger);

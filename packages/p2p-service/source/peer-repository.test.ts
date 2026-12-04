@@ -16,7 +16,15 @@ describe<{
 	beforeEach((context) => {
 		context.app = new Application();
 
-		context.app.bind(Identifiers.ServiceProvider.Configuration).toConstantValue(configuration);
+		context.app
+			.bind(Identifiers.ServiceProvider.Configuration)
+			.toConstantValue(configuration)
+			.whenTagged("plugin", "p2p-service");
+		// The port arrives as text when it comes from the environment.
+		context.app
+			.bind(Identifiers.ServiceProvider.Configuration)
+			.toConstantValue({ getRequired: () => "4002" })
+			.whenTagged("plugin", "p2p-websocket");
 		context.app.bind(Identifiers.Services.EventDispatcher.Service).toConstantValue(eventDispatcher);
 
 		context.peerRepository = context.app.resolve(PeerRepository);
@@ -198,45 +206,65 @@ describe<{
 		assert.throws(() => peerRepository.getKnownPeer(peer.ip));
 	});
 
-	it("#findForgottenPeer - should hand back a known peer that was forgotten, for a while", ({
+	it("#createPeer - should make a peer for an address, on the port we listen on ourselves", ({ peerRepository }) => {
+		const peer = peerRepository.createPeer("::ffff:176.165.66.55");
+
+		assert.instance(peer, Peer);
+		assert.equal(peer.ip, "176.165.66.55");
+		assert.is(peer.port, 4002);
+		// Made, not kept.
+		assert.false(peerRepository.hasPeer(peer.ip));
+		assert.is.not(peerRepository.createPeer("176.165.66.55"), peer);
+	});
+
+	it("#createPeer - should refuse what is not an address", ({ peerRepository }) => {
+		assert.throws(() => peerRepository.createPeer("not-an-address"));
+	});
+
+	it("#createPeer - should hand back a known peer that was forgotten, for a while, with its dials counted anew", ({
 		peerRepository,
-		app,
 	}) => {
 		const fakeTimers = clock({ toFake: ["performance"] });
-		const peer = app.resolve(Peer).init("176.165.66.55", 4000);
-		const other = app.resolve(Peer).init("176.165.66.56", 4000);
+		const peer = peerRepository.createPeer("176.165.66.55");
+		const other = peerRepository.createPeer("176.165.66.56");
 		peerRepository.setKnownPeer(peer);
 		peerRepository.setKnownPeer(other);
-		assert.undefined(peerRepository.findForgottenPeer(peer.ip));
+		peer.dialAttempts = 5;
+		peer.recordFailedDownload();
 
 		peerRepository.forgetKnownPeer(peer);
 
-		// The very peer, with all it holds; it is a peer no longer.
-		assert.is(peerRepository.findForgottenPeer(peer.ip), peer);
+		// It is a peer no longer.
 		assert.false(peerRepository.hasPeer(peer.ip));
 		assert.equal(peerRepository.getKnownPeers(), [other]);
 
+		// The very peer, however the address is written: what it did is not cleared by our forgetting it.
+		const restored = peerRepository.createPeer("::ffff:176.165.66.55");
+		assert.is(restored, peer);
+		assert.is(restored.dialAttempts, 0);
+		assert.true(restored.hasFailedDownloadRecently());
+
 		// It stays to be found when it is a peer again meanwhile.
 		peerRepository.setActivePeer(peer);
-		assert.is(peerRepository.findForgottenPeer(peer.ip), peer);
+		assert.is(peerRepository.createPeer(peer.ip), peer);
 
 		fakeTimers.tick(constants.FORGOTTEN_PEER_RETENTION - 1);
-		assert.is(peerRepository.findForgottenPeer(peer.ip), peer);
+		assert.is(peerRepository.createPeer(peer.ip), peer);
 
 		// Each peer has its own time.
 		peerRepository.forgetKnownPeer(other);
 		fakeTimers.tick(1);
-		assert.undefined(peerRepository.findForgottenPeer(peer.ip));
-		assert.is(peerRepository.findForgottenPeer(other.ip), other);
+		assert.is.not(peerRepository.createPeer(peer.ip), peer);
+		assert.is(peerRepository.createPeer(other.ip), other);
 
 		// Forgetting a peer again starts its time anew.
 		fakeTimers.tick(constants.FORGOTTEN_PEER_RETENTION - 1);
 		peerRepository.forgetKnownPeer(other);
 		fakeTimers.tick(1);
-		assert.is(peerRepository.findForgottenPeer(other.ip), other);
+		assert.is(peerRepository.createPeer(other.ip), other);
 
 		fakeTimers.tick(constants.FORGOTTEN_PEER_RETENTION);
-		assert.undefined(peerRepository.findForgottenPeer(other.ip));
+		assert.is.not(peerRepository.createPeer(other.ip), other);
 	});
 
 	it("#hasKnownPeer - should return true if the known peer exists", ({ peerRepository: peerRepository, app }) => {

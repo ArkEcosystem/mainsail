@@ -19,7 +19,7 @@ export interface PeerRepository {
 	forgetKnownPeer(peer: Peer): void;
 	hasKnownPeer(ip: string): boolean;
 
-	findForgottenPeer(ip: string): Peer | undefined;
+	createPeer(ip: string): Peer;
 
 	removePeer(ip: string): void;
 

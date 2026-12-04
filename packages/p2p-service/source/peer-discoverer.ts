@@ -12,9 +12,6 @@ export class PeerDiscoverer implements Contracts.P2PService.PeerDiscoverer {
 	@inject(Identifiers.P2P.Peer.Repository)
 	private readonly repository!: Contracts.P2PService.PeerRepository;
 
-	@inject(Identifiers.P2P.Peer.Factory)
-	private readonly peerFactory!: Contracts.P2PService.PeerFactory;
-
 	@inject(Identifiers.P2P.Peer.Communicator)
 	private readonly communicator!: Contracts.P2PService.PeerCommunicator;
 
@@ -51,7 +48,7 @@ export class PeerDiscoverer implements Contracts.P2PService.PeerDiscoverer {
 				continue;
 			}
 
-			this.repository.setKnownPeer(this.peerFactory(ip));
+			this.repository.setKnownPeer(this.repository.createPeer(ip));
 		}
 	}
 }

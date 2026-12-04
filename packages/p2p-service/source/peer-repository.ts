@@ -2,15 +2,20 @@ import type { Contracts } from "@mainsail/contracts";
 
 import { Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
-import { assert } from "@mainsail/utils";
+import { assert, IpAddress } from "@mainsail/utils";
 
 import { constants } from "./constants.js";
+import { Peer } from "./peer.js";
 
 @injectable()
 export class PeerRepository implements Contracts.P2PService.PeerRepository {
 	@inject(Identifiers.ServiceProvider.Configuration)
 	@tagged("plugin", "p2p-service")
 	private readonly configuration!: Contracts.Kernel.PluginConfiguration;
+
+	@inject(Identifiers.ServiceProvider.Configuration)
+	@tagged("plugin", "p2p-websocket")
+	private readonly websocketConfiguration!: Contracts.Kernel.PluginConfiguration;
 
 	@inject(Identifiers.Services.EventDispatcher.Service)
 	private readonly events!: Contracts.Kernel.EventDispatcher;
@@ -98,12 +103,20 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 		return this.#peersKnown.has(ip);
 	}
 
-	// The peer as it was when it was forgotten. It stays here until its time is up, also when it becomes
-	// a peer again meanwhile: whoever makes a peer for an address asks only when the address is in no list.
-	public findForgottenPeer(ip: string): Contracts.P2PService.Peer | undefined {
+	public createPeer(ip: string): Contracts.P2PService.Peer {
+		const sanitizedIp = IpAddress.sanitizeRemoteAddress(ip);
+		assert.string(sanitizedIp);
+
 		this.#dropExpiredForgottenPeers();
 
-		return this.#peersForgotten.get(ip)?.peer;
+		const forgottenPeer = this.#peersForgotten.get(sanitizedIp)?.peer;
+		if (forgottenPeer) {
+			forgottenPeer.dialAttempts = 0;
+
+			return forgottenPeer;
+		}
+
+		return new Peer().init(sanitizedIp, Number(this.websocketConfiguration.getRequired<number>("server.port")));
 	}
 
 	public removePeer(ip: string): void {

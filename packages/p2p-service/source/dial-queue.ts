@@ -16,9 +16,6 @@ export class DialQueue implements Contracts.P2PService.DialQueue {
 	@inject(Identifiers.P2P.Peer.Repository)
 	private readonly repository!: Contracts.P2PService.PeerRepository;
 
-	@inject(Identifiers.P2P.Peer.Factory)
-	private readonly peerFactory!: Contracts.P2PService.PeerFactory;
-
 	@inject(Identifiers.P2P.Logger)
 	private readonly logger!: Contracts.P2PService.Logger;
 
@@ -73,7 +70,7 @@ export class DialQueue implements Contracts.P2PService.DialQueue {
 		try {
 			// The address may have become a peer while it waited, by connecting to us.
 			if (!this.repository.hasPeer(ip)) {
-				await this.websocketService.dial(this.peerFactory(ip).socketUrl);
+				await this.websocketService.dial(this.repository.createPeer(ip).socketUrl);
 			}
 		} catch (rawError) {
 			this.logger.debug(`Dial to ${ip} failed: ${ensureError(rawError).message}`, "p2p");

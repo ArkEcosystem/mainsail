@@ -49,13 +49,15 @@ describe<{
 		app.bind(Identifiers.ServiceProvider.Configuration)
 			.toConstantValue({ getRequired: () => 3 })
 			.whenTagged("plugin", "p2p-service");
+		app.bind(Identifiers.ServiceProvider.Configuration)
+			.toConstantValue({ getRequired: () => 4002 })
+			.whenTagged("plugin", "p2p-websocket");
 		app.bind(Identifiers.Services.EventDispatcher.Service).toConstantValue({
 			dispatch: async () => {},
 			listen: () => {},
 		});
 		app.bind(Identifiers.Services.Log.Service).toConstantValue({ debug: () => {} });
 		app.bind(Identifiers.P2P.WebSocket.Service).toConstantValue({ isBanned: () => false });
-		app.bind(Identifiers.P2P.Peer.Factory).toConstantValue(() => context.peer);
 		app.bind(Identifiers.P2P.Peer.Repository).to(PeerRepository).inSingletonScope();
 		app.bind(Identifiers.P2P.Peer.Disposer).to(PeerDisposer).inSingletonScope();
 		app.bind(Identifiers.P2P.Peer.Communicator).toConstantValue(context.communicator);
