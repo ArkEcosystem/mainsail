@@ -110,7 +110,7 @@ describe<{
 		assert.equal(communicator.calls, 1);
 		assert.false(repository.hasActivePeer(peer.ip));
 		// Still known, so the service loop dials it again.
-		assert.true(repository.hasKnownPeer(peer.ip));
+		assert.equal(repository.getKnownPeers(), [peer]);
 		assert.false(downloader.isDownloading());
 
 		await timer;

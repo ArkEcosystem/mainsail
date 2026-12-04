@@ -160,8 +160,8 @@ describe<{
 		for (const peer of Object.values(peersByIp)) {
 			peerRepository.setKnownPeer(peer);
 		}
+		assert.equal(peerRepository.getKnownPeers(), Object.values(peersByIp));
 		for (const [ip, peer] of Object.entries(peersByIp)) {
-			assert.true(peerRepository.hasKnownPeer(ip));
 			assert.is(peerRepository.getPeer(ip), peer);
 		}
 	});
@@ -175,7 +175,6 @@ describe<{
 
 		peerRepository.forgetKnownPeer(peer);
 
-		assert.false(peerRepository.hasKnownPeer(peer.ip));
 		assert.equal(peerRepository.getKnownPeers(), []);
 	});
 
@@ -245,18 +244,6 @@ describe<{
 		assert.is.not(peerRepository.getPeer(other.ip), other);
 	});
 
-	it("#hasKnownPeer - should return true if the known peer exists", ({ peerRepository: peerRepository, app }) => {
-		const peer = app.resolve(Peer).init("176.165.66.55", 4000);
-
-		peerRepository.setKnownPeer(peer);
-
-		assert.true(peerRepository.hasKnownPeer(peer.ip));
-	});
-
-	it("#hasKnownPeer - should return false if the known peer does not exist", ({ peerRepository: peerRepository }) => {
-		assert.false(peerRepository.hasKnownPeer("176.165.66.55"));
-	});
-
 	it("#getPeer - should return the peer from whichever list holds it", ({ peerRepository, app }) => {
 		const active = app.resolve(Peer).init("176.165.66.55", 4000);
 		const pending = app.resolve(Peer).init("176.165.44.33", 4000);
@@ -299,7 +286,7 @@ describe<{
 
 		assert.false(peerRepository.hasActivePeer(active.ip));
 		assert.false(peerRepository.hasPendingPeer(pending.ip));
-		assert.false(peerRepository.hasKnownPeer(known.ip));
+		assert.equal(peerRepository.getKnownPeers(), []);
 	});
 
 	it("should announce active peers being set and forgotten, but not pending or known ones", ({
@@ -367,7 +354,7 @@ describe<{
 
 		peerRepository.demotePeer(pending.ip);
 		assert.false(peerRepository.hasPendingPeer(pending.ip));
-		assert.false(peerRepository.hasKnownPeer(pending.ip));
+		assert.equal(peerRepository.getKnownPeers(), [active]);
 
 		// Unknown or already known addresses are left alone.
 		peerRepository.demotePeer("1.1.1.1");
@@ -384,7 +371,7 @@ describe<{
 
 		assert.equal(peerRepository.getActivePeer(peer.ip), peer);
 		assert.false(peerRepository.hasPendingPeer(peer.ip));
-		assert.false(peerRepository.hasKnownPeer(peer.ip));
+		assert.equal(peerRepository.getKnownPeers(), []);
 	});
 
 	it("should keep a known peer known while it is pending", ({ peerRepository, app }) => {
@@ -397,7 +384,7 @@ describe<{
 
 		peerRepository.demotePeer(demoted.ip);
 		assert.false(peerRepository.hasPendingPeer(demoted.ip));
-		assert.true(peerRepository.hasKnownPeer(demoted.ip));
+		assert.equal(peerRepository.getKnownPeers(), [demoted, removed]);
 
 		peerRepository.removePeer(removed.ip);
 		assert.false(peerRepository.hasPeer(removed.ip));

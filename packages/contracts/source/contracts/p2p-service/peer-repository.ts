@@ -16,10 +16,8 @@ export interface PeerRepository {
 	getKnownPeers(): Peer[];
 	setKnownPeer(peer: Peer): void;
 	forgetKnownPeer(peer: Peer): void;
-	hasKnownPeer(ip: string): boolean;
 
 	removePeer(ip: string): void;
-
 	demotePeer(ip: string): void;
 
 	hasMinimumPeers(): boolean;

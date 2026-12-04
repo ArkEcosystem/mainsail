@@ -104,10 +104,6 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 		this.#peersForgotten.set(peer.ip, { forgottenAt: performance.now(), peer });
 	}
 
-	public hasKnownPeer(ip: string): boolean {
-		return this.#peersKnown.has(ip);
-	}
-
 	public removePeer(ip: string): void {
 		this.#forgetActivePeer(ip);
 		this.#peersPending.delete(ip);
