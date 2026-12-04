@@ -23,14 +23,17 @@ export class Peer implements PeerInterface {
 
 	public connection?: Interfaces.Connection;
 
-	public lastDialAt = 0;
+	// The three times below are read off the clock that only runs forward (performance.now): they are
+	// compared with intervals, and the time of day can be set. Before the first dial, header or failed
+	// download they hold a time before every other.
+	public lastDialAt = Number.NEGATIVE_INFINITY;
 
 	public dialAttempts = 0;
 
-	public lastHeaderAt = 0;
+	public lastHeaderAt = Number.NEGATIVE_INFINITY;
 
 	#header: Contracts.P2PService.HeaderData | undefined;
-	#lastFailedDownloadAt = 0;
+	#lastFailedDownloadAt = Number.NEGATIVE_INFINITY;
 
 	public init(ip: string, port: number): Peer {
 		this.ip = ip;
@@ -59,7 +62,7 @@ export class Peer implements PeerInterface {
 
 	public set header(header: Contracts.P2PService.HeaderData) {
 		this.#header = header;
-		this.lastHeaderAt = Date.now();
+		this.lastHeaderAt = performance.now();
 	}
 
 	public setLatency(latency: number): void {
@@ -69,11 +72,11 @@ export class Peer implements PeerInterface {
 	// See FAILED_DOWNLOAD_COOLDOWN: the downloaders note a failed download here and pass over a peer
 	// with a fresh note, whether a header of its own or a retry would have chosen it.
 	public recordFailedDownload(): void {
-		this.#lastFailedDownloadAt = Date.now();
+		this.#lastFailedDownloadAt = performance.now();
 	}
 
 	public hasFailedDownloadRecently(): boolean {
-		return Date.now() - this.#lastFailedDownloadAt < constants.FAILED_DOWNLOAD_COOLDOWN;
+		return performance.now() - this.#lastFailedDownloadAt < constants.FAILED_DOWNLOAD_COOLDOWN;
 	}
 
 	public toBroadcast(): Contracts.P2PService.PeerBroadcast {

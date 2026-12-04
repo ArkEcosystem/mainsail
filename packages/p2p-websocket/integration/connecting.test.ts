@@ -142,13 +142,31 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 		const alice = await startNode({ loopback: true });
 		const bob = await startNode({ loopback: true });
 
-		for (let round = 0; round < 5; round++) {
+		const rounds = 5;
+		let crossedAgain = 0;
+
+		for (let round = 0; round < rounds; round++) {
 			const results = await Promise.allSettled([bob.service.dial(alice.url), alice.service.dial(bob.url)]);
 
-			assert.equal(
-				results.map((result) => result.status),
-				["fulfilled", "fulfilled"],
-			);
+			// The pauses are random, so now and then both end together and the second dials cross too. Then
+			// both are refused as duplicates and, once the refused sockets are gone, the next dial connects.
+			if (results.every((result) => result.status === "rejected")) {
+				assert.equal(
+					results.map((result) => (result as PromiseRejectedResult).reason.reason),
+					[CloseReason.DuplicatePeer, CloseReason.DuplicatePeer],
+				);
+				await until(() => alice.repository.all().length === 0 && bob.repository.all().length === 0);
+				assert.equal([alice.repository.all().length, bob.repository.all().length], [0, 0]);
+				crossedAgain++;
+
+				await bob.service.dial(alice.url);
+			} else {
+				assert.equal(
+					results.map((result) => result.status),
+					["fulfilled", "fulfilled"],
+				);
+			}
+
 			await until(() => alice.repository.all().length === 1 && bob.repository.all().length === 1);
 			assert.equal([alice.repository.all().length, bob.repository.all().length], [1, 1]);
 			assert.equal((await bob.repository.get("127.0.0.1")!.request("echo", Buffer.from("hi"))).statusCode, 200);
@@ -158,6 +176,9 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 			);
 			await until(() => alice.repository.all().length === 0 && bob.repository.all().length === 0);
 		}
+
+		// The second dial is what settles a crossing: it cannot have failed in every round.
+		assert.true(crossedAgain < rounds);
 	});
 
 	it("should give up a dial that a server keeps alive without ever completing the upgrade", async () => {

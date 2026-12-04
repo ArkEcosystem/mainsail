@@ -133,7 +133,6 @@ export class ServiceProvider extends Providers.ServiceProvider {
 	// Mirrors defaults.ts; the listening address is validated by @mainsail/p2p-websocket.
 	public configSchema(): Joi.AnySchema {
 		return Joi.object({
-			getBlocksTimeout: Joi.number().integer().min(0).required(),
 			maxPeersBroadcast: Joi.number().integer().min(0).required(),
 			minimumNetworkReach: Joi.number().integer().min(0).required(),
 			peerBanTime: Joi.number().integer().min(0).required(),

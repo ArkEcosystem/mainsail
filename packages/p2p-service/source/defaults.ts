@@ -7,7 +7,6 @@ import { Environment } from "@mainsail/kernel";
 // statistics have their own packages and settings. A whitelist of the seeds keeps a node among them,
 // and a minimumNetworkReach of 0 lets it run without peers.
 export const defaults = {
-	getBlocksTimeout: 30_000,
 	maxPeersBroadcast: Environment.get(EnvironmentVariables.MAINSAIL_P2P_MAX_PEERS_BROADCAST, 4),
 	minimumNetworkReach: Environment.get(EnvironmentVariables.MAINSAIL_P2P_MIN_NETWORK_REACH, 20),
 	peerBanTime: Environment.get(EnvironmentVariables.MAINSAIL_P2P_PEER_BAN_TIME, 3),

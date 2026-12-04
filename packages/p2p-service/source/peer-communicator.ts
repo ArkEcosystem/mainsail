@@ -2,7 +2,7 @@ import type { Contracts } from "@mainsail/contracts";
 import type { Interfaces } from "@mainsail/p2p-websocket";
 
 import { Identifiers } from "@mainsail/constants";
-import { inject, injectable, tagged } from "@mainsail/container";
+import { inject, injectable } from "@mainsail/container";
 import { CloseReason, ConnectionError, ConnectionState } from "@mainsail/p2p-websocket";
 import { ensureError } from "@mainsail/utils";
 
@@ -22,14 +22,11 @@ import {
 
 // The requests we send to a peer, one method per route. The responses are checked against the schema
 // of their route by ValidateSendMiddleware. Every request waits the transport's REQUEST_TIMEOUT for
-// its response, except for a batch of blocks. It never connects: a peer without an open connection is
-// not an active peer, and the service loop dials known peers.
+// its response, a batch of blocks like any other: a peer that has the blocks sends them well within it,
+// and one that does not answer holds the download up no longer than that. It never connects: a peer
+// without an open connection is not an active peer, and the service loop dials known peers.
 @injectable()
 export class PeerCommunicator implements Contracts.P2PService.PeerCommunicator {
-	@inject(Identifiers.ServiceProvider.Configuration)
-	@tagged("plugin", "p2p-service")
-	private readonly configuration!: Contracts.Kernel.PluginConfiguration;
-
 	@inject(Identifiers.P2P.Peer.Disposer)
 	private readonly peerDisposer!: Contracts.P2PService.PeerDisposer;
 
@@ -59,22 +56,14 @@ export class PeerCommunicator implements Contracts.P2PService.PeerCommunicator {
 		return (await this.#emit(peer, GetStatus, {})) as unknown as Contracts.P2PService.GetStatusResponse;
 	}
 
-	// A batch of blocks is the one response that takes longer than a round trip; its timeout is configured.
-	// A single block, which the verifier asks a new peer for, is no larger than a proposal and gets the
-	// transport's timeout like every other request.
 	public async getBlocks(
 		peer: Peer,
 		{ fromBlockNumber, limit = constants.MAX_DOWNLOAD_BLOCKS }: { fromBlockNumber: number; limit?: number },
 	): Promise<Contracts.P2PService.GetBlocksResponse> {
-		const options: Interfaces.SendOptions =
-			limit > 1 ? { timeout: this.configuration.getRequired<number>("getBlocksTimeout") } : {};
-
-		return (await this.#emit(
-			peer,
-			GetBlocks,
-			{ fromBlockNumber, limit },
-			options,
-		)) as unknown as Contracts.P2PService.GetBlocksResponse;
+		return (await this.#emit(peer, GetBlocks, {
+			fromBlockNumber,
+			limit,
+		})) as unknown as Contracts.P2PService.GetBlocksResponse;
 	}
 
 	public async getProposal(
@@ -108,13 +97,12 @@ export class PeerCommunicator implements Contracts.P2PService.PeerCommunicator {
 		peer: Peer,
 		route: Interfaces.RouteDefinition<TRequest, TResponse>,
 		payload: Omit<TRequest, "headers">,
-		options: Interfaces.SendOptions = {},
 	): Promise<TResponse> {
 		const connection = this.#connection(peer);
 
 		// The request headers are added by HeaderIncludeSendMiddleware.
 		const started = performance.now();
-		const response = await connection.send(route, payload as TRequest, options);
+		const response = await connection.send(route, payload as TRequest);
 		peer.setLatency(Math.floor(performance.now() - started));
 
 		// The wire type of the headers is the protobuf shape; the contract shape is what the codec unpacks,

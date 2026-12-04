@@ -37,7 +37,7 @@ describe<{
 			},
 		};
 		context.dispatched = [];
-		context.repository = { hasActivePeer: () => true };
+		context.repository = { getActivePeer: () => context.peer, hasActivePeer: () => true };
 		context.blockDownloader = { download: () => {} };
 		context.proposalDownloader = { download: () => {} };
 		context.messageDownloader = { download: () => {} };
@@ -115,6 +115,28 @@ describe<{
 		await elapse();
 
 		download.neverCalled();
+	});
+
+	it("should not start downloads for a peer whose address is another peer's by now", async ({
+		headerService,
+		peer,
+		repository,
+		blockDownloader,
+		proposalDownloader,
+		messageDownloader,
+	}) => {
+		const downloads = [blockDownloader, proposalDownloader, messageDownloader].map((downloader) =>
+			spy(downloader, "download"),
+		);
+		headerService.handle(peer, header(7));
+
+		// The connection dropped and the address came back within the delay: it is active, as another peer.
+		repository.getActivePeer = () => ({ ...peer });
+		await elapse();
+
+		for (const download of downloads) {
+			download.neverCalled();
+		}
 	});
 
 	it("should log a download that fails to start instead of leaving the rejection unhandled", async ({
