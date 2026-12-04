@@ -1,5 +1,5 @@
 import { describe } from "@mainsail/test-runner";
-import { percentile } from "./percentile";
+import { percentile } from "./percentile.js";
 
 describe("percentile", ({ assert, each }) => {
 	each(

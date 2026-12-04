@@ -1,5 +1,4 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces } from "@mainsail/p2p-websocket";
 
 import { Identifiers, Units } from "@mainsail/constants";
 import { inject, injectable, optional } from "@mainsail/container";
@@ -10,7 +9,7 @@ import { Schemas } from "../schemas/index.js";
 type Request = ReturnType<typeof Codecs.getApiNodes.request.deserialize>;
 type Response = ReturnType<typeof Codecs.getApiNodes.response.deserialize>;
 
-export const GetApiNodes: Interfaces.RouteDefinition<Request, Response> = {
+export const GetApiNodes: Contracts.P2PWebSocket.RouteDefinition<Request, Response> = {
 	codec: Codecs.getApiNodes,
 	maxConcurrentRequests: 2,
 	maxPayload: { request: Units.KILOBYTE, response: 256 * Units.KILOBYTE },
@@ -23,7 +22,7 @@ export const GetApiNodes: Interfaces.RouteDefinition<Request, Response> = {
 // is served here all the same, with an empty list: the paths are the protocol every node shares, and a
 // request for a path a node does not have ends the connection.
 @injectable()
-export class GetApiNodesRoute implements Interfaces.Route<Request, Response> {
+export class GetApiNodesRoute implements Contracts.P2PWebSocket.Route<Request, Response> {
 	@inject(Identifiers.P2P.ApiNode.Repository)
 	@optional()
 	private readonly apiNodeRepository?: Contracts.P2PApiNodes.ApiNodeRepository;

@@ -1,5 +1,4 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces, Service as WebSocketService } from "@mainsail/p2p-websocket";
 
 import { Identifiers } from "@mainsail/constants";
 import { injectable } from "@mainsail/container";
@@ -56,7 +55,9 @@ export class ServiceProvider extends Providers.ServiceProvider {
 		this.app.bind(Identifiers.P2P.Peer.DialQueue).to(DialQueue).inSingletonScope();
 		// The seeds are connected with however many of them share a subnet.
 		this.app
-			.bind<Interfaces.SubnetLimitExemption>(Identifiers.P2P.WebSocket.Connection.SubnetLimitExemption)
+			.bind<Contracts.P2PWebSocket.SubnetLimitExemption>(
+				Identifiers.P2P.WebSocket.Connection.SubnetLimitExemption,
+			)
 			.toConstantValue({
 				isExempt: (ip) => this.app.get<Contracts.P2PService.Seeds>(Identifiers.P2P.Peer.Seeds).isSeed(ip),
 			});
@@ -78,7 +79,7 @@ export class ServiceProvider extends Providers.ServiceProvider {
 		this.app.bind(Identifiers.P2P.Downloader.Message).to(MessageDownloader).inSingletonScope();
 
 		// Peers are assumed to listen on the same port we do; it is configured on the transport.
-		this.app.bind<(ip: string) => Peer>(Identifiers.P2P.Peer.Factory).toFactory(() => (ip: string) => {
+		this.app.bind<Contracts.P2PService.PeerFactory>(Identifiers.P2P.Peer.Factory).toFactory(() => (ip: string) => {
 			const sanitizedIp = IpAddress.sanitizeRemoteAddress(ip);
 			assert.string(sanitizedIp);
 
@@ -96,13 +97,13 @@ export class ServiceProvider extends Providers.ServiceProvider {
 	// Routes are resolved here rather than injected into the router: they need consensus, which needs
 	// the broadcaster and thereby the transport, so an eager binding would form a cycle.
 	public async boot(): Promise<void> {
-		const websocketService = this.app.get<WebSocketService>(Identifiers.P2P.WebSocket.Service);
+		const websocketService = this.app.get<Contracts.P2PWebSocket.Service>(Identifiers.P2P.WebSocket.Service);
 
 		// Constructing the processor installs its connection hook on the transport.
 		this.app.get<PeerProcessor>(Identifiers.P2P.Peer.Processor);
 
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const routes: Contracts.Kernel.Container.Newable<Interfaces.Route<any, any>>[] = [
+		const routes: Contracts.Kernel.Container.Newable<Contracts.P2PWebSocket.Route<any, any>>[] = [
 			GetApiNodesRoute,
 			GetBlocksRoute,
 			GetMessagesRoute,

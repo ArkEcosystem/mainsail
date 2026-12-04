@@ -1,12 +1,15 @@
+import type { Contracts } from "@mainsail/contracts";
+
+import { Enums } from "@mainsail/constants";
+import { RequestError } from "@mainsail/exceptions";
 import { describe } from "@mainsail/test-runner";
 
-import type { ReceiveContext } from "../../interfaces/index.js";
-
-import { CloseReason } from "../../enums.js";
-import { RequestError } from "../../errors.js";
 import { ReceiveCodecMiddleware } from "./receive-codec.js";
 
-const makeContext = (payload: string, deserialize = (bytes: Buffer): unknown => bytes.toString()): ReceiveContext =>
+const makeContext = (
+	payload: string,
+	deserialize = (bytes: Buffer): unknown => bytes.toString(),
+): Contracts.P2PWebSocket.ReceiveContext =>
 	({
 		connection: {},
 		request: { payload: Buffer.from(payload) },
@@ -48,7 +51,7 @@ describe<{
 		assert.instance(error, RequestError);
 		assert.equal(error.statusCode, 400);
 		assert.equal(error.message, "Cannot decode echo request");
-		assert.equal(error.closeReason, CloseReason.ProtocolError);
+		assert.equal(error.closeReason, Enums.P2P.CloseReason.ProtocolError);
 		assert.is(error.cause, cause);
 		assert.undefined(context.request.data);
 	});

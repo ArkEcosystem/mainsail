@@ -3,9 +3,9 @@ import { Application } from "@mainsail/kernel";
 import { sleep } from "@mainsail/utils";
 
 import { describe } from "@mainsail/test-runner";
-import { constants } from "../constants";
-import { downloadCooldown } from "../../test/helpers/peer";
-import { ProposalDownloader } from "./proposal-downloader";
+import { constants } from "../constants.js";
+import { downloadCooldown } from "../../test/helpers/peer.js";
+import { ProposalDownloader } from "./proposal-downloader.js";
 
 describe<{
 	app: Application;

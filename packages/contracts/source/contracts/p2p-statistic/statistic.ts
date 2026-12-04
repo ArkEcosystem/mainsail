@@ -6,14 +6,11 @@ export interface Service {
 	getRoundStatistic(id: string): RoundStatistic | undefined;
 }
 
-// What is known of one request once it is over: how long it took and whether it was answered properly.
 export interface RequestStatistic {
 	responseTime: number;
 	success: boolean;
 }
 
-// The statistics of one consensus round. "Emits" are the requests we sent, "pings" the requests peers
-// sent to us; the development API reports them under these names.
 export interface RoundStatistic {
 	height: number;
 	round: number;

@@ -1,18 +1,9 @@
+import { Enums } from "@mainsail/constants";
 import { describe } from "@mainsail/test-runner";
 
 import { constants } from "../source/constants.js";
-import { CloseReason, ConnectionState } from "../source/enums.js";
 import { decode } from "../source/message.js";
-import {
-	cleanup,
-	Client,
-	connectPeer,
-	makeRoute,
-	override,
-	sleep,
-	startNode,
-	until,
-} from "../test/helpers/transport.js";
+import { cleanup, connectPeer, makeRoute, override, sleep, startNode, until } from "../test/helpers/transport.js";
 
 const MEGABYTE = 1024 * 1024;
 
@@ -150,7 +141,10 @@ describe("Transport: requests", ({ it, assert, beforeAll, afterAll, afterEach, n
 		);
 
 		assert.equal(failures, []);
-		assert.equal([fromBob.state, fromAlice.state], [ConnectionState.Open, ConnectionState.Open]);
+		assert.equal(
+			[fromBob.state, fromAlice.state],
+			[Enums.P2P.ConnectionState.Open, Enums.P2P.ConnectionState.Open],
+		);
 		assert.true(answered > 100, `${answered} answers`);
 	});
 
@@ -173,13 +167,13 @@ describe("Transport: requests", ({ it, assert, beforeAll, afterAll, afterEach, n
 		assert.equal(await ask(constants.MAX_PAYLOAD, 4), 4);
 		assert.equal(await ask(4, constants.MAX_PAYLOAD), constants.MAX_PAYLOAD);
 		assert.equal(await ask(constants.MAX_PAYLOAD, constants.MAX_PAYLOAD), constants.MAX_PAYLOAD);
-		assert.equal(connection.state, ConnectionState.Open);
+		assert.equal(connection.state, Enums.P2P.ConnectionState.Open);
 
 		const client = await connectPeer(alice);
 		client.send({ id: 1, path, payload: Buffer.alloc(constants.MAX_PAYLOAD + 1), type: "request" });
 
 		assert.true(await client.waitClose());
-		assert.true(alice.closeLine().includes(CloseReason.PayloadTooLarge), alice.closeLine());
+		assert.true(alice.closeLine().includes(Enums.P2P.CloseReason.PayloadTooLarge), alice.closeLine());
 	});
 
 	it("should close the connection to a peer that lets a request time out", async () => {
@@ -197,7 +191,7 @@ describe("Transport: requests", ({ it, assert, beforeAll, afterAll, afterEach, n
 
 		const error = await connection.request("never", Buffer.alloc(0)).catch((error) => error);
 
-		assert.equal(error.reason, CloseReason.RequestTimeout);
+		assert.equal(error.reason, Enums.P2P.CloseReason.RequestTimeout);
 		await until(() => bob.repository.all().length === 0 && alice.repository.all().length === 0);
 		assert.equal([bob.repository.all().length, alice.repository.all().length], [0, 0]);
 	});

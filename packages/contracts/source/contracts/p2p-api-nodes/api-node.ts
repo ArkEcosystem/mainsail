@@ -8,7 +8,6 @@ export interface ApiNode {
 	lastPinged?: Dayjs;
 	remoteAddress?: string;
 
-	// future proof
 	height?: number;
 	version?: string;
 }

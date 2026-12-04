@@ -1,11 +1,12 @@
+import type { Contracts } from "@mainsail/contracts";
+
+import { Enums } from "@mainsail/constants";
 import { describe } from "@mainsail/test-runner";
 
-import type { Connection } from "./interfaces/index.js";
-
 import { ConnectionRepository } from "./connection-repository.js";
-import { CloseReason } from "./enums.js";
 
-const makeConnection = (remoteAddress: string): Connection => ({ remoteAddress }) as Connection;
+const makeConnection = (remoteAddress: string): Contracts.P2PWebSocket.Connection =>
+	({ remoteAddress }) as Contracts.P2PWebSocket.Connection;
 
 describe<{
 	repository: ConnectionRepository;
@@ -53,7 +54,7 @@ describe<{
 	it("#verify - should refuse an address it already holds a connection for", ({ repository }) => {
 		repository.add(makeConnection("178.165.55.1"));
 
-		assert.equal(repository.verify("178.165.55.1"), CloseReason.DuplicatePeer);
+		assert.equal(repository.verify("178.165.55.1"), Enums.P2P.CloseReason.DuplicatePeer);
 		assert.undefined(repository.verify("178.165.55.2"));
 	});
 });

@@ -2,7 +2,7 @@ import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { PeerVerifier } from "./peer-verifier";
+import { PeerVerifier } from "./peer-verifier.js";
 
 const status = {
 	config: { network: { nethash: "nethash" }, plugins: { "@mainsail/api-http": { port: 4003 } } },

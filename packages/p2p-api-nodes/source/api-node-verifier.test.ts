@@ -3,7 +3,7 @@ import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 import esmock from "esmock";
 
-import { ApiNodeVerifier } from "./api-node-verifier";
+import { ApiNodeVerifier } from "./api-node-verifier.js";
 
 let httpGet: (url: string, options: any) => Promise<unknown>;
 

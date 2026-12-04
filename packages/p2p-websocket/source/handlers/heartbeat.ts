@@ -1,12 +1,9 @@
-import { constants } from "../constants.js";
-import { CloseReason, Direction } from "../enums.js";
-import { ConnectionError } from "../errors.js";
+import type { Contracts } from "@mainsail/contracts";
 
-export type HeartbeatOptions = {
-	direction: Direction;
-	ping: () => void;
-	fail: (error: ConnectionError) => void;
-};
+import { Enums } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
+
+import { constants } from "../constants.js";
 
 // Detects a dead connection that the socket does not report, and a peer that misuses the heartbeat.
 // Only the dialer pings: every HEARTBEAT_INTERVAL it sends a ping, and it fails once the oldest ping
@@ -17,7 +14,7 @@ export type HeartbeatOptions = {
 // time (HEARTBEAT_MAX_PINGS; two arriving together after a retransmit is fine, a flood is not). A ping
 // on the dialer's side or a pong on the acceptor's side, or a pong nobody asked for, is a protocol error.
 export class Heartbeat {
-	readonly #options: HeartbeatOptions;
+	readonly #options: Contracts.P2PWebSocket.HeartbeatOptions;
 
 	#timer?: NodeJS.Timeout;
 	// Dialer: when each unanswered ping was sent. Acceptor: when the pings of the last timeout window
@@ -26,12 +23,12 @@ export class Heartbeat {
 	readonly #pings: number[] = [];
 	#stopped = false;
 
-	public constructor(options: HeartbeatOptions) {
+	public constructor(options: Contracts.P2PWebSocket.HeartbeatOptions) {
 		this.#options = options;
 	}
 
 	public start(): void {
-		if (this.#options.direction === Direction.Outbound) {
+		if (this.#options.direction === Enums.P2P.Direction.Outbound) {
 			this.#timer = setInterval(() => this.#ping(), constants.HEARTBEAT_INTERVAL);
 		} else {
 			this.#expectPing();
@@ -50,8 +47,8 @@ export class Heartbeat {
 			return;
 		}
 
-		if (this.#options.direction === Direction.Outbound) {
-			this.#fail(CloseReason.ProtocolError, "Unexpected ping");
+		if (this.#options.direction === Enums.P2P.Direction.Outbound) {
+			this.#fail(Enums.P2P.CloseReason.ProtocolError, "Unexpected ping");
 			return;
 		}
 
@@ -62,7 +59,7 @@ export class Heartbeat {
 
 		this.#pings.push(now);
 		if (this.#pings.length > constants.HEARTBEAT_MAX_PINGS) {
-			this.#fail(CloseReason.ProtocolError, "Too many pings");
+			this.#fail(Enums.P2P.CloseReason.ProtocolError, "Too many pings");
 			return;
 		}
 
@@ -74,8 +71,8 @@ export class Heartbeat {
 			return;
 		}
 
-		if (this.#options.direction === Direction.Inbound || this.#pings.length === 0) {
-			this.#fail(CloseReason.ProtocolError, "Unexpected pong");
+		if (this.#options.direction === Enums.P2P.Direction.Inbound || this.#pings.length === 0) {
+			this.#fail(Enums.P2P.CloseReason.ProtocolError, "Unexpected pong");
 			return;
 		}
 
@@ -87,7 +84,7 @@ export class Heartbeat {
 		const now = performance.now();
 
 		if (this.#pings.length > 0 && now - this.#pings[0] >= constants.HEARTBEAT_TIMEOUT) {
-			this.#fail(CloseReason.HeartbeatTimeout, "Peer did not answer the heartbeat");
+			this.#fail(Enums.P2P.CloseReason.HeartbeatTimeout, "Peer did not answer the heartbeat");
 			return;
 		}
 
@@ -104,7 +101,7 @@ export class Heartbeat {
 		const timer = setTimeout(() => {
 			setImmediate(() => {
 				if (this.#timer === timer) {
-					this.#fail(CloseReason.HeartbeatTimeout, "Peer stopped sending heartbeats");
+					this.#fail(Enums.P2P.CloseReason.HeartbeatTimeout, "Peer stopped sending heartbeats");
 				}
 			});
 		}, constants.HEARTBEAT_TIMEOUT);
@@ -112,7 +109,7 @@ export class Heartbeat {
 		this.#timer = timer;
 	}
 
-	#fail(reason: CloseReason, message: string): void {
+	#fail(reason: Enums.P2P.CloseReason, message: string): void {
 		this.stop();
 		this.#options.fail(new ConnectionError(reason, message));
 	}

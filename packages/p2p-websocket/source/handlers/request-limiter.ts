@@ -1,4 +1,4 @@
-import type { RequestLimitsLookup } from "./request-queue.js";
+import type { Contracts } from "@mainsail/contracts";
 
 import { constants } from "../constants.js";
 
@@ -10,12 +10,12 @@ import { constants } from "../constants.js";
 // The peer cannot have a response before the socket has it, so it never counts fewer requests in
 // flight than we do.
 export class RequestLimiter {
-	readonly #limitsFor: RequestLimitsLookup;
+	readonly #limitsFor: Contracts.P2PWebSocket.RequestLimitsLookup;
 	readonly #inFlight = new Map<string, number>();
 
 	#inFlightTotal = 0;
 
-	public constructor(limitsFor: RequestLimitsLookup) {
+	public constructor(limitsFor: Contracts.P2PWebSocket.RequestLimitsLookup) {
 		this.#limitsFor = limitsFor;
 	}
 

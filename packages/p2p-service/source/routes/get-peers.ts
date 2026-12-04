@@ -1,5 +1,4 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces } from "@mainsail/p2p-websocket";
 
 import { Identifiers, Units } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
@@ -11,7 +10,7 @@ import { Schemas } from "../schemas/index.js";
 type Request = ReturnType<typeof Codecs.getPeers.request.deserialize>;
 type Response = ReturnType<typeof Codecs.getPeers.response.deserialize>;
 
-export const GetPeers: Interfaces.RouteDefinition<Request, Response> = {
+export const GetPeers: Contracts.P2PWebSocket.RouteDefinition<Request, Response> = {
 	codec: Codecs.getPeers,
 	maxConcurrentRequests: 2,
 	maxPayload: { request: Units.KILOBYTE, response: 64 * Units.KILOBYTE },
@@ -21,7 +20,7 @@ export const GetPeers: Interfaces.RouteDefinition<Request, Response> = {
 };
 
 @injectable()
-export class GetPeersRoute implements Interfaces.Route<Request, Response> {
+export class GetPeersRoute implements Contracts.P2PWebSocket.Route<Request, Response> {
 	@inject(Identifiers.P2P.Peer.Repository)
 	private readonly peerRepository!: Contracts.P2PService.PeerRepository;
 
@@ -32,7 +31,7 @@ export class GetPeersRoute implements Interfaces.Route<Request, Response> {
 	public readonly maxQueuedRequests = GetPeers.maxQueuedRequests;
 	public readonly schema = GetPeers.schema;
 
-	public async handle(connection: Interfaces.Connection): Promise<Response> {
+	public async handle(connection: Contracts.P2PWebSocket.Connection): Promise<Response> {
 		return {
 			peers: this.peerRepository
 				.getActivePeers()

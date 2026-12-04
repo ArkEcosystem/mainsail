@@ -957,7 +957,13 @@ importers:
       viem:
         specifier: 2.55.19
         version: 2.55.19(typescript@7.0.2)(zod@4.4.3)
+      ws:
+        specifier: 8.21.3
+        version: 8.21.3
     devDependencies:
+      '@types/ws':
+        specifier: 8.18.1
+        version: 8.18.1
       uvu:
         specifier: 0.5.6
         version: 0.5.6
@@ -2588,12 +2594,12 @@ importers:
       '@mainsail/container':
         specifier: workspace:*
         version: link:../container
+      '@mainsail/exceptions':
+        specifier: workspace:*
+        version: link:../exceptions
       '@mainsail/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@mainsail/p2p-websocket':
-        specifier: workspace:*
-        version: link:../p2p-websocket
       '@mainsail/utils':
         specifier: workspace:*
         version: link:../utils
@@ -2646,9 +2652,6 @@ importers:
       '@mainsail/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@mainsail/p2p-websocket':
-        specifier: workspace:*
-        version: link:../p2p-websocket
       '@mainsail/utils':
         specifier: workspace:*
         version: link:../utils
@@ -2674,6 +2677,9 @@ importers:
       '@mainsail/container':
         specifier: workspace:*
         version: link:../container
+      '@mainsail/exceptions':
+        specifier: workspace:*
+        version: link:../exceptions
       '@mainsail/kernel':
         specifier: workspace:*
         version: link:../kernel

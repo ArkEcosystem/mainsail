@@ -1,7 +1,7 @@
+import { Enums } from "@mainsail/constants";
 import { describe } from "@mainsail/test-runner";
 
 import { constants } from "../constants.js";
-import { CloseReason } from "../enums.js";
 import { RequestTable } from "./request-table.js";
 
 // A request as the connection opens it: the id first, then the entry.
@@ -39,7 +39,7 @@ describe<{
 		fakeTimers.tick(constants.REQUEST_TIMEOUT);
 
 		const error = await settled;
-		assert.equal(error.reason, CloseReason.RequestTimeout);
+		assert.equal(error.reason, Enums.P2P.CloseReason.RequestTimeout);
 		assert.equal(table.size, 0);
 	});
 

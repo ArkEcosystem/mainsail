@@ -1,10 +1,10 @@
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
-import { CloseReason, ConnectionError } from "@mainsail/p2p-websocket";
 
-import { constants } from "./constants";
-import { Service } from "./service";
+import { constants } from "./constants.js";
+import { Service } from "./service.js";
 
 const BLOCK_TIME = 8000;
 // A header gets stale after this long without one from the peer.
@@ -473,7 +473,7 @@ describe<{
 		const peer = makePeer("1.1.1.1");
 		repository.getKnownPeers = () => [peer];
 		websocketService.dial = async () => {
-			throw new ConnectionError(CloseReason.Banned, "refused");
+			throw new ConnectionError(Enums.P2P.CloseReason.Banned, "refused");
 		};
 		const forgetKnownPeer = spy(repository, "forgetKnownPeer");
 
@@ -494,7 +494,7 @@ describe<{
 		const peer = makePeer("1.1.1.1");
 		repository.getKnownPeers = () => [peer];
 		websocketService.dial = async () => {
-			throw new ConnectionError(CloseReason.VersionMismatch, "refused");
+			throw new ConnectionError(Enums.P2P.CloseReason.VersionMismatch, "refused");
 		};
 		const forgetKnownPeer = spy(repository, "forgetKnownPeer");
 

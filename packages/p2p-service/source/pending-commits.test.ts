@@ -1,6 +1,6 @@
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
-import { PendingCommits } from "./pending-commits";
+import { PendingCommits } from "./pending-commits.js";
 
 describe<{
 	pendingCommits: PendingCommits;

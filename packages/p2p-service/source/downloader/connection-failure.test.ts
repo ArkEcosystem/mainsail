@@ -1,12 +1,12 @@
 import { Enums, Identifiers } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
 import { Application } from "@mainsail/kernel";
-import { CloseReason, ConnectionError } from "@mainsail/p2p-websocket";
 import { describe } from "@mainsail/test-runner";
 
-import { downloadCooldown } from "../../test/helpers/peer";
-import { PeerDisposer } from "../peer-disposer";
-import { PeerRepository } from "../peer-repository";
-import { MessageDownloader } from "./message-downloader";
+import { downloadCooldown } from "../../test/helpers/peer.js";
+import { PeerDisposer } from "../peer-disposer.js";
+import { PeerRepository } from "../peer-repository.js";
+import { MessageDownloader } from "./message-downloader.js";
 
 // The downloader, the disposer and the repository as they run in a node. A request to a peer has failed
 // with its connection: the transport is closing it, and until the close arrives every further request to
@@ -41,7 +41,7 @@ describe<{
 					return new Promise(() => {});
 				}
 
-				throw new ConnectionError(CloseReason.NotOpen, "No open connection to 1.2.3.4");
+				throw new ConnectionError(Enums.P2P.CloseReason.NotOpen, "No open connection to 1.2.3.4");
 			},
 		};
 

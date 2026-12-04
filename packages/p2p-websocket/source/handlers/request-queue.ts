@@ -1,8 +1,9 @@
-import type { RequestLimits } from "../interfaces/index.js";
+import type { Contracts } from "@mainsail/contracts";
+
+import { Enums } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
 
 import { constants } from "../constants.js";
-import { CloseReason } from "../enums.js";
-import { ConnectionError } from "../errors.js";
 
 type Waiting = {
 	path: string;
@@ -10,24 +11,22 @@ type Waiting = {
 	reject: (error: ConnectionError) => void;
 };
 
-// The route's limits for a path; `undefined` for a path we have no route for, which is then held to
-// the connection's limits only.
-export type RequestLimitsLookup = (path: string) => RequestLimits | undefined;
-
 // Holds our outgoing requests to the limits the peer enforces, so we never make it refuse us: at most
 // MAX_REQUESTS_IN_FLIGHT on the connection and `maxConcurrentRequests` per route may be on the wire.
 // A request beyond that waits in arrival order until both its slots are free, unless the queue of the
 // connection or of its route is full, in which case it fails at once; that failure is ours, not the
 // peer's. The caller sends the frame itself once `acquire` resolves and calls `release` when done.
 export class RequestQueue {
-	readonly #limitsFor: RequestLimitsLookup;
+	// The route's limits for a path; `undefined` for a path we have no route for, which is then held to
+	// the connection's limits only.
+	readonly #limitsFor: Contracts.P2PWebSocket.RequestLimitsLookup;
 	readonly #inFlight = new Map<string, number>();
 	readonly #queued = new Map<string, number>();
 	readonly #waiting: Waiting[] = [];
 
 	#inFlightTotal = 0;
 
-	public constructor(limitsFor: RequestLimitsLookup) {
+	public constructor(limitsFor: Contracts.P2PWebSocket.RequestLimitsLookup) {
 		this.#limitsFor = limitsFor;
 	}
 
@@ -40,12 +39,18 @@ export class RequestQueue {
 		}
 
 		if (this.#waiting.length >= constants.MAX_QUEUED_REQUESTS) {
-			throw new ConnectionError(CloseReason.RequestQueueFull, `${this.#waiting.length} requests already queued`);
+			throw new ConnectionError(
+				Enums.P2P.CloseReason.RequestQueueFull,
+				`${this.#waiting.length} requests already queued`,
+			);
 		}
 
 		const queued = this.#queued.get(path) ?? 0;
 		if (limits && queued >= limits.maxQueuedRequests) {
-			throw new ConnectionError(CloseReason.RequestQueueFull, `${queued} ${path} requests already queued`);
+			throw new ConnectionError(
+				Enums.P2P.CloseReason.RequestQueueFull,
+				`${queued} ${path} requests already queued`,
+			);
 		}
 
 		this.#queued.set(path, queued + 1);
@@ -79,7 +84,7 @@ export class RequestQueue {
 		}
 	}
 
-	#isFree(path: string, limits?: RequestLimits): boolean {
+	#isFree(path: string, limits?: Contracts.P2PWebSocket.RequestLimits): boolean {
 		if (this.#inFlightTotal >= constants.MAX_REQUESTS_IN_FLIGHT) {
 			return false;
 		}

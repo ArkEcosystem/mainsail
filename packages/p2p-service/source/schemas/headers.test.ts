@@ -2,8 +2,8 @@ import type { Validator } from "@mainsail/validation";
 
 import { describe } from "@mainsail/test-runner";
 
-import { bitmap, configuration, headers, makeValidator, requestError, VALIDATORS } from "../../test/helpers/schemas";
-import { Schemas } from "./index";
+import { bitmap, configuration, headers, makeValidator, requestError, VALIDATORS } from "../../test/helpers/schemas.js";
+import { Schemas } from "./index.js";
 
 // The header is checked as part of a request; getPeers carries nothing else.
 describe<{

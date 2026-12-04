@@ -2,8 +2,8 @@ import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { Peer } from "../peer";
-import { GetPeersRoute } from "./get-peers";
+import { Peer } from "../peer.js";
+import { GetPeersRoute } from "./get-peers.js";
 
 describe<{
 	app: Application;

@@ -1,10 +1,9 @@
-import { Identifiers } from "@mainsail/constants";
+import type { Contracts } from "@mainsail/contracts";
+
+import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import type { Route } from "./interfaces/index.js";
-
-import { CloseReason } from "./enums.js";
 import { ReceiveCodecMiddleware } from "./middleware/index.js";
 import { Router } from "./router.js";
 
@@ -54,7 +53,7 @@ describe<{
 			maxQueuedRequests: 1,
 			path: "echo",
 			schema: { request: { type: "string" }, response: { type: "string" } },
-		} as Route<unknown, unknown>);
+		} as Contracts.P2PWebSocket.Route<unknown, unknown>);
 	});
 
 	it("should run a request through the codec and the route", async ({ router }) => {
@@ -85,7 +84,7 @@ describe<{
 		connection.terminate = (reason: string) => (terminated = reason);
 
 		assert.equal((await router.handle(connection, "nope", Buffer.alloc(0))).statusCode, 404);
-		assert.equal(terminated, CloseReason.ProtocolError);
+		assert.equal(terminated, Enums.P2P.CloseReason.ProtocolError);
 	});
 
 	it("should keep a path that holds a line break within its log line and its reason", async ({ router, logged }) => {
@@ -115,7 +114,7 @@ describe<{
 
 		assert.equal(response.statusCode, 413);
 		assert.false(decoded);
-		assert.equal(terminated, CloseReason.PayloadTooLarge);
+		assert.equal(terminated, Enums.P2P.CloseReason.PayloadTooLarge);
 	});
 
 	it("should answer 400 for a request it cannot decode and drop the connection", async ({ router }) => {
@@ -128,7 +127,7 @@ describe<{
 
 		try {
 			assert.equal((await router.handle(connection, "echo", Buffer.from("hi"))).statusCode, 400);
-			assert.equal(terminated, CloseReason.ProtocolError);
+			assert.equal(terminated, Enums.P2P.CloseReason.ProtocolError);
 		} finally {
 			codec.request.deserialize = deserialize;
 		}
@@ -151,7 +150,7 @@ describe<{
 					handle: async () => "",
 					maxPayload: { request: 1, response: 1 },
 					path: "echo",
-				} as Route<unknown, unknown>),
+				} as Contracts.P2PWebSocket.Route<unknown, unknown>),
 			"Duplicate route: echo",
 		);
 	});

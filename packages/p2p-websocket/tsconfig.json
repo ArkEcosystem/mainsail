@@ -13,6 +13,9 @@
 			"path": "../container"
 		},
 		{
+			"path": "../exceptions"
+		},
+		{
 			"path": "../kernel"
 		},
 		{

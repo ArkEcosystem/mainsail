@@ -2,7 +2,7 @@ import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { StatisticSendMiddleware } from "./send-statistic";
+import { StatisticSendMiddleware } from "./send-statistic.js";
 
 describe<{
 	middleware: StatisticSendMiddleware;

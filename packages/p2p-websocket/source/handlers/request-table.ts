@@ -1,11 +1,12 @@
-import type { Response, ResponseMessage } from "../interfaces/index.js";
+import type { Contracts } from "@mainsail/contracts";
+
+import { Enums } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
 
 import { constants } from "../constants.js";
-import { CloseReason } from "../enums.js";
-import { ConnectionError } from "../errors.js";
 
 type Pending = {
-	resolve: (response: Response) => void;
+	resolve: (response: Contracts.P2PWebSocket.Response) => void;
 	reject: (error: ConnectionError) => void;
 	timer: NodeJS.Timeout;
 };
@@ -33,8 +34,11 @@ class RequestTable {
 	}
 
 	// Returns the promise the response to the request will settle. The caller sends the frame.
-	public async open(id: number, timeout: number = constants.REQUEST_TIMEOUT): Promise<Response> {
-		return new Promise<Response>((resolve, reject) => {
+	public async open(
+		id: number,
+		timeout: number = constants.REQUEST_TIMEOUT,
+	): Promise<Contracts.P2PWebSocket.Response> {
+		return new Promise<Contracts.P2PWebSocket.Response>((resolve, reject) => {
 			const pending: Pending = {
 				reject,
 				resolve,
@@ -44,7 +48,7 @@ class RequestTable {
 							this.#pending.delete(id);
 							reject(
 								new ConnectionError(
-									CloseReason.RequestTimeout,
+									Enums.P2P.CloseReason.RequestTimeout,
 									`Request ${id} timed out after ${timeout} ms`,
 								),
 							);
@@ -58,7 +62,7 @@ class RequestTable {
 	}
 
 	// Returns false for an id we are not waiting on; what that means is for the caller to say.
-	public onResponse(message: ResponseMessage): boolean {
+	public onResponse(message: Contracts.P2PWebSocket.ResponseMessage): boolean {
 		const pending = this.#pending.get(message.id);
 		if (!pending) {
 			return false;

@@ -2,8 +2,8 @@ import { Identifiers } from "@mainsail/constants";
 import { Application, Providers } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { defaults } from "./defaults";
-import { RoundStatistic } from "./round-statistic";
+import { defaults } from "./defaults.js";
+import { RoundStatistic } from "./round-statistic.js";
 
 const MAX_TRACKED_PEERS = defaults.maxTrackedPeers;
 const MAX_ENDPOINT_SAMPLES = 32;

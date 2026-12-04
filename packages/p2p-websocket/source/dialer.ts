@@ -1,34 +1,31 @@
-import { Identifiers } from "@mainsail/constants";
+import type { Contracts } from "@mainsail/contracts";
+
+import { Enums, Identifiers } from "@mainsail/constants";
 import { inject, injectable, multiInject } from "@mainsail/container";
+import { ConnectionError } from "@mainsail/exceptions";
 import { IpAddress, randomNumber, sleep } from "@mainsail/utils";
 import WebSocket from "ws";
 
-import type { ConnectionRepository } from "./connection-repository.js";
-import type { Connection, ConnectionFactory, ConnectionVerifier } from "./interfaces/index.js";
-import type { Router } from "./router.js";
-
 import { constants } from "./constants.js";
-import { CloseReason, ConnectionState, Direction } from "./enums.js";
-import { ConnectionError } from "./errors.js";
 
 // Opens outbound sockets and runs the handshake. Open connections are reported through
 // `onConnection`, the same way the listener reports inbound ones, so the caller has one path.
 @injectable()
-export class Dialer {
+export class Dialer implements Contracts.P2PWebSocket.Dialer {
 	@inject(Identifiers.P2P.WebSocket.Connection.Factory)
-	private readonly createConnection!: ConnectionFactory;
+	private readonly createConnection!: Contracts.P2PWebSocket.ConnectionFactory;
 
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
-	private readonly repository!: ConnectionRepository;
+	private readonly repository!: Contracts.P2PWebSocket.ConnectionRepository;
 
 	@multiInject(Identifiers.P2P.WebSocket.Connection.Verifiers)
-	private readonly verifiers!: ConnectionVerifier[];
+	private readonly verifiers!: Contracts.P2PWebSocket.ConnectionVerifier[];
 
 	@inject(Identifiers.P2P.WebSocket.Router)
-	private readonly router!: Router;
+	private readonly router!: Contracts.P2PWebSocket.Router;
 
 	// Called once the handshake has completed.
-	public onConnection?: (connection: Connection) => void;
+	public onConnection?: (connection: Contracts.P2PWebSocket.Connection) => void;
 
 	// Rejects when the socket or the handshake fails; then `onConnection` is not called. A dial refused
 	// as a duplicate crossed the peer's own dial to us: after a random pause either the peer's connection
@@ -42,7 +39,7 @@ export class Dialer {
 			await this.#dial(url, remoteAddress);
 			return;
 		} catch (error) {
-			if (!(error instanceof ConnectionError) || error.reason !== CloseReason.DuplicatePeer) {
+			if (!(error instanceof ConnectionError) || error.reason !== Enums.P2P.CloseReason.DuplicatePeer) {
 				throw error;
 			}
 		}
@@ -51,7 +48,11 @@ export class Dialer {
 
 		// A connection on its way out still holds the address but is not the peer's connection landing.
 		const existing = this.repository.get(remoteAddress);
-		if (existing && existing.state !== ConnectionState.Closing && existing.state !== ConnectionState.Closed) {
+		if (
+			existing &&
+			existing.state !== Enums.P2P.ConnectionState.Closing &&
+			existing.state !== Enums.P2P.ConnectionState.Closed
+		) {
 			return;
 		}
 
@@ -61,7 +62,7 @@ export class Dialer {
 	// The connection takes the socket while it is still connecting so no frame is missed.
 	async #dial(url: string, remoteAddress: string): Promise<void> {
 		for (const verifier of this.verifiers) {
-			const rejection = verifier.verify(remoteAddress, Direction.Outbound);
+			const rejection = verifier.verify(remoteAddress, Enums.P2P.Direction.Outbound);
 			if (rejection) {
 				throw new ConnectionError(rejection, `Refused to dial ${remoteAddress}: ${rejection}`);
 			}
@@ -74,7 +75,7 @@ export class Dialer {
 			perMessageDeflate: false,
 		});
 
-		const connection = this.createConnection(ws, { direction: Direction.Outbound, remoteAddress });
+		const connection = this.createConnection(ws, { direction: Enums.P2P.Direction.Outbound, remoteAddress });
 		connection.onRequest = (path, payload) => this.router.handle(connection, path, payload);
 		this.repository.add(connection);
 		connection.onClose(() => this.repository.remove(connection));

@@ -1,7 +1,7 @@
+import { Enums } from "@mainsail/constants";
 import { describe } from "@mainsail/test-runner";
 
 import { constants } from "../source/constants.js";
-import { CloseReason, ConnectionState } from "../source/enums.js";
 import {
 	cleanup,
 	Client,
@@ -30,7 +30,7 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 
 		assert.equal(response.statusCode, 200);
 		assert.equal(response.payload.toString(), "hi");
-		assert.equal(node.repository.get(client.source)?.state, ConnectionState.Open);
+		assert.equal(node.repository.get(client.source)?.state, Enums.P2P.ConnectionState.Open);
 	});
 
 	it("should connect two nodes that then ask each other over the one connection", async () => {
@@ -57,16 +57,16 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 		};
 
 		// The software: outside the versions we connect with, or not a version as it stands.
-		assert.equal(await refusal(nextSource(), "9.9.9"), CloseReason.VersionMismatch);
-		assert.equal(await refusal(nextSource(), "\n0.0.1"), CloseReason.VersionMismatch);
+		assert.equal(await refusal(nextSource(), "9.9.9"), Enums.P2P.CloseReason.VersionMismatch);
+		assert.equal(await refusal(nextSource(), "\n0.0.1"), Enums.P2P.CloseReason.VersionMismatch);
 
 		// The address: connected already, then its subnet at its limit, then the node at its own.
 		const first = await connectPeer(node, "127.240.1.1");
-		assert.equal(await refusal(first.source), CloseReason.DuplicatePeer);
+		assert.equal(await refusal(first.source), Enums.P2P.CloseReason.DuplicatePeer);
 		await connectPeer(node, "127.240.1.2");
-		assert.equal(await refusal("127.240.1.3"), CloseReason.Full);
+		assert.equal(await refusal("127.240.1.3"), Enums.P2P.CloseReason.Full);
 		await connectPeer(node, "127.240.2.1");
-		assert.equal(await refusal("127.240.3.1"), CloseReason.Full);
+		assert.equal(await refusal("127.240.3.1"), Enums.P2P.CloseReason.Full);
 
 		assert.equal(node.repository.all().length, 3);
 	});
@@ -78,7 +78,7 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 		client.send(hello("0.0.1", constants.PROTOCOL_VERSION + 1));
 
 		assert.true(await client.waitClose());
-		assert.equal(client.rejection(), CloseReason.VersionMismatch);
+		assert.equal(client.rejection(), Enums.P2P.CloseReason.VersionMismatch);
 		assert.false(node.repository.has(client.source));
 	});
 
@@ -133,7 +133,7 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 		assert.true(await client.waitClose());
 
 		assert.true(Date.now() - begun >= 190);
-		assert.true(node.closeLine().includes(CloseReason.HandshakeTimeout));
+		assert.true(node.closeLine().includes(Enums.P2P.CloseReason.HandshakeTimeout));
 	});
 
 	it("should end two dials that cross with one connection between the nodes", async () => {
@@ -153,7 +153,7 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 			if (results.every((result) => result.status === "rejected")) {
 				assert.equal(
 					results.map((result) => (result as PromiseRejectedResult).reason.reason),
-					[CloseReason.DuplicatePeer, CloseReason.DuplicatePeer],
+					[Enums.P2P.CloseReason.DuplicatePeer, Enums.P2P.CloseReason.DuplicatePeer],
 				);
 				await until(() => alice.repository.all().length === 0 && bob.repository.all().length === 0);
 				assert.equal([alice.repository.all().length, bob.repository.all().length], [0, 0]);
@@ -203,7 +203,7 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 
 			const error = await node.service.dial(url).catch((error) => error);
 
-			assert.equal(error.reason, CloseReason.SocketError, name);
+			assert.equal(error.reason, Enums.P2P.CloseReason.SocketError, name);
 			assert.equal(error.message, "Socket did not open within 300 ms", name);
 			assert.true(Date.now() - begun < 1500, name);
 		}
@@ -218,7 +218,7 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 
 		const error = await node.service.dial(url).catch((error) => error);
 
-		assert.equal(error.reason, CloseReason.SocketError);
+		assert.equal(error.reason, Enums.P2P.CloseReason.SocketError);
 		assert.equal(node.repository.all().length, 0);
 	});
 
@@ -234,12 +234,14 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 		await sleep(1500);
 
 		// The node that dialed pinged on the beat, and so did the one client; the other never did.
-		assert.equal(bob.repository.get("127.0.0.1")?.state, ConnectionState.Open);
-		assert.equal(alice.repository.get("127.0.0.1")?.state, ConnectionState.Open);
+		assert.equal(bob.repository.get("127.0.0.1")?.state, Enums.P2P.ConnectionState.Open);
+		assert.equal(alice.repository.get("127.0.0.1")?.state, Enums.P2P.ConnectionState.Open);
 		assert.false(beating.closed);
 		assert.true(silent.closed);
 		assert.true(
-			alice.logs.some((line) => line.includes(silent.source) && line.includes(CloseReason.HeartbeatTimeout)),
+			alice.logs.some(
+				(line) => line.includes(silent.source) && line.includes(Enums.P2P.CloseReason.HeartbeatTimeout),
+			),
 		);
 	});
 });

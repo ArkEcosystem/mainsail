@@ -1,16 +1,15 @@
+import type { Contracts } from "@mainsail/contracts";
+
+import { Enums } from "@mainsail/constants";
 import { injectable } from "@mainsail/container";
-
-import type { ReceiveContext, ReceiveMiddleware } from "../../interfaces/index.js";
-
-import { CloseReason } from "../../enums.js";
-import { RequestError } from "../../errors.js";
+import { RequestError } from "@mainsail/exceptions";
 
 // Decodes the request with the route's codec and encodes the response with it. Both sides have the same
 // codecs, so a request that cannot be decoded was not written by a peer of ours: answered 400 and the
 // connection goes.
 @injectable()
-export class ReceiveCodecMiddleware implements ReceiveMiddleware {
-	public async before(context: ReceiveContext): Promise<void> {
+export class ReceiveCodecMiddleware implements Contracts.P2PWebSocket.ReceiveMiddleware {
+	public async before(context: Contracts.P2PWebSocket.ReceiveContext): Promise<void> {
 		const { codec } = context.route;
 
 		try {
@@ -18,12 +17,12 @@ export class ReceiveCodecMiddleware implements ReceiveMiddleware {
 		} catch (error) {
 			throw new RequestError(400, `Cannot decode ${context.route.path} request`, {
 				cause: error,
-				closeReason: CloseReason.ProtocolError,
+				closeReason: Enums.P2P.CloseReason.ProtocolError,
 			});
 		}
 	}
 
-	public async after(context: ReceiveContext): Promise<void> {
+	public async after(context: Contracts.P2PWebSocket.ReceiveContext): Promise<void> {
 		context.response.payload = context.route.codec.response.serialize(context.response.data);
 	}
 }

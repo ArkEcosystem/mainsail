@@ -1,3 +1,4 @@
+// Which side opened a connection of the p2p transport.
 export enum Direction {
 	Inbound = "inbound",
 	Outbound = "outbound",
@@ -16,6 +17,7 @@ export enum ListenerState {
 	Stopping = "stopping",
 }
 
+// Why a connection of the p2p transport closed, was refused, or a request on it failed.
 export enum CloseReason {
 	LocalClose = "localClose",
 	RemoteClose = "remoteClose",

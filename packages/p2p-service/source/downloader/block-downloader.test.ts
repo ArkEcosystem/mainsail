@@ -3,11 +3,11 @@ import { Application } from "@mainsail/kernel";
 import { sleep } from "@mainsail/utils";
 
 import { describe } from "@mainsail/test-runner";
-import { constants } from "../constants";
-import { downloadCooldown } from "../../test/helpers/peer";
-import { PendingCommits } from "../pending-commits";
-import { getBlocksBudget } from "../routes/get-blocks";
-import { BlockDownloader } from "./block-downloader";
+import { constants } from "../constants.js";
+import { downloadCooldown } from "../../test/helpers/peer.js";
+import { PendingCommits } from "../pending-commits.js";
+import { getBlocksBudget } from "../routes/get-blocks.js";
+import { BlockDownloader } from "./block-downloader.js";
 
 describe<{
 	app: Application;

@@ -1,9 +1,8 @@
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
-import { CloseReason, ConnectionState } from "@mainsail/p2p-websocket";
 import { describe } from "@mainsail/test-runner";
 
-import { PeerCommunicator } from "./peer-communicator";
+import { PeerCommunicator } from "./peer-communicator.js";
 import {
 	GetApiNodes,
 	GetBlocks,
@@ -34,7 +33,7 @@ describe<{
 	beforeEach((context) => {
 		context.connection = {
 			send: async () => ({ headers }),
-			state: ConnectionState.Open,
+			state: Enums.P2P.ConnectionState.Open,
 		};
 		context.peer = { connection: context.connection, ip: "1.1.1.1", setLatency: () => {} };
 		context.headerService = { handle: () => {} };
@@ -95,11 +94,11 @@ describe<{
 	});
 
 	it("should fail without an open connection instead of dialing", async ({ communicator, peer }) => {
-		peer.connection.state = ConnectionState.Closed;
+		peer.connection.state = Enums.P2P.ConnectionState.Closed;
 
 		const error = await communicator.getStatus(peer).catch((error) => error);
 
-		assert.equal(error.reason, CloseReason.NotOpen);
+		assert.equal(error.reason, Enums.P2P.CloseReason.NotOpen);
 	});
 
 	it("should report a failed post to the disposer instead of throwing", async ({
@@ -162,7 +161,7 @@ describe<{
 
 		await communicator.postMessage(peer, Buffer.from("m"));
 
-		assert.equal(banPeer.getCallArgs(0)[1].reason, CloseReason.NotOpen);
+		assert.equal(banPeer.getCallArgs(0)[1].reason, Enums.P2P.CloseReason.NotOpen);
 		assert.equal(banPeer.getCallArgs(0)[1].message, "No open connection to 1.1.1.1");
 	});
 
