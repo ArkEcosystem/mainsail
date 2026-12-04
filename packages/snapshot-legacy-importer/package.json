@@ -27,7 +27,7 @@
 		"@mainsail/snapshot-legacy-exporter": "workspace:*",
 		"@mainsail/utils": "workspace:*",
 		"bstring": "0.3.9",
-		"viem": "2.55.19"
+		"viem": "2.58.8"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",

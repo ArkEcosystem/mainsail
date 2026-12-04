@@ -29,9 +29,9 @@
 		"@mainsail/logger-pino": "workspace:*",
 		"@mainsail/utils": "workspace:*",
 		"@mainsail/validation": "workspace:*",
-		"pg": "8.23.0",
+		"pg": "8.23.1",
 		"tmp": "0.2.7",
-		"typeorm": "1.1.0"
+		"typeorm": "1.1.4"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",
