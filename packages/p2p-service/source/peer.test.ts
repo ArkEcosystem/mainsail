@@ -101,6 +101,39 @@ describe<{
 		assert.true(peer.hasFailedDownloadRecently());
 	});
 
+	it("#hasFailedDownloadRecently - should hold twice as long after every further failed download, up to the longest", ({
+		peer,
+	}) => {
+		const fakeTimers = clock({ toFake: ["performance"] });
+
+		for (const cooldown of [1000, 2000, 4000, 8000]) {
+			peer.recordFailedDownload();
+
+			fakeTimers.tick(cooldown - 1);
+			assert.true(peer.hasFailedDownloadRecently());
+
+			fakeTimers.tick(1);
+			assert.false(peer.hasFailedDownloadRecently());
+		}
+
+		// 16 s, 32 s, 64 s, 128 s and 256 s follow; the tenth failure would bring 512 s.
+		for (let failure = 5; failure <= 10; failure++) {
+			peer.recordFailedDownload();
+		}
+
+		fakeTimers.tick(constants.FAILED_DOWNLOAD_COOLDOWN_MAX - 1);
+		assert.true(peer.hasFailedDownloadRecently());
+
+		fakeTimers.tick(1);
+		assert.false(peer.hasFailedDownloadRecently());
+
+		// The failures are not forgotten: one that comes much later is held for the longest time too.
+		fakeTimers.tick(24 * 3_600_000);
+		peer.recordFailedDownload();
+		fakeTimers.tick(constants.FAILED_DOWNLOAD_COOLDOWN_MAX - 1);
+		assert.true(peer.hasFailedDownloadRecently());
+	});
+
 	it("#hasFailedDownloadRecently - should last as long when the time of day is set back meanwhile", ({ peer }) => {
 		const fakeTimers = clock({ toFake: ["Date", "performance"] });
 		peer.recordFailedDownload();
