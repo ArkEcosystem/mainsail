@@ -4,6 +4,7 @@ import { Enums, Events } from "@mainsail/constants";
 
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
+import { constants } from "./constants";
 import { Peer } from "./peer";
 
 describe<{
@@ -100,6 +101,24 @@ describe<{
 		assert.equal((dispatched[0][1] as Contracts.P2PService.PeerData).header?.blockNumber, 2);
 
 		eventDispatcher.dispatch = () => {};
+	});
+
+	it("#hasFailedDownloadRecently - should hold for a while after a failed download was recorded", ({ peer }) => {
+		const fakeTimers = clock({ now: 1_000_000, toFake: ["Date"] });
+		assert.false(peer.hasFailedDownloadRecently());
+
+		peer.recordFailedDownload();
+		assert.true(peer.hasFailedDownloadRecently());
+
+		fakeTimers.tick(constants.FAILED_DOWNLOAD_COOLDOWN - 1);
+		assert.true(peer.hasFailedDownloadRecently());
+
+		fakeTimers.tick(1);
+		assert.false(peer.hasFailedDownloadRecently());
+
+		// Every failure starts the time anew.
+		peer.recordFailedDownload();
+		assert.true(peer.hasFailedDownloadRecently());
 	});
 
 	it("#header - should record when a header was received", ({ peer }) => {

@@ -4,6 +4,7 @@ import { sleep } from "@mainsail/utils";
 
 import { describe } from "@mainsail/test-runner";
 import { constants } from "../constants";
+import { downloadCooldown } from "../../test/helpers/peer";
 import { PendingCommits } from "../pending-commits";
 import { getBlocksBudget } from "../routes/get-blocks";
 import { BlockDownloader } from "./block-downloader";
@@ -12,7 +13,7 @@ describe<{
 	app: Application;
 	downloader: BlockDownloader;
 	pendingCommits: PendingCommits;
-}>("BlockDownloader", ({ it, assert, beforeEach, stub }) => {
+}>("BlockDownloader", ({ it, assert, beforeEach, stub, clock }) => {
 	const communicator = { getBlocks: async () => ({ blocks: [] }) };
 	const repository = { getActivePeers: () => [] };
 	const peerDisposer = { banPeer: () => {} };
@@ -31,7 +32,11 @@ describe<{
 	};
 	const logger = { debug: () => {}, error: () => {}, info: () => {}, warning: () => {} };
 
-	const makePeer = (blockNumber: number, ip = "1.2.3.4") => ({ header: { blockNumber }, ip });
+	const makePeer = (blockNumber: number, ip = "1.2.3.4") => ({
+		...downloadCooldown,
+		header: { blockNumber },
+		ip,
+	});
 	const makeBlock = (number: number, size = 1): Buffer => {
 		const buffer = Buffer.alloc(size);
 		buffer[0] = number;
@@ -204,6 +209,78 @@ describe<{
 		banPeer.calledOnce();
 		getBlocks.calledTimes(2);
 		assert.true(downloader.isDownloading());
+	});
+
+	it("#download - should not replay the job with the peer whose request failed, even when it is the only one", async ({
+		downloader,
+	}) => {
+		// The peer is still with us, as after a request our own queue had no room for. Replaying the job
+		// with it right away would fail the same way, over and over, without ever yielding.
+		const peer = makePeer(3);
+		stub(repository, "getActivePeers").returnValue([peer]);
+		const getBlocks = stub(communicator, "getBlocks").rejectedValue(new Error("requests already queued"));
+
+		downloader.download(peer);
+		await sleep(10);
+
+		getBlocks.calledOnce();
+		assert.false(downloader.isDownloading());
+	});
+
+	it("#download - should replay the job with another peer although the peer whose request failed is still with us", async ({
+		downloader,
+	}) => {
+		const peer = makePeer(3);
+		const other = makePeer(1000, "2.2.2.2");
+		stub(repository, "getActivePeers").returnValue([peer, other]);
+		const getBlocks = stub(communicator, "getBlocks").callsFake((from: { ip: string }) =>
+			from.ip === peer.ip ? Promise.reject(new Error("requests already queued")) : new Promise(() => {}),
+		);
+
+		downloader.download(peer);
+		await sleep(10);
+
+		getBlocks.calledTimes(2);
+		assert.equal(getBlocks.getCallArgs(1)[0], other);
+		assert.true(downloader.isDownloading());
+	});
+
+	it("#download - should not pass a job back and forth between peers whose requests fail", async ({ downloader }) => {
+		const peer = makePeer(3);
+		const other = makePeer(1000, "2.2.2.2");
+		stub(repository, "getActivePeers").returnValue([peer, other]);
+		const getBlocks = stub(communicator, "getBlocks").rejectedValue(new Error("requests already queued"));
+
+		downloader.download(peer);
+		await sleep(10);
+
+		// Each of them once, then nobody is left to take the job and it is given up.
+		getBlocks.calledTimes(2);
+		assert.equal(getBlocks.getCallArgs(1)[0], other);
+		assert.false(downloader.isDownloading());
+	});
+
+	it("#download - should leave a peer alone for a while after its download failed, then ask it again", async ({
+		downloader,
+	}) => {
+		const fakeTimers = clock({ now: Date.now(), toFake: ["Date"] });
+		const peer = makePeer(3);
+		const getBlocks = stub(communicator, "getBlocks").rejectedValue(new Error("boom"));
+
+		downloader.download(peer);
+		await sleep(10);
+		getBlocks.calledTimes(1);
+
+		// A header of the peer itself does not bring it back early either.
+		fakeTimers.tick(constants.FAILED_DOWNLOAD_COOLDOWN - 1);
+		downloader.download(peer);
+		await sleep(10);
+		getBlocks.calledTimes(1);
+
+		fakeTimers.tick(1);
+		downloader.download(peer);
+		await sleep(10);
+		getBlocks.calledTimes(2);
 	});
 
 	it("#download - should truncate the queue when no peer can serve the replay", async ({ downloader }) => {
