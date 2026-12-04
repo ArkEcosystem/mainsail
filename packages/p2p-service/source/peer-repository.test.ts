@@ -2,13 +2,14 @@ import { Events, Identifiers } from "@mainsail/constants";
 
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
+import { constants } from "./constants.js";
 import { Peer } from "./peer.js";
 import { PeerRepository } from "./peer-repository.js";
 
 describe<{
 	app: Application;
 	peerRepository: PeerRepository;
-}>("PeerRepository", ({ it, assert, beforeEach, spy }) => {
+}>("PeerRepository", ({ it, assert, beforeEach, spy, clock }) => {
 	const eventDispatcher = { dispatch: () => {}, listen: () => {} };
 	const configuration: any = {};
 
@@ -195,6 +196,47 @@ describe<{
 
 		assert.false(peerRepository.hasKnownPeer(peer.ip));
 		assert.throws(() => peerRepository.getKnownPeer(peer.ip));
+	});
+
+	it("#findForgottenPeer - should hand back a known peer that was forgotten, for a while", ({
+		peerRepository,
+		app,
+	}) => {
+		const fakeTimers = clock({ toFake: ["performance"] });
+		const peer = app.resolve(Peer).init("176.165.66.55", 4000);
+		const other = app.resolve(Peer).init("176.165.66.56", 4000);
+		peerRepository.setKnownPeer(peer);
+		peerRepository.setKnownPeer(other);
+		assert.undefined(peerRepository.findForgottenPeer(peer.ip));
+
+		peerRepository.forgetKnownPeer(peer);
+
+		// The very peer, with all it holds; it is a peer no longer.
+		assert.is(peerRepository.findForgottenPeer(peer.ip), peer);
+		assert.false(peerRepository.hasPeer(peer.ip));
+		assert.equal(peerRepository.getKnownPeers(), [other]);
+
+		// It stays to be found when it is a peer again meanwhile.
+		peerRepository.setActivePeer(peer);
+		assert.is(peerRepository.findForgottenPeer(peer.ip), peer);
+
+		fakeTimers.tick(constants.FORGOTTEN_PEER_RETENTION - 1);
+		assert.is(peerRepository.findForgottenPeer(peer.ip), peer);
+
+		// Each peer has its own time.
+		peerRepository.forgetKnownPeer(other);
+		fakeTimers.tick(1);
+		assert.undefined(peerRepository.findForgottenPeer(peer.ip));
+		assert.is(peerRepository.findForgottenPeer(other.ip), other);
+
+		// Forgetting a peer again starts its time anew.
+		fakeTimers.tick(constants.FORGOTTEN_PEER_RETENTION - 1);
+		peerRepository.forgetKnownPeer(other);
+		fakeTimers.tick(1);
+		assert.is(peerRepository.findForgottenPeer(other.ip), other);
+
+		fakeTimers.tick(constants.FORGOTTEN_PEER_RETENTION);
+		assert.undefined(peerRepository.findForgottenPeer(other.ip));
 	});
 
 	it("#hasKnownPeer - should return true if the known peer exists", ({ peerRepository: peerRepository, app }) => {

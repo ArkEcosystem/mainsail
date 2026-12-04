@@ -4,6 +4,8 @@ import { Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
 import { assert } from "@mainsail/utils";
 
+import { constants } from "./constants.js";
+
 @injectable()
 export class PeerRepository implements Contracts.P2PService.PeerRepository {
 	@inject(Identifiers.ServiceProvider.Configuration)
@@ -16,6 +18,7 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 	readonly #peers: Map<string, Contracts.P2PService.Peer> = new Map<string, Contracts.P2PService.Peer>();
 	readonly #peersPending: Map<string, Contracts.P2PService.Peer> = new Map<string, Contracts.P2PService.Peer>();
 	readonly #peersKnown: Map<string, Contracts.P2PService.Peer> = new Map<string, Contracts.P2PService.Peer>();
+	readonly #peersForgotten = new Map<string, { peer: Contracts.P2PService.Peer; forgottenAt: number }>();
 
 	public hasPeer(ip: string): boolean {
 		return this.#peers.has(ip) || this.#peersPending.has(ip) || this.#peersKnown.has(ip);
@@ -86,10 +89,21 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 
 	public forgetKnownPeer(peer: Contracts.P2PService.Peer): void {
 		this.#peersKnown.delete(peer.ip);
+
+		this.#dropExpiredForgottenPeers();
+		this.#peersForgotten.set(peer.ip, { forgottenAt: performance.now(), peer });
 	}
 
 	public hasKnownPeer(ip: string): boolean {
 		return this.#peersKnown.has(ip);
+	}
+
+	// The peer as it was when it was forgotten. It stays here until its time is up, also when it becomes
+	// a peer again meanwhile: whoever makes a peer for an address asks only when the address is in no list.
+	public findForgottenPeer(ip: string): Contracts.P2PService.Peer | undefined {
+		this.#dropExpiredForgottenPeers();
+
+		return this.#peersForgotten.get(ip)?.peer;
 	}
 
 	public removePeer(ip: string): void {
@@ -111,6 +125,16 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 
 	public hasMinimumPeers(): boolean {
 		return this.getActivePeers().length >= this.configuration.getRequired<number>("minimumNetworkReach");
+	}
+
+	#dropExpiredForgottenPeers(): void {
+		const now = performance.now();
+
+		for (const [ip, { forgottenAt }] of this.#peersForgotten) {
+			if (now - forgottenAt >= constants.FORGOTTEN_PEER_RETENTION) {
+				this.#peersForgotten.delete(ip);
+			}
+		}
 	}
 
 	// Takes the peer off the active list and announces that; returns it, or nothing if it was not active.

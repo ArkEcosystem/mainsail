@@ -20,6 +20,12 @@ export const constants = {
 	FAILED_DOWNLOAD_COOLDOWN: 1000,
 	FAILED_DOWNLOAD_COOLDOWN_MAX: 300_000,
 
+	// A known peer that is given up is kept aside for this long and handed back, as it was, if its address
+	// turns up again. A peer takes what we know of it along when it is forgotten, its failed downloads
+	// above all, and it can have itself forgotten: it only has to refuse our dial. Not shorter than
+	// FAILED_DOWNLOAD_COOLDOWN_MAX, so that staying away until we forget is no shorter than the pause.
+	FORGOTTEN_PEER_RETENTION: 300_000,
+
 	// A peer whose header we last received this many block times ago is asked for its status, this many
 	// peers per turn of the service loop. On a live network no header gets that old: every exchange with
 	// a peer carries one, and there are several per block.

@@ -78,10 +78,21 @@ export class ServiceProvider extends Providers.ServiceProvider {
 		this.app.bind(Identifiers.P2P.Downloader.Proposal).to(ProposalDownloader).inSingletonScope();
 		this.app.bind(Identifiers.P2P.Downloader.Message).to(MessageDownloader).inSingletonScope();
 
-		// Peers are assumed to listen on the same port we do; it is configured on the transport.
+		// Peers are assumed to listen on the same port we do; it is configured on the transport. A peer we
+		// gave up a moment ago is not made anew: it comes back as it was, so that being forgotten does not
+		// clear what it did, and with its dials counted from the start like those of a new peer.
 		this.app.bind<Contracts.P2PService.PeerFactory>(Identifiers.P2P.Peer.Factory).toFactory(() => (ip: string) => {
 			const sanitizedIp = IpAddress.sanitizeRemoteAddress(ip);
 			assert.string(sanitizedIp);
+
+			const forgottenPeer = this.app
+				.get<Contracts.P2PService.PeerRepository>(Identifiers.P2P.Peer.Repository)
+				.findForgottenPeer(sanitizedIp);
+			if (forgottenPeer) {
+				forgottenPeer.dialAttempts = 0;
+
+				return forgottenPeer;
+			}
 
 			return this.app
 				.resolve(Peer)

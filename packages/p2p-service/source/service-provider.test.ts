@@ -177,6 +177,29 @@ describe<{
 		assert.is.not(peerFactory("178.165.55.1"), peer);
 	});
 
+	it("#register - should bind a peer factory that hands back a peer that was forgotten, with its dials counted anew", async ({
+		app,
+		serviceProvider,
+	}) => {
+		await serviceProvider.register();
+		const peerFactory = app.get<Contracts.P2PService.PeerFactory>(Identifiers.P2P.Peer.Factory);
+		const repository = app.get<Contracts.P2PService.PeerRepository>(Identifiers.P2P.Peer.Repository);
+
+		const peer = peerFactory("178.165.55.1");
+		peer.dialAttempts = 5;
+		peer.recordFailedDownload();
+		repository.setKnownPeer(peer);
+		repository.forgetKnownPeer(peer);
+
+		// What the peer did is not cleared by our forgetting it, however the address is written.
+		const restored = peerFactory("::ffff:178.165.55.1");
+		assert.is(restored, peer);
+		assert.is(restored.dialAttempts, 0);
+		assert.true(restored.hasFailedDownloadRecently());
+
+		assert.is.not(peerFactory("178.165.55.2"), peer);
+	});
+
 	it("#register - should bind a peer factory that refuses what is not an address", async ({
 		app,
 		serviceProvider,
