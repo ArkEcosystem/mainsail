@@ -7,7 +7,7 @@ import { createServer, Server } from "http";
 
 import { publicLookup } from "./public-lookup";
 
-describe<{ server: Server; url: string }>("publicLookup", ({ it, assert, beforeAll, afterAll, stub }) => {
+describe<{ server: Server; url: string }>("publicLookup", ({ it, assert, beforeAll, afterAll, nock, stub }) => {
 	const resolveTo = (result: unknown, family?: number) =>
 		stub(dns, "lookup").callsFake((_: string, __: unknown, callback: Function) => callback(null, result, family));
 
@@ -15,6 +15,9 @@ describe<{ server: Server; url: string }>("publicLookup", ({ it, assert, beforeA
 		new Promise<{ error: Error | null; result: unknown; family?: number }>((resolve) => {
 			publicLookup(hostname, options, (error, result, family) => resolve({ error, family, result }));
 		});
+
+	beforeAll(() => nock.restore());
+	afterAll(() => nock.activate());
 
 	beforeAll(async (context) => {
 		context.server = createServer((_, response) => response.end("hi")).listen(0, "127.0.0.1");
