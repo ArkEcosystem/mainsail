@@ -2,7 +2,7 @@ import type { Contracts } from "@mainsail/contracts";
 
 import { Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
-import { assert, IpAddress } from "@mainsail/utils";
+import { assert } from "@mainsail/utils";
 
 import { constants } from "./constants.js";
 import { Peer } from "./peer.js";
@@ -30,11 +30,7 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 	}
 
 	public getPeer(ip: string): Contracts.P2PService.Peer {
-		const sanitizedIp = IpAddress.sanitizeRemoteAddress(ip);
-		assert.string(sanitizedIp);
-
-		const peer =
-			this.#peers.get(sanitizedIp) ?? this.#peersPending.get(sanitizedIp) ?? this.#peersKnown.get(sanitizedIp);
+		const peer = this.#peers.get(ip) ?? this.#peersPending.get(ip) ?? this.#peersKnown.get(ip);
 		if (peer) {
 			return peer;
 		}
@@ -42,8 +38,8 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 		this.#dropExpiredForgottenPeers();
 
 		return (
-			this.#peersForgotten.get(sanitizedIp)?.peer ??
-			new Peer().init(sanitizedIp, Number(this.websocketConfiguration.getRequired<number>("server.port")))
+			this.#peersForgotten.get(ip)?.peer ??
+			new Peer().init(ip, Number(this.websocketConfiguration.getRequired<number>("server.port")))
 		);
 	}
 
