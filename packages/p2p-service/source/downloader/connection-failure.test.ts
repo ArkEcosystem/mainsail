@@ -15,7 +15,7 @@ import { MessageDownloader } from "./message-downloader.js";
 describe<{
 	downloader: MessageDownloader;
 	repository: PeerRepository;
-	communicator: { calls: number; getMessages: () => Promise<unknown> };
+	communicator: { calls: number; reason: Enums.P2P.CloseReason; getMessages: () => Promise<unknown> };
 	peer: any;
 }>("Downloading from a peer whose connection failed", ({ it, assert, beforeEach }) => {
 	// Far more attempts than any test needs; past it the request just stays open, so that a downloader
@@ -41,8 +41,9 @@ describe<{
 					return new Promise(() => {});
 				}
 
-				throw new ConnectionError(Enums.P2P.CloseReason.NotOpen, "No open connection to 1.2.3.4");
+				throw new ConnectionError(context.communicator.reason, "No request to 1.2.3.4 went out");
 			},
+			reason: Enums.P2P.CloseReason.NotOpen,
 		};
 
 		const app = new Application();
@@ -115,5 +116,30 @@ describe<{
 
 		await timer;
 		assert.true(timerFired);
+	});
+
+	it("should ask the peer once and keep it active when our own queue had no room for the request", async ({
+		downloader,
+		repository,
+		communicator,
+		peer,
+	}) => {
+		communicator.reason = Enums.P2P.CloseReason.RequestQueueFull;
+
+		downloader.download(peer);
+
+		for (
+			let turn = 0;
+			turn < 10 * ATTEMPTS_BEFORE_GIVING_IN && communicator.calls < ATTEMPTS_BEFORE_GIVING_IN;
+			turn++
+		) {
+			await Promise.resolve();
+		}
+
+		// The peer did nothing wrong and stays; the short pause is all that keeps the retry from it.
+		assert.equal(communicator.calls, 1);
+		assert.true(repository.hasActivePeer(peer.ip));
+		assert.true(peer.hasFailedDownloadRecently());
+		assert.false(downloader.isDownloading());
 	});
 });
