@@ -2,9 +2,9 @@
 	"name": "sync-checks",
 	"type": "module",
 	"dependencies": {
-		"express": "5.2.1",
-		"got": "15.1.0",
-		"viem": "2.55.19"
+		"express": "5.3.0",
+		"got": "16.2.0",
+		"viem": "2.58.8"
 	},
 	"engines": {
 		"node": ">=20"

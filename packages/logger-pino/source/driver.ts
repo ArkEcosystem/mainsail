@@ -251,19 +251,15 @@ export class PinoLogger implements Contracts.Kernel.Logger {
 
 	#getFileStream(options: { interval: string }): Writable {
 		return createStream(
-			(time: number | Date, index?: number): string => {
-				if (!time) {
+			(rotation: { index: number; time: Date } | null): string => {
+				if (!rotation) {
 					return `${this.app.name()}-current.log`;
 				}
 
-				if (typeof time === "number") {
-					time = new Date(time);
-				}
+				let filename: string = rotation.time.toISOString().slice(0, 10);
 
-				let filename: string = time.toISOString().slice(0, 10);
-
-				if (index && index > 1) {
-					filename += `.${index}`;
+				if (rotation.index > 0) {
+					filename += `.${rotation.index + 1}`;
 				}
 
 				return `${this.app.name()}-${filename}.log.gz`;

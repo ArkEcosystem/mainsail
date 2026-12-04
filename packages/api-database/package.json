@@ -27,8 +27,8 @@
 		"@mainsail/kernel": "workspace:*",
 		"@mainsail/utils": "workspace:*",
 		"dayjs": "1.11.23",
-		"pg": "8.23.0",
-		"typeorm": "1.1.0"
+		"pg": "8.23.1",
+		"typeorm": "1.1.4"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",
