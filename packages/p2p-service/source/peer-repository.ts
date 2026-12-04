@@ -20,17 +20,17 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 	@inject(Identifiers.Services.EventDispatcher.Service)
 	private readonly events!: Contracts.Kernel.EventDispatcher;
 
-	readonly #peers: Map<string, Contracts.P2PService.Peer> = new Map<string, Contracts.P2PService.Peer>();
-	readonly #peersPending: Map<string, Contracts.P2PService.Peer> = new Map<string, Contracts.P2PService.Peer>();
-	readonly #peersKnown: Map<string, Contracts.P2PService.Peer> = new Map<string, Contracts.P2PService.Peer>();
+	readonly #peersActive = new Map<string, Contracts.P2PService.Peer>();
+	readonly #peersPending = new Map<string, Contracts.P2PService.Peer>();
+	readonly #peersKnown = new Map<string, Contracts.P2PService.Peer>();
 	readonly #peersForgotten = new Map<string, { peer: Contracts.P2PService.Peer; forgottenAt: number }>();
 
 	public hasPeer(ip: string): boolean {
-		return this.#peers.has(ip) || this.#peersPending.has(ip) || this.#peersKnown.has(ip);
+		return this.#peersActive.has(ip) || this.#peersPending.has(ip) || this.#peersKnown.has(ip);
 	}
 
 	public getPeer(ip: string): Contracts.P2PService.Peer {
-		const peer = this.#peers.get(ip) ?? this.#peersPending.get(ip) ?? this.#peersKnown.get(ip);
+		const peer = this.#peersActive.get(ip) ?? this.#peersPending.get(ip) ?? this.#peersKnown.get(ip);
 		if (peer) {
 			return peer;
 		}
@@ -44,11 +44,11 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 	}
 
 	public getActivePeers(): Contracts.P2PService.Peer[] {
-		return [...this.#peers.values()];
+		return [...this.#peersActive.values()];
 	}
 
 	public getActivePeer(ip: string): Contracts.P2PService.Peer {
-		const peer: Contracts.P2PService.Peer | undefined = this.#peers.get(ip);
+		const peer = this.#peersActive.get(ip);
 
 		assert.defined(peer);
 
@@ -60,13 +60,13 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 	public setActivePeer(peer: Contracts.P2PService.Peer): void {
 		this.#peersPending.delete(peer.ip);
 		this.#peersKnown.delete(peer.ip);
-		this.#peers.set(peer.ip, peer);
+		this.#peersActive.set(peer.ip, peer);
 
 		void this.events.dispatch(Events.PeerEvent.Added, peer.toData());
 	}
 
 	public hasActivePeer(ip: string): boolean {
-		return this.#peers.has(ip);
+		return this.#peersActive.has(ip);
 	}
 
 	public getPendingPeers(): Contracts.P2PService.Peer[] {
@@ -139,10 +139,10 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 	}
 
 	#forgetActivePeer(ip: string): Contracts.P2PService.Peer | undefined {
-		const peer = this.#peers.get(ip);
+		const peer = this.#peersActive.get(ip);
 
 		if (peer) {
-			this.#peers.delete(ip);
+			this.#peersActive.delete(ip);
 
 			void this.events.dispatch(Events.PeerEvent.Removed, peer.toData());
 		}
