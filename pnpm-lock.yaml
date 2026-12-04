@@ -2451,8 +2451,8 @@ importers:
         specifier: 4.8.0
         version: 4.8.0
       rotating-file-stream:
-        specifier: 3.2.10
-        version: 3.2.10
+        specifier: 4.0.0
+        version: 4.0.0
       split2:
         specifier: 4.2.0
         version: 4.2.0
@@ -9139,9 +9139,9 @@ packages:
     resolution: {integrity: sha512-g6QUff04oZpHs0eG5p83rFLhHeV00ug/Yf9nZM6fLeUrPguBTkTQOdpAWWspMh55TZfVQDPaN3NQJfbVRAxdIw==}
     engines: {iojs: '>=1.0.0', node: '>=0.10.0'}
 
-  rotating-file-stream@3.2.10:
-    resolution: {integrity: sha512-9kviflu1v0iTD3MNoRLjPuuqLTsTOrovKdadoSYcUsgY5mKFNuhcM7WifJcwvxfIP6YJdVVxgWQr9YS3lJS+bg==}
-    engines: {node: '>=14.0'}
+  rotating-file-stream@4.0.0:
+    resolution: {integrity: sha512-JqUtVjzM4Yl4t28fEXpdGc66j22ftqRKSZ3TqQQ7/cJaKAMz3nFRGcvDxLDv3o/jrhE6bLvdR6bftuwLIcle5Q==}
+    engines: {node: '>=22.0'}
 
   router@2.2.0:
     resolution: {integrity: sha512-nLTrUKm2UyiL7rlhapu/Zl45FwNgkZGaCpZbIHajDYgwlJCOzLSk+cIPAnsEqV955GjILJnKbdQC1nVPz+gAYQ==}
@@ -15835,7 +15835,7 @@ snapshots:
 
   reusify@1.1.0: {}
 
-  rotating-file-stream@3.2.10: {}
+  rotating-file-stream@4.0.0: {}
 
   router@2.2.0(supports-color@7.2.0):
     dependencies:

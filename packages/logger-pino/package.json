@@ -31,7 +31,7 @@
 		"pump": "3.0.4",
 		"pumpify": "2.0.1",
 		"readable-stream": "4.8.0",
-		"rotating-file-stream": "3.2.10",
+		"rotating-file-stream": "4.0.0",
 		"split2": "4.2.0"
 	},
 	"devDependencies": {
