@@ -20,10 +20,10 @@ import {
 	PostProposal,
 } from "./routes/index.js";
 
-// Port of the @mainsail/p2p communicator over the new transport, without throttling. The responses are
-// checked against the schema of their route by ValidateSendMiddleware. Every request waits the
-// transport's REQUEST_TIMEOUT for its response, except for a batch of blocks. It never connects: a peer
-// without an open connection is not an active peer, and the service loop dials known peers.
+// The requests we send to a peer, one method per route. The responses are checked against the schema
+// of their route by ValidateSendMiddleware. Every request waits the transport's REQUEST_TIMEOUT for
+// its response, except for a batch of blocks. It never connects: a peer without an open connection is
+// not an active peer, and the service loop dials known peers.
 @injectable()
 export class PeerCommunicator implements Contracts.P2PService.PeerCommunicator {
 	@inject(Identifiers.ServiceProvider.Configuration)

@@ -7,8 +7,8 @@ import { readJSONSync } from "fs-extra/esm";
 
 type SeedData = { ip: string; port: number };
 
-// Moved from PeerDiscoverer.populateSeedPeers of @mainsail/p2p: the list in peers.json, extended by
-// the first configured source that answers (a local file or a URL returning the same shape).
+// The seed peers: the list in peers.json, extended by the first configured source that answers (a
+// local file or a URL returning the same shape).
 @injectable()
 export class Seeds implements Contracts.P2PService.Seeds {
 	@inject(Identifiers.Application.Instance)

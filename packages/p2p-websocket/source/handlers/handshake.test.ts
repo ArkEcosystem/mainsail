@@ -4,6 +4,7 @@ import type { Message } from "../interfaces/index.js";
 
 import { constants } from "../constants.js";
 import { CloseReason, Direction } from "../enums.js";
+import { ConnectionError } from "../errors.js";
 import { Handshake } from "./handshake.js";
 
 type Probe = {
@@ -137,5 +138,22 @@ describe("Handshake", ({ it, assert, clock }) => {
 		probe.handshake.onReject({ reason: CloseReason.Banned, type: "reject" });
 
 		assert.equal(probe.failed, ["Unexpected hello", "Unexpected reject"]);
+	});
+
+	it("should fail with the error it is aborted with, and ignore an abort once it is over", async () => {
+		const aborted = make(Direction.Inbound);
+		const started = aborted.handshake.start().catch((error) => error);
+
+		aborted.handshake.abort(new ConnectionError(CloseReason.RemoteClose, "Socket closed during handshake"));
+
+		assert.equal((await started).reason, CloseReason.RemoteClose);
+
+		const done = make(Direction.Outbound);
+		const opened = done.handshake.start();
+		done.handshake.onHello(hello);
+		done.handshake.abort(new ConnectionError(CloseReason.RemoteClose, "Socket closed during handshake"));
+
+		await opened;
+		assert.equal(done.failed, []);
 	});
 });
