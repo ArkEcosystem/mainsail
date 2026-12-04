@@ -28,6 +28,7 @@ export default [
 	{
 		languageOptions: {
 			parserOptions: {
+				disallowAutomaticSingleRunInference: true,
 				projectService: true,
 				tsconfigRootDir: import.meta.dirname,
 			},
