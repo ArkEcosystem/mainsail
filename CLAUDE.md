@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Mainsail is a TypeScript-based Layer 1 blockchain protocol — the next evolution of ARK Core — featuring a new BFT consensus engine. It is a pnpm + Nx + Lerna monorepo with 64 packages under `packages/`.
+Mainsail is a TypeScript-based Layer 1 blockchain protocol — the next evolution of ARK Core — featuring a new BFT consensus engine. It is a pnpm + Nx + Lerna monorepo with 65 packages under `packages/`.
 
 ## Commands
 
@@ -160,9 +160,16 @@ CPU-intensive work is offloaded to Node.js worker threads via a lightweight IPC 
 
 Worker scripts (`worker-script.ts`) instantiate a `Ipc.Handler` wrapping the actual handler class.
 
-### P2P Layer (`packages/p2p`)
+### P2P Layer (`packages/p2p-*`)
 
-WebSocket-based peer networking built on Hapi + custom `hapi-nes`. Handles peer discovery, block/proposal/message downloading, header exchange, and rate limiting. The `ServiceProvider` registers ~20 services including `PeerCommunicator`, `Broadcaster`, `PeerVerifier`, and three downloaders (blocks, proposals, messages).
+Peer networking over an own WebSocket transport, split into four packages that bind `Identifiers.P2P.*`:
+
+- **`packages/p2p-websocket`** — the transport: listener and dialer, handshake (`hello` with the protocol version and the software version), heartbeat, ban list, typed routes with codecs, send/receive middleware, per-route request limits. It also owns all connection policy as `ConnectionVerifier`s: address family, whitelist/blacklist, duplicate address, connections per /24 subnet, inbound/outbound limits.
+- **`packages/p2p-service`** — the peer layer: peers (known / pending / active), verification, discovery and the dial queue, the routes (`getStatus`, `getPeers`, `getBlocks`, `getMessages`, `getProposal`, `postMessage`, `postProposal`, `getApiNodes`) with their protobuf codecs and JSON schemas, `PeerCommunicator`, `Broadcaster`, header exchange and the three downloaders (blocks, proposals, messages).
+- **`packages/p2p-api-nodes`** — optional plugin: the directory of public API nodes.
+- **`packages/p2p-statistic`** — optional plugin: per-round request statistics.
+
+A request for an unknown path gets the sender banned, so a route must be served by `p2p-service` even when its data comes from an optional plugin (which is then injected with `@optional()`).
 
 ### State Management (`packages/state`)
 

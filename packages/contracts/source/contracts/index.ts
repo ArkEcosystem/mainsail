@@ -14,7 +14,6 @@ export * as NetworkGenerator from "./network-generator.js";
 export * as P2PApiNodes from "./p2p-api-nodes/index.js";
 export * as P2PService from "./p2p-service/index.js";
 export * as P2PStatistic from "./p2p-statistic/index.js";
-export * as P2P from "./p2p/index.js";
 export * as Processor from "./processor/index.js";
 export * as Serializer from "./serializer.js";
 export * as Shared from "./shared/index.js";

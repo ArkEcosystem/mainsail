@@ -210,7 +210,6 @@ export const Identifiers = {
 		Logger: Symbol("P2P<Logger>"),
 		Peer: {
 			Communicator: Symbol("P2P<Peer.Communicator>"),
-			Connector: Symbol("P2P<Peer.Connector>"),
 			DialQueue: Symbol("P2P<Peer.DialQueue>"),
 			Discoverer: Symbol("P2P<Peer.Discoverer>"),
 			Disposer: Symbol("P2P<Peer.Disposer>"),
@@ -221,20 +220,10 @@ export const Identifiers = {
 			Verifier: Symbol("P2P<Peer.Verifier>"),
 		},
 		PendingCommits: Symbol("P2P<PendingCommits>"),
-		Routes: Symbol("P2P<Routes>"),
-		Server: Symbol("P2P<Server>"),
 		Service: Symbol("P2P<Service>"),
-		State: Symbol("P2P<State>"),
 		Statistic: {
 			Logger: Symbol("P2P<Statistic.Logger>"),
 			Service: Symbol("P2P<Statistic.Service>"),
-		},
-		Throttle: {
-			Factory: Symbol("P2P<Throttle.Factory>"),
-		},
-		TxPoolNode: {
-			Factory: Symbol("P2P<TxPoolNode.Factory>"),
-			Verifier: Symbol("P2P<TxPoolNode.Verifier>"),
 		},
 		WebSocket: {
 			BanList: Symbol("P2P<WebSocket.BanList>"),
