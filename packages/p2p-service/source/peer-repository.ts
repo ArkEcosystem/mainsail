@@ -100,14 +100,18 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 	public forgetKnownPeer(peer: Contracts.P2PService.Peer): void {
 		this.#peersKnown.delete(peer.ip);
 
-		this.#dropExpiredForgottenPeers();
-		this.#peersForgotten.set(peer.ip, { forgottenAt: performance.now(), peer });
+		this.#setForgottenPeer(peer);
 	}
 
 	public removePeer(ip: string): void {
-		this.#forgetActivePeer(ip);
+		const peer = this.#forgetActivePeer(ip) ?? this.#peersKnown.get(ip);
+
 		this.#peersPending.delete(ip);
 		this.#peersKnown.delete(ip);
+
+		if (peer) {
+			this.#setForgottenPeer(peer);
+		}
 	}
 
 	public demotePeer(ip: string): void {
@@ -125,6 +129,11 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 		return this.getActivePeers().length >= this.configuration.getRequired<number>("minimumNetworkReach");
 	}
 
+	#setForgottenPeer(peer: Contracts.P2PService.Peer): void {
+		this.#dropExpiredForgottenPeers();
+		this.#peersForgotten.set(peer.ip, { forgottenAt: performance.now(), peer });
+	}
+
 	#dropExpiredForgottenPeers(): void {
 		const now = performance.now();
 
@@ -135,7 +144,6 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 		}
 	}
 
-	// Takes the peer off the active list and announces that; returns it, or nothing if it was not active.
 	#forgetActivePeer(ip: string): Contracts.P2PService.Peer | undefined {
 		const peer = this.#peers.get(ip);
 

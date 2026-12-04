@@ -289,6 +289,41 @@ describe<{
 		assert.equal(peerRepository.getKnownPeers(), []);
 	});
 
+	it("#removePeer - should keep aside a peer that was active or known, to be handed back as it was for a while", ({
+		peerRepository,
+		app,
+	}) => {
+		const fakeTimers = clock({ toFake: ["performance"] });
+		const active = app.resolve(Peer).init("176.165.66.55", 4000);
+		const pending = app.resolve(Peer).init("176.165.44.33", 4000);
+		const known = app.resolve(Peer).init("176.165.22.11", 4000);
+		peerRepository.setActivePeer(active);
+		peerRepository.setPendingPeer(pending);
+		peerRepository.setKnownPeer(known);
+		// A known peer that is connecting again is in both lists.
+		peerRepository.setPendingPeer(known);
+		active.dialAttempts = 2;
+		active.recordFailedDownload();
+
+		for (const peer of [active, pending, known]) {
+			peerRepository.removePeer(peer.ip);
+			assert.false(peerRepository.hasPeer(peer.ip));
+		}
+
+		// What the peer did is not cleared by its removal, a ban for one.
+		const restored = peerRepository.getPeer(active.ip);
+		assert.is(restored, active);
+		assert.is(restored.dialAttempts, 0);
+		assert.true(restored.hasFailedDownloadRecently());
+		assert.is(peerRepository.getPeer(known.ip), known);
+		// A peer that never got past pending is made anew.
+		assert.is.not(peerRepository.getPeer(pending.ip), pending);
+
+		fakeTimers.tick(constants.FORGOTTEN_PEER_RETENTION);
+		assert.is.not(peerRepository.getPeer(active.ip), active);
+		assert.is.not(peerRepository.getPeer(known.ip), known);
+	});
+
 	it("should announce active peers being set and forgotten, but not pending or known ones", ({
 		peerRepository,
 		app,
