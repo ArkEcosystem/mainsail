@@ -281,12 +281,12 @@ export class BlockDownloader implements Contracts.P2PService.Downloader {
 		}
 
 		const isFirstJob = index === 0;
-		const isSoleJob = this.#downloadJobs.length === 1;
 		const blockNumberFrom = isFirstJob ? this.stateStore.getBlockNumber() + 1 : job.blockNumberFrom;
 
-		// A sole job may shrink to whatever the new peer can serve; a job with successors must
-		// keep its exact range so the requested ranges stay contiguous.
-		const requiredBlockNumber = isSoleJob ? blockNumberFrom : Math.max(blockNumberFrom, job.blockNumberTo);
+		// The first job goes to any peer that has the next block: the blocks we wait for must not depend
+		// on a peer that claims the whole range, which only another peer making that claim could be. A
+		// later job needs a peer that has all of its range, so the requested ranges stay contiguous.
+		const requiredBlockNumber = isFirstJob ? blockNumberFrom : job.blockNumberTo;
 
 		const peers = this.repository
 			.getActivePeers()
@@ -305,7 +305,16 @@ export class BlockDownloader implements Contracts.P2PService.Downloader {
 
 		const peer = getRandomPeer(peers);
 
-		const blockNumberTo = isSoleJob ? this.#calculateBlockNumberTo(peer, blockNumberFrom - 1) : job.blockNumberTo;
+		// A first job keeps its range if it has successors and the new peer has all of it. Otherwise it
+		// becomes what that peer can serve, and successors, which would no longer follow on from it,
+		// are given up; the next header asks for their blocks again.
+		const keepsRange =
+			!isFirstJob || (this.#downloadJobs.length > 1 && peer.header.blockNumber > job.blockNumberTo);
+		if (!keepsRange) {
+			this.#downloadJobs = [job];
+		}
+
+		const blockNumberTo = keepsRange ? job.blockNumberTo : this.#calculateBlockNumberTo(peer, blockNumberFrom - 1);
 
 		// Skip if blockNumberFrom is higher than blockNumberTo
 		if (isFirstJob && blockNumberFrom > blockNumberTo) {
