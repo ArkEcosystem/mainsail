@@ -2,6 +2,8 @@ import { EnvironmentVariables } from "@mainsail/constants";
 import { Environment } from "@mainsail/kernel";
 
 export const defaults = {
+	// Addresses we never connect with; `*` stands for any run of characters, as in "178.165.*".
+	blacklist: [],
 	logger: {
 		// Transport-level logging (connections accepted, rejected and closed). Off unless debugging.
 		enabled: Environment.isTrue(EnvironmentVariables.MAINSAIL_P2P_WEBSOCKET_LOGGER_ENABLED),
@@ -15,6 +17,10 @@ export const defaults = {
 		// has its own limit: a further inbound socket is refused as full, a further dial is not made.
 		maxInboundConnections: Environment.get(EnvironmentVariables.MAINSAIL_P2P_MAX_INBOUND_CONNECTIONS, 50),
 		maxOutboundConnections: Environment.get(EnvironmentVariables.MAINSAIL_P2P_MAX_OUTBOUND_CONNECTIONS, 50),
+		// Connections, of either direction, that may exist at once with addresses of one /24 subnet.
+		maxSameSubnetConnections: Environment.get(EnvironmentVariables.MAINSAIL_P2P_MAX_PEERS_SAME_SUBNET, 5),
 		port: Environment.get(EnvironmentVariables.MAINSAIL_P2P_PORT, 4002),
 	},
+	// The only addresses we connect with, written like the blacklist; by default every address.
+	whitelist: ["*"],
 };

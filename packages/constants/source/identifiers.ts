@@ -215,7 +215,6 @@ export const Identifiers = {
 			Discoverer: Symbol("P2P<Peer.Discoverer>"),
 			Disposer: Symbol("P2P<Peer.Disposer>"),
 			Factory: Symbol("P2P<Peer.Factory>"),
-			IpVerifier: Symbol("P2P<Peer.IpVerifier>"),
 			Processor: Symbol("P2P<Peer.Processor>"),
 			Repository: Symbol("P2P<Peer.Repository>"),
 			Seeds: Symbol("P2P<Peer.Seeds>"),
@@ -242,6 +241,7 @@ export const Identifiers = {
 			Connection: {
 				Factory: Symbol("P2P<WebSocket.Connection.Factory>"),
 				Repository: Symbol("P2P<WebSocket.Connection.Repository>"),
+				SubnetLimitExemption: Symbol("P2P<WebSocket.Connection.SubnetLimitExemption>"),
 				Verifiers: Symbol("P2P<WebSocket.Connection.Verifiers>"),
 			},
 			Dialer: Symbol("P2P<WebSocket.Dialer>"),

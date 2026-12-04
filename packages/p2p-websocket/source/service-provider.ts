@@ -13,6 +13,7 @@ import { ConnectionLimitVerifier } from "./connection-limit-verifier.js";
 import { ConnectionRepository } from "./connection-repository.js";
 import { Connection } from "./connection.js";
 import { Dialer } from "./dialer.js";
+import { IpVerifier } from "./ip-verifier.js";
 import { Listener } from "./listener.js";
 import { Logger } from "./logger.js";
 import { ReceiveCodecMiddleware, RequestLimitMiddleware, SendCodecMiddleware } from "./middleware/index.js";
@@ -20,6 +21,7 @@ import { Router } from "./router.js";
 import { Sender } from "./sender.js";
 import { Server } from "./server.js";
 import { Service } from "./service.js";
+import { SubnetLimitVerifier } from "./subnet-limit-verifier.js";
 
 // Binds the transport. Register it before the package that owns the server lifecycle.
 @injectable()
@@ -32,11 +34,14 @@ export class ServiceProvider extends Providers.ServiceProvider {
 		// Verifiers run in this order at accept time: the cheapest, most definitive check first. The ban list
 		// and the repository are bound under their own identifiers because others use them too.
 		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).to(AddressFamilyVerifier).inSingletonScope();
+		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).to(IpVerifier).inSingletonScope();
 		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).toService(Identifiers.P2P.WebSocket.BanList);
 		this.app
 			.bind(Identifiers.P2P.WebSocket.Connection.Verifiers)
 			.toService(Identifiers.P2P.WebSocket.Connection.Repository);
-		// After the duplicate check, so a second socket from a connected address is told so and not that we are full.
+		// After the duplicate check, so a second socket from a connected address is told so and not that its
+		// subnet or we are full. The subnet comes first: it is about the address, and tells a dialer more.
+		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).to(SubnetLimitVerifier).inSingletonScope();
 		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).to(ConnectionLimitVerifier).inSingletonScope();
 
 		this.app
@@ -65,6 +70,7 @@ export class ServiceProvider extends Providers.ServiceProvider {
 
 	public configSchema(): Joi.AnySchema {
 		return Joi.object({
+			blacklist: Joi.array().items(Joi.string()).required(),
 			logger: Joi.object({
 				enabled: Joi.bool().required(),
 			}).required(),
@@ -75,8 +81,10 @@ export class ServiceProvider extends Providers.ServiceProvider {
 					.required(),
 				maxInboundConnections: Joi.number().integer().min(0).required(),
 				maxOutboundConnections: Joi.number().integer().min(0).required(),
+				maxSameSubnetConnections: Joi.number().integer().min(0).required(),
 				port: Joi.number().integer().min(1).max(65_535).required(),
 			}).required(),
+			whitelist: Joi.array().items(Joi.string()).required(),
 		}).unknown(true);
 	}
 }

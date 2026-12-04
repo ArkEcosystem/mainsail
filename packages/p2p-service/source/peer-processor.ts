@@ -12,8 +12,8 @@ const BAN_REASONS = new Set<CloseReason>([CloseReason.PayloadTooLarge, CloseReas
 
 // Turns connections into active peers: every connection, dialed or inbound, is accepted and verified
 // through the hook installed on the transport, so a peer becomes active only after a handshake and a
-// verification. It applies no address rules: those run on the transport (PeerIpVerifier, ban list) for
-// every inbound socket and every dial. Nothing calls it, so it has no contract; the provider constructs it.
+// verification. It applies no address rules: those are the transport's, for every inbound socket and
+// every dial. Nothing calls it, so it has no contract; the provider constructs it.
 @injectable()
 export class PeerProcessor {
 	@inject(Identifiers.P2P.WebSocket.Service)

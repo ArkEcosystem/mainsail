@@ -34,6 +34,4 @@ export interface PeerRepository {
 
 	// Whether there are at least `minimumNetworkReach` active peers; always true with a minimum of 0.
 	hasMinimumPeers(): boolean;
-
-	getSameSubnetPeers(ip: string): Peer[];
 }
