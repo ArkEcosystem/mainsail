@@ -41,14 +41,10 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 
 		this.#dropExpiredForgottenPeers();
 
-		const forgottenPeer = this.#peersForgotten.get(sanitizedIp)?.peer;
-		if (forgottenPeer) {
-			forgottenPeer.dialAttempts = 0;
-
-			return forgottenPeer;
-		}
-
-		return new Peer().init(sanitizedIp, Number(this.websocketConfiguration.getRequired<number>("server.port")));
+		return (
+			this.#peersForgotten.get(sanitizedIp)?.peer ??
+			new Peer().init(sanitizedIp, Number(this.websocketConfiguration.getRequired<number>("server.port")))
+		);
 	}
 
 	public getActivePeers(): Contracts.P2PService.Peer[] {
@@ -130,6 +126,8 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 	}
 
 	#setForgottenPeer(peer: Contracts.P2PService.Peer): void {
+		peer.dialAttempts = 0;
+
 		this.#dropExpiredForgottenPeers();
 		this.#peersForgotten.set(peer.ip, { forgottenAt: performance.now(), peer });
 	}

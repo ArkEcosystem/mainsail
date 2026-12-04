@@ -208,9 +208,10 @@ describe<{
 
 		peerRepository.forgetKnownPeer(peer);
 
-		// It is a peer no longer.
+		// It is a peer no longer, and its dials are counted from the start should it become one again.
 		assert.false(peerRepository.hasPeer(peer.ip));
 		assert.equal(peerRepository.getKnownPeers(), [other]);
+		assert.is(peer.dialAttempts, 0);
 
 		// The very peer, however the address is written: what it did is not cleared by our forgetting it.
 		const restored = peerRepository.getPeer("::ffff:176.165.66.55");
@@ -309,6 +310,7 @@ describe<{
 			peerRepository.removePeer(peer.ip);
 			assert.false(peerRepository.hasPeer(peer.ip));
 		}
+		assert.is(active.dialAttempts, 0);
 
 		// What the peer did is not cleared by its removal, a ban for one.
 		const restored = peerRepository.getPeer(active.ip);
