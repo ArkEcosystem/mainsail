@@ -14,12 +14,9 @@ export interface PeerRepository {
 	hasPendingPeer(ip: string): boolean;
 
 	getKnownPeers(): Peer[];
-	getKnownPeer(ip: string): Peer;
 	setKnownPeer(peer: Peer): void;
 	forgetKnownPeer(peer: Peer): void;
 	hasKnownPeer(ip: string): boolean;
-
-	createPeer(ip: string): Peer;
 
 	removePeer(ip: string): void;
 

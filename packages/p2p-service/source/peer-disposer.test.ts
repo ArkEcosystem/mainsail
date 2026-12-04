@@ -17,9 +17,9 @@ describe<{
 
 	beforeEach((context) => {
 		context.repository = {
-			createPeer: (ip: string) => makePeer(ip),
 			demotePeer: () => {},
 			getActivePeers: () => [],
+			getPeer: (ip: string) => makePeer(ip),
 			getPendingPeers: () => [],
 			hasPeer: () => false,
 			removePeer: () => {},

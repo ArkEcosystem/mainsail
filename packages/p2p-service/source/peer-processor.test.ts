@@ -15,7 +15,6 @@ const makeRepository = (): any => {
 	const known = new Map<string, any>();
 
 	return {
-		createPeer: (ip: string) => makePeer(ip),
 		demotePeer: (ip: string) => {
 			const peer = active.get(ip);
 			if (peer) {
@@ -25,7 +24,7 @@ const makeRepository = (): any => {
 			pending.delete(ip);
 		},
 		getActivePeers: () => [...active.values()],
-		getKnownPeer: (ip: string) => known.get(ip),
+		getPeer: (ip: string) => active.get(ip) ?? pending.get(ip) ?? known.get(ip) ?? makePeer(ip),
 		getPendingPeers: () => [...pending.values()],
 		hasActivePeer: (ip: string) => active.has(ip),
 		hasKnownPeer: (ip: string) => known.has(ip),
@@ -219,7 +218,8 @@ describe<{
 
 		assert.false(repository.hasActivePeer(ip));
 		assert.false(repository.hasPendingPeer(ip));
-		assert.equal(repository.getKnownPeer(ip), known);
+		assert.true(repository.hasKnownPeer(ip));
+		assert.is(repository.getPeer(ip), known);
 	});
 
 	it("#onConnection - should not activate a peer whose connection closed during the verification", async ({
@@ -239,7 +239,8 @@ describe<{
 
 		assert.false(repository.hasActivePeer(ip));
 		assert.false(repository.hasPendingPeer(ip));
-		assert.equal(repository.getKnownPeer(ip), known);
+		assert.true(repository.hasKnownPeer(ip));
+		assert.is(repository.getPeer(ip), known);
 	});
 
 	it("#onConnection - should not activate a peer whose connection is closing", async ({

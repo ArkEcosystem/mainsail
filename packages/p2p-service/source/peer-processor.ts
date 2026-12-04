@@ -70,9 +70,7 @@ export class PeerProcessor {
 			return;
 		}
 
-		const peer = this.repository.hasKnownPeer(ip)
-			? this.repository.getKnownPeer(ip)
-			: this.repository.createPeer(ip);
+		const peer = this.repository.getPeer(ip);
 		peer.connection = connection;
 		connection.onClose((reason, error) => this.#onClose(ip, reason, error));
 

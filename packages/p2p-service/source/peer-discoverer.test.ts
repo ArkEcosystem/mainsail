@@ -15,7 +15,7 @@ describe<{
 	peerDisposer: any;
 }>("PeerDiscoverer", ({ it, assert, beforeEach, spy }) => {
 	beforeEach((context) => {
-		context.repository = { createPeer: (ip: string) => makePeer(ip), hasPeer: () => false, setKnownPeer: () => {} };
+		context.repository = { getPeer: (ip: string) => makePeer(ip), hasPeer: () => false, setKnownPeer: () => {} };
 		context.seeds = { all: () => ["1.1.1.1", "2.2.2.2"] };
 		context.communicator = { getActivePeers: async () => ({ peers: [] }) };
 		context.dialQueue = { add: () => {} };

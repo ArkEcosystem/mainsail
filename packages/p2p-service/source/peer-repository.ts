@@ -29,13 +29,26 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 		return this.#peers.has(ip) || this.#peersPending.has(ip) || this.#peersKnown.has(ip);
 	}
 
-	// A known peer stays known while it is pending, so pending is looked at before known.
 	public getPeer(ip: string): Contracts.P2PService.Peer {
-		const peer = this.#peers.get(ip) ?? this.#peersPending.get(ip) ?? this.#peersKnown.get(ip);
+		const sanitizedIp = IpAddress.sanitizeRemoteAddress(ip);
+		assert.string(sanitizedIp);
 
-		assert.defined(peer);
+		const peer =
+			this.#peers.get(sanitizedIp) ?? this.#peersPending.get(sanitizedIp) ?? this.#peersKnown.get(sanitizedIp);
+		if (peer) {
+			return peer;
+		}
 
-		return peer;
+		this.#dropExpiredForgottenPeers();
+
+		const forgottenPeer = this.#peersForgotten.get(sanitizedIp)?.peer;
+		if (forgottenPeer) {
+			forgottenPeer.dialAttempts = 0;
+
+			return forgottenPeer;
+		}
+
+		return new Peer().init(sanitizedIp, Number(this.websocketConfiguration.getRequired<number>("server.port")));
 	}
 
 	public getActivePeers(): Contracts.P2PService.Peer[] {
@@ -80,14 +93,6 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 		return [...this.#peersKnown.values()];
 	}
 
-	public getKnownPeer(ip: string): Contracts.P2PService.Peer {
-		const peer = this.#peersKnown.get(ip);
-
-		assert.defined(peer);
-
-		return peer;
-	}
-
 	public setKnownPeer(peer: Contracts.P2PService.Peer): void {
 		this.#peersKnown.set(peer.ip, peer);
 	}
@@ -101,22 +106,6 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 
 	public hasKnownPeer(ip: string): boolean {
 		return this.#peersKnown.has(ip);
-	}
-
-	public createPeer(ip: string): Contracts.P2PService.Peer {
-		const sanitizedIp = IpAddress.sanitizeRemoteAddress(ip);
-		assert.string(sanitizedIp);
-
-		this.#dropExpiredForgottenPeers();
-
-		const forgottenPeer = this.#peersForgotten.get(sanitizedIp)?.peer;
-		if (forgottenPeer) {
-			forgottenPeer.dialAttempts = 0;
-
-			return forgottenPeer;
-		}
-
-		return new Peer().init(sanitizedIp, Number(this.websocketConfiguration.getRequired<number>("server.port")));
 	}
 
 	public removePeer(ip: string): void {

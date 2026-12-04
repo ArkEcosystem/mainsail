@@ -48,7 +48,7 @@ export class PeerDiscoverer implements Contracts.P2PService.PeerDiscoverer {
 				continue;
 			}
 
-			this.repository.setKnownPeer(this.repository.createPeer(ip));
+			this.repository.setKnownPeer(this.repository.getPeer(ip));
 		}
 	}
 }

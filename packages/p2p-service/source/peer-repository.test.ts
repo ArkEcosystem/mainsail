@@ -151,33 +151,6 @@ describe<{
 		assert.equal(peerRepository.getKnownPeers(), peers);
 	});
 
-	it("#getKnownPeer - should return the known peer by its ip", ({ peerRepository, app }) => {
-		const peersByIp = {
-			"176.165.44.33": app.resolve(Peer).init("176.165.44.33", 4000),
-			"176.165.66.55": app.resolve(Peer).init("176.165.66.55", 4000),
-			"2001:3984:3989::104": app.resolve(Peer).init("2001:3984:3989::104", 4000),
-		};
-		for (const peer of Object.values(peersByIp)) {
-			peerRepository.setKnownPeer(peer);
-		}
-		for (const [ip, peer] of Object.entries(peersByIp)) {
-			assert.equal(peerRepository.getKnownPeer(ip), peer);
-		}
-	});
-
-	it("#getKnownPeer - should throw when no known peer exists for the ip", ({ peerRepository, app }) => {
-		const peersByIp = {
-			"176.165.44.33": app.resolve(Peer).init("176.165.44.33", 4000),
-			"176.165.66.55": app.resolve(Peer).init("176.165.66.55", 4000),
-			"2001:3984:3989::104": app.resolve(Peer).init("2001:3984:3989::104", 4000),
-		};
-		for (const peer of Object.values(peersByIp)) {
-			peerRepository.setKnownPeer(peer);
-		}
-
-		assert.throws(() => peerRepository.getKnownPeer("127.0.0.1"));
-	});
-
 	it("#setKnownPeer - should set the known peer by its ip", ({ peerRepository, app }) => {
 		const peersByIp = {
 			"176.165.44.33": app.resolve(Peer).init("176.165.44.33", 4000),
@@ -188,7 +161,8 @@ describe<{
 			peerRepository.setKnownPeer(peer);
 		}
 		for (const [ip, peer] of Object.entries(peersByIp)) {
-			assert.equal(peerRepository.getKnownPeer(ip), peer);
+			assert.true(peerRepository.hasKnownPeer(ip));
+			assert.is(peerRepository.getPeer(ip), peer);
 		}
 	});
 
@@ -197,36 +171,37 @@ describe<{
 
 		peerRepository.setKnownPeer(peer);
 
-		assert.true(peerRepository.hasKnownPeer(peer.ip));
-		assert.equal(peerRepository.getKnownPeer(peer.ip), peer);
+		assert.equal(peerRepository.getKnownPeers(), [peer]);
 
 		peerRepository.forgetKnownPeer(peer);
 
 		assert.false(peerRepository.hasKnownPeer(peer.ip));
-		assert.throws(() => peerRepository.getKnownPeer(peer.ip));
+		assert.equal(peerRepository.getKnownPeers(), []);
 	});
 
-	it("#createPeer - should make a peer for an address, on the port we listen on ourselves", ({ peerRepository }) => {
-		const peer = peerRepository.createPeer("::ffff:176.165.66.55");
+	it("#getPeer - should make a peer for an address we hold none for, on the port we listen on ourselves", ({
+		peerRepository,
+	}) => {
+		const peer = peerRepository.getPeer("::ffff:176.165.66.55");
 
 		assert.instance(peer, Peer);
 		assert.equal(peer.ip, "176.165.66.55");
 		assert.is(peer.port, 4002);
 		// Made, not kept.
 		assert.false(peerRepository.hasPeer(peer.ip));
-		assert.is.not(peerRepository.createPeer("176.165.66.55"), peer);
+		assert.is.not(peerRepository.getPeer("176.165.66.55"), peer);
 	});
 
-	it("#createPeer - should refuse what is not an address", ({ peerRepository }) => {
-		assert.throws(() => peerRepository.createPeer("not-an-address"));
+	it("#getPeer - should refuse what is not an address", ({ peerRepository }) => {
+		assert.throws(() => peerRepository.getPeer("not-an-address"));
 	});
 
-	it("#createPeer - should hand back a known peer that was forgotten, for a while, with its dials counted anew", ({
+	it("#getPeer - should hand back a known peer that was forgotten, for a while, with its dials counted anew", ({
 		peerRepository,
 	}) => {
 		const fakeTimers = clock({ toFake: ["performance"] });
-		const peer = peerRepository.createPeer("176.165.66.55");
-		const other = peerRepository.createPeer("176.165.66.56");
+		const peer = peerRepository.getPeer("176.165.66.55");
+		const other = peerRepository.getPeer("176.165.66.56");
 		peerRepository.setKnownPeer(peer);
 		peerRepository.setKnownPeer(other);
 		peer.dialAttempts = 5;
@@ -239,32 +214,35 @@ describe<{
 		assert.equal(peerRepository.getKnownPeers(), [other]);
 
 		// The very peer, however the address is written: what it did is not cleared by our forgetting it.
-		const restored = peerRepository.createPeer("::ffff:176.165.66.55");
+		const restored = peerRepository.getPeer("::ffff:176.165.66.55");
 		assert.is(restored, peer);
 		assert.is(restored.dialAttempts, 0);
 		assert.true(restored.hasFailedDownloadRecently());
 
-		// It stays to be found when it is a peer again meanwhile.
-		peerRepository.setActivePeer(peer);
-		assert.is(peerRepository.createPeer(peer.ip), peer);
+		// A peer we hold keeps the count of its dials, also while it is still among the forgotten.
+		peerRepository.setKnownPeer(peer);
+		peer.dialAttempts = 3;
+		assert.is(peerRepository.getPeer(peer.ip), peer);
+		assert.is(peer.dialAttempts, 3);
+		peerRepository.forgetKnownPeer(peer);
 
 		fakeTimers.tick(constants.FORGOTTEN_PEER_RETENTION - 1);
-		assert.is(peerRepository.createPeer(peer.ip), peer);
+		assert.is(peerRepository.getPeer(peer.ip), peer);
 
 		// Each peer has its own time.
 		peerRepository.forgetKnownPeer(other);
 		fakeTimers.tick(1);
-		assert.is.not(peerRepository.createPeer(peer.ip), peer);
-		assert.is(peerRepository.createPeer(other.ip), other);
+		assert.is.not(peerRepository.getPeer(peer.ip), peer);
+		assert.is(peerRepository.getPeer(other.ip), other);
 
 		// Forgetting a peer again starts its time anew.
 		fakeTimers.tick(constants.FORGOTTEN_PEER_RETENTION - 1);
 		peerRepository.forgetKnownPeer(other);
 		fakeTimers.tick(1);
-		assert.is(peerRepository.createPeer(other.ip), other);
+		assert.is(peerRepository.getPeer(other.ip), other);
 
 		fakeTimers.tick(constants.FORGOTTEN_PEER_RETENTION);
-		assert.is.not(peerRepository.createPeer(other.ip), other);
+		assert.is.not(peerRepository.getPeer(other.ip), other);
 	});
 
 	it("#hasKnownPeer - should return true if the known peer exists", ({ peerRepository: peerRepository, app }) => {
@@ -291,7 +269,8 @@ describe<{
 		assert.equal(peerRepository.getPeer(active.ip), active);
 		assert.equal(peerRepository.getPeer(pending.ip), pending);
 		assert.equal(peerRepository.getPeer(known.ip), known);
-		assert.throws(() => peerRepository.getPeer("1.1.1.1"));
+		// However the address is written.
+		assert.is(peerRepository.getPeer(`::ffff:${active.ip}`), active);
 	});
 
 	it("#getPeer - should prefer the pending entry of an address that is also known", ({ peerRepository, app }) => {
@@ -384,7 +363,7 @@ describe<{
 
 		peerRepository.demotePeer(active.ip);
 		assert.false(peerRepository.hasActivePeer(active.ip));
-		assert.equal(peerRepository.getKnownPeer(active.ip), active);
+		assert.equal(peerRepository.getKnownPeers(), [active]);
 
 		peerRepository.demotePeer(pending.ip);
 		assert.false(peerRepository.hasPendingPeer(pending.ip));
@@ -418,7 +397,7 @@ describe<{
 
 		peerRepository.demotePeer(demoted.ip);
 		assert.false(peerRepository.hasPendingPeer(demoted.ip));
-		assert.equal(peerRepository.getKnownPeer(demoted.ip), demoted);
+		assert.true(peerRepository.hasKnownPeer(demoted.ip));
 
 		peerRepository.removePeer(removed.ip);
 		assert.false(peerRepository.hasPeer(removed.ip));

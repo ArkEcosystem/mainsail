@@ -18,7 +18,7 @@ describe<{
 	beforeEach((context) => {
 		context.pending = new Map();
 		context.repository = {
-			createPeer: (ip: string) => ({ ip, port: 4002, socketUrl: `ws://${ip}:4002` }),
+			getPeer: (ip: string) => ({ ip, port: 4002, socketUrl: `ws://${ip}:4002` }),
 			hasPeer: () => false,
 		};
 		context.logger = { debug: () => {} };

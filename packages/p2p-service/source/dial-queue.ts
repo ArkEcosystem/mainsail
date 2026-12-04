@@ -70,7 +70,7 @@ export class DialQueue implements Contracts.P2PService.DialQueue {
 		try {
 			// The address may have become a peer while it waited, by connecting to us.
 			if (!this.repository.hasPeer(ip)) {
-				await this.websocketService.dial(this.repository.createPeer(ip).socketUrl);
+				await this.websocketService.dial(this.repository.getPeer(ip).socketUrl);
 			}
 		} catch (rawError) {
 			this.logger.debug(`Dial to ${ip} failed: ${ensureError(rawError).message}`, "p2p");
