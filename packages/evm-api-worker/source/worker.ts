@@ -5,18 +5,31 @@ import { inject, injectable, postConstruct } from "@mainsail/container";
 
 @injectable()
 export class Worker implements Contracts.Evm.Worker {
+	@inject(Identifiers.Application.Instance)
+	private readonly app!: Contracts.Kernel.Application;
+
 	@inject(Identifiers.Evm.WorkerSubprocess.Factory)
 	private readonly createWorkerSubprocess!: Contracts.Kernel.IPC.SubprocessFactory;
 
 	@inject(Identifiers.Services.EventDispatcher.Service)
 	private readonly eventDispatcher!: Contracts.Kernel.EventDispatcher;
 
+	@inject(Identifiers.Services.Log.Service)
+	private readonly logger!: Contracts.Kernel.Logger;
+
 	@inject(Identifiers.P2P.Peer.Repository)
 	private readonly p2pRepository!: Contracts.P2P.PeerRepository;
 
 	private ipcSubprocess!: Contracts.Kernel.IPC.Subprocess;
 
+	readonly #eventHandlers = new Map<string, Contracts.Kernel.IPC.EventCallback>();
+	#flags?: Contracts.Evm.WorkerFlags;
+	#blockNumber?: number;
+	#started = false;
+	#stopping = false;
+	#respawning = false;
 	#bootPromise?: Promise<void>;
+	#respawnPromise?: Promise<void>;
 	#disposePromise?: Promise<void>;
 
 	@postConstruct()
@@ -28,6 +41,7 @@ export class Worker implements Contracts.Evm.Worker {
 	}
 
 	public registerEventHandler(event: string, callback: Contracts.Kernel.IPC.EventCallback): void {
+		this.#eventHandlers.set(event, callback);
 		this.ipcSubprocess.registerEventHandler(event, callback);
 	}
 
@@ -37,6 +51,7 @@ export class Worker implements Contracts.Evm.Worker {
 
 	public async boot(flags: Contracts.Evm.WorkerFlags): Promise<void> {
 		if (!this.#bootPromise) {
+			this.#flags = flags;
 			this.#bootPromise = this.ipcSubprocess.sendRequest("boot", flags);
 		}
 
@@ -44,6 +59,8 @@ export class Worker implements Contracts.Evm.Worker {
 	}
 
 	public async dispose(): Promise<void> {
+		this.#stopping = true;
+
 		if (!this.#disposePromise) {
 			this.#disposePromise = this.#doDispose();
 		}
@@ -52,6 +69,8 @@ export class Worker implements Contracts.Evm.Worker {
 	}
 
 	async #doDispose(): Promise<void> {
+		await this.#respawnPromise;
+
 		// Let any work already in flight finish before tearing the worker down, so the
 		// dispose doesn't cut off requests that other service providers issued before us.
 		await this.ipcSubprocess.drain();
@@ -68,6 +87,8 @@ export class Worker implements Contracts.Evm.Worker {
 	}
 
 	public async kill(): Promise<number> {
+		this.#stopping = true;
+
 		return this.ipcSubprocess.kill();
 	}
 
@@ -76,15 +97,89 @@ export class Worker implements Contracts.Evm.Worker {
 	}
 
 	public async start(blockNumber: number): Promise<void> {
+		this.#blockNumber = blockNumber;
 		await this.#send("start", blockNumber);
+		this.#started = true;
 	}
 
 	async onCommit(unit: Contracts.Processor.ProcessableUnit): Promise<void> {
-		await this.#send("commit", unit.blockNumber);
+		this.#blockNumber = unit.blockNumber;
+
+		void this.#sendIfRunning("commit", unit.blockNumber);
 	}
 
 	public async setPeerCount(peerCount: number): Promise<void> {
-		await this.#send("setPeerCount", peerCount);
+		await this.#sendIfRunning("setPeerCount", peerCount);
+	}
+
+	#isRunning(): boolean {
+		return !this.#respawning && !this.ipcSubprocess.isStopped();
+	}
+
+	async #sendIfRunning(method: string, ...arguments_: unknown[]): Promise<void> {
+		if (this.#isRunning()) {
+			try {
+				return await this.#send(method, ...arguments_);
+			} catch (error) {
+				if (this.#isRunning()) {
+					this.logger.error(`evm-api worker failed to ${method}: ${(error as Error).message}`);
+
+					return;
+				}
+			}
+		}
+
+		this.#respawn();
+	}
+
+	#respawn(): void {
+		if (!this.#started || this.#stopping || this.#respawning) {
+			return;
+		}
+
+		this.#started = false;
+		this.#respawning = true;
+		this.#respawnPromise = this.#doRespawn();
+	}
+
+	async #doRespawn(): Promise<void> {
+		this.logger.warn("Respawning the evm-api worker");
+
+		try {
+			await this.ipcSubprocess.kill();
+
+			if (this.#stopping) {
+				return;
+			}
+
+			this.ipcSubprocess = this.createWorkerSubprocess();
+
+			for (const [event, callback] of this.#eventHandlers) {
+				this.ipcSubprocess.registerEventHandler(event, callback);
+			}
+
+			this.#bootPromise = this.ipcSubprocess.sendRequest("boot", this.#flags);
+			await this.#bootPromise;
+
+			if (this.#stopping) {
+				return;
+			}
+
+			const start = this.ipcSubprocess.sendRequest("start", this.#blockNumber);
+			this.#respawning = false;
+			void this.handle({ data: undefined, name: Events.PeerEvent.Added });
+			await start;
+		} catch (error) {
+			if (!this.#stopping) {
+				void this.app.terminate("evm-api worker failed to respawn", error as Error);
+			}
+
+			return;
+		}
+
+		this.#started = true;
+
+		this.logger.info("Respawned the evm-api worker");
 	}
 
 	async #send<T>(method: string, ...arguments_: unknown[]): Promise<T> {
