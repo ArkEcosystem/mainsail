@@ -1,7 +1,7 @@
 import type { PublicClient } from "viem";
 import { createPublicClient, http } from "viem";
 
-import type { Client } from "../types.js";
+import type { BlockTag, Client } from "../types.js";
 
 export class ViemClient implements Client {
 	#client: PublicClient;
@@ -62,11 +62,11 @@ export class ViemClient implements Client {
 		);
 	}
 
-	public async getNonce(address: string): Promise<number> {
+	public async getNonce(address: string, blockTag: BlockTag = "latest"): Promise<number> {
 		return Number(
 			await this.#client.getTransactionCount({
 				address,
-				blockTag: "latest",
+				blockTag,
 			}),
 		);
 	}

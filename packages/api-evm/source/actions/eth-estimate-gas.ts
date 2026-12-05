@@ -8,11 +8,33 @@ import dayjs from "dayjs";
 
 type TxData = {
 	from: string;
-	to?: string;
+	to?: string | null;
+	chainId?: string;
 	data?: string;
 	gas?: string;
 	gasPrice?: string;
+	input?: string;
+	nonce?: string;
+	type?: string;
 	value?: string;
+};
+
+const transactionSchema = {
+	additionalProperties: false,
+	properties: {
+		chainId: { $ref: "prefixedQuantityHex" },
+		data: { $ref: "prefixedDataHex" },
+		from: { $ref: "address" },
+		gas: { $ref: "prefixedQuantityHex" },
+		gasPrice: { $ref: "prefixedQuantityHex" },
+		input: { $ref: "prefixedDataHex" },
+		nonce: { $ref: "prefixedQuantityHex" },
+		to: { anyOf: [{ $ref: "address" }, { type: "null" }] },
+		type: { $ref: "prefixedQuantityHex" },
+		value: { $ref: "prefixedQuantityHex" },
+	},
+	required: ["from"],
+	type: "object",
 };
 
 interface EstimateOutcome {
@@ -22,7 +44,7 @@ interface EstimateOutcome {
 }
 
 @injectable()
-export class EthEstimateGasAction implements Contracts.Api.RPC.Action<[TxData]> {
+export class EthEstimateGasAction implements Contracts.Api.RPC.Action<[TxData, Contracts.Crypto.BlockTag?]> {
 	@inject(Identifiers.Evm.Instance)
 	@tagged("instance", "rpc")
 	private readonly evm!: Contracts.Evm.Instance;
@@ -35,22 +57,16 @@ export class EthEstimateGasAction implements Contracts.Api.RPC.Action<[TxData]> 
 	public readonly schema = {
 		$id: `jsonRpc_${this.name}`,
 
-		maxItems: 1,
-		minItems: 1,
-
-		prefixItems: [
+		anyOf: [
 			{
-				additionalProperties: false,
-				properties: {
-					data: { $ref: "prefixedDataHex" },
-					from: { $ref: "address" },
-					gas: { $ref: "prefixedQuantityHex" },
-					gasPrice: { $ref: "prefixedQuantityHex" },
-					to: { $ref: "address" },
-					value: { $ref: "prefixedQuantityHex" },
-				},
-				required: ["from"],
-				type: "object",
+				maxItems: 1,
+				minItems: 1,
+				prefixItems: [transactionSchema],
+			},
+			{
+				maxItems: 2,
+				minItems: 2,
+				prefixItems: [transactionSchema, { enum: ["latest", "pending", "safe", "finalized"], type: "string" }],
 			},
 		],
 
@@ -58,10 +74,11 @@ export class EthEstimateGasAction implements Contracts.Api.RPC.Action<[TxData]> 
 	};
 
 	// Loosely based on https://github.com/ethereum/go-ethereum/blob/5606cbc710ffcf327740e4db54776eb8a3c1a2fc/eth/gasestimator/gasestimator.go#L54
-	public async handle(parameters: [TxData]): Promise<string> {
+	public async handle(parameters: [TxData, Contracts.Crypto.BlockTag?]): Promise<string> {
 		const defaultGas = 21_000;
 
 		const [data] = parameters;
+		const input = data.input ?? data.data;
 
 		const { block, evmSpec, gas } = this.configuration.getMilestone();
 
@@ -70,7 +87,7 @@ export class EthEstimateGasAction implements Contracts.Api.RPC.Action<[TxData]> 
 		// Skip estimation if it's a vanilla transfer and recipient is not a contract.
 		// A missing recipient means contract deployment (CREATE), which costs more
 		// than the default gas even with empty data, so it must go through estimation.
-		if ((!data.data || data.data === "0x") && data.to) {
+		if ((!input || input === "0x") && data.to) {
 			const targetCode = await this.evm.codeAt(data.to);
 			if (targetCode === "0x") {
 				return `0x${defaultGas.toString(16)}`;
@@ -90,13 +107,13 @@ export class EthEstimateGasAction implements Contracts.Api.RPC.Action<[TxData]> 
 				timestamp: BigInt(dayjs().valueOf()),
 				validatorAddress: "0x0000000000000000000000000000000000000001",
 			},
-			data: data.data ? Buffer.from(data.data.slice(2), "hex") : Buffer.alloc(0),
+			data: input ? Buffer.from(input.slice(2), "hex") : Buffer.alloc(0),
 			from: data.from,
 			gasLimit: maxGasLimit,
 			gasPrice: data.gasPrice ? BigInt(data.gasPrice) : BigInt(gas.minimumGasPrice),
 			nonce: accountInfo.nonce,
 			specId: evmSpec,
-			to: data.to,
+			to: data.to ?? undefined,
 			value: data.value ? BigInt(data.value) : BigInt(0),
 		};
 
