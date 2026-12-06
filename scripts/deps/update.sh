@@ -9,5 +9,5 @@ cd "$(dirname "$0")/../.."
 # then fails `isValidVersion`, the p2p server answers 400 and hapi-nes drops the socket, leaving nodes
 # without peers. Bump once the range/`isValidVersion` logic is made independent of that heuristic.
 
-pnpm --recursive update --latest '!typescript' '!better-sqlite3' '!semver' "$@"
+pnpm --recursive update --latest '!typescript' '!semver' "$@"
 pnpm dedupe

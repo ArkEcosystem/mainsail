@@ -20,7 +20,7 @@
 		"uvu": "tsx --tsconfig ../../tsconfig.test.json ./node_modules/uvu/bin.js"
 	},
 	"dependencies": {
-		"viem": "2.55.19"
+		"viem": "2.58.8"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",

@@ -24,9 +24,9 @@
 		"@mainsail/utils": "workspace:*",
 		"date-fns": "4.4.0",
 		"ethers": "6.17.0",
-		"fs-extra": "11.4.0",
+		"fs-extra": "11.4.1",
 		"uvu": "0.5.6",
-		"viem": "2.55.19"
+		"viem": "2.58.8"
 	},
 	"engines": {
 		"node": ">=24"

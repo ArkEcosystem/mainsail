@@ -46,10 +46,10 @@
 		"@mainsail/test-runner": "workspace:*",
 		"@mainsail/validation": "workspace:*",
 		"@types/tmp": "0.2.6",
-		"esmock": "2.7.6",
+		"esmock": "3.0.0",
 		"tmp": "0.2.7",
 		"uvu": "0.5.6",
-		"viem": "2.55.19"
+		"viem": "2.58.8"
 	},
 	"engines": {
 		"node": ">=24"

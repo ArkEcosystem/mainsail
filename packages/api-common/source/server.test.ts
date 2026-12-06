@@ -44,7 +44,10 @@ describe<{
 	app: Application;
 	subject: TestServer;
 	logger: any;
-}>("AbstractServer", ({ it, beforeEach, assert, spy, stub }) => {
+}>("AbstractServer", ({ it, beforeAll, afterAll, beforeEach, assert, nock, spy, stub }) => {
+	beforeAll(() => nock.restore());
+	afterAll(() => nock.activate());
+
 	beforeEach((context) => {
 		context.logger = {
 			error: () => {},

@@ -23,7 +23,7 @@
 	},
 	"dependencies": {
 		"@hapi/boom": "10.0.1",
-		"@hapi/hapi": "21.4.10",
+		"@hapi/hapi": "21.4.14",
 		"@mainsail/api-common": "workspace:*",
 		"@mainsail/api-database": "workspace:*",
 		"@mainsail/constants": "workspace:*",
@@ -32,13 +32,13 @@
 		"@mainsail/kernel": "workspace:*",
 		"@mainsail/utils": "workspace:*",
 		"dayjs": "1.11.23",
-		"joi": "18.2.5"
+		"joi": "18.3.2"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",
 		"@mainsail/test-runner": "workspace:*",
 		"@types/semver": "7.8.0",
-		"got": "15.1.0",
+		"got": "16.2.0",
 		"uvu": "0.5.6"
 	},
 	"engines": {
