@@ -82,6 +82,7 @@ export class ServiceProvider extends Providers.ServiceProvider {
 				hostname: Joi.string()
 					.ip({ version: ["ipv4", "ipv6"] })
 					.required(),
+				inboundBanTime: Joi.number().integer().min(0).required(),
 				maxInboundConnections: Joi.number().integer().min(0).required(),
 				maxOutboundConnections: Joi.number().integer().min(0).required(),
 				maxSameSubnetConnections: Joi.number().integer().min(0).required(),

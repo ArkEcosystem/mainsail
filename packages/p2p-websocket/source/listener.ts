@@ -92,7 +92,7 @@ export class Listener implements Contracts.P2PWebSocket.Listener {
 				this.repository.remove(connection);
 
 				if (performance.now() - acceptedAt < constants.MIN_INBOUND_LIFETIME) {
-					this.inboundBanList.ban(remoteAddress, Date.now() + constants.SHORT_LIVED_INBOUND_BAN);
+					this.inboundBanList.ban(remoteAddress);
 				}
 			});
 

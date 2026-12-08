@@ -53,10 +53,9 @@ const connection = {
 	// Time allowed for the hello exchange after the socket is open.
 	HANDSHAKE_TIMEOUT: 5000,
 	// An inbound connection that closes sooner than this after it was accepted has held a slot without
-	// becoming a peer, and its address may not connect to us again for SHORT_LIVED_INBOUND_BAN. Longer
+	// becoming a peer, and its address may not connect to us again for `server.inboundBanTime`. Longer
 	// than the handshake and the verification of a peer take together, which is where such a socket ends.
 	MIN_INBOUND_LIFETIME: 30_000,
-	SHORT_LIVED_INBOUND_BAN: 60_000,
 };
 
 // The heartbeat of an open connection.

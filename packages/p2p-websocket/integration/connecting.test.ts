@@ -72,8 +72,8 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 	});
 
 	it("should refuse the address of a socket that did not last, until its ban is over", async () => {
-		override({ HANDSHAKE_TIMEOUT: 100, SHORT_LIVED_INBOUND_BAN: 500 });
-		const node = await startNode();
+		override({ HANDSHAKE_TIMEOUT: 100 });
+		const node = await startNode({ server: { inboundBanTime: 0.01 } });
 
 		const silent = await Client.connect(node.port);
 		assert.true(await silent.waitClose());
@@ -84,7 +84,7 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 		assert.equal(back.rejection(), Enums.P2P.CloseReason.Banned);
 		assert.equal(node.service.bans(), []);
 
-		await sleep(500);
+		await sleep(600);
 		await connectPeer(node, silent.source);
 		assert.equal(node.repository.get(silent.source)?.state, Enums.P2P.ConnectionState.Open);
 	});
@@ -156,10 +156,10 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 
 	it("should end two dials that cross with one connection between the nodes", async () => {
 		// The dial that lost waits a random time within these before it looks again.
+		override({ DIAL_RETRY_MAX_DELAY: 60, DIAL_RETRY_MIN_DELAY: 20 });
 		// Every round connects the same two addresses anew, so a connection that did not last costs no ban here.
-		override({ DIAL_RETRY_MAX_DELAY: 60, DIAL_RETRY_MIN_DELAY: 20, MIN_INBOUND_LIFETIME: 0 });
-		const alice = await startNode({ loopback: true });
-		const bob = await startNode({ loopback: true });
+		const alice = await startNode({ loopback: true, server: { inboundBanTime: 0 } });
+		const bob = await startNode({ loopback: true, server: { inboundBanTime: 0 } });
 
 		const rounds = 5;
 		let crossedAgain = 0;

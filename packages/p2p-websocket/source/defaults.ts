@@ -14,6 +14,9 @@ export const defaults = {
 	minimumVersions: ["^0.0.1-0"],
 	server: {
 		hostname: Environment.get(EnvironmentVariables.MAINSAIL_P2P_HOST, "0.0.0.0"),
+		// Minutes an address may not connect to us after an inbound connection of its own closed soon after
+		// it was accepted (MIN_INBOUND_LIFETIME); 0 switches the ban off.
+		inboundBanTime: Environment.get(EnvironmentVariables.MAINSAIL_P2P_INBOUND_BAN_TIME, 1),
 		// Connections others opened to us, and connections we dialed, that may exist at once. Each side
 		// has its own limit: a further inbound socket is refused as full, a further dial is not made.
 		maxInboundConnections: Environment.get(EnvironmentVariables.MAINSAIL_P2P_MAX_INBOUND_CONNECTIONS, 50),

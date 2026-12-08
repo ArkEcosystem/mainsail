@@ -165,5 +165,6 @@ describe<{
 		assert.defined(schema.validate(withServer({ maxInboundConnections: -1 })).error);
 		assert.defined(schema.validate(withServer({ maxOutboundConnections: 1.5 })).error);
 		assert.defined(schema.validate(withServer({ maxSameSubnetConnections: -1 })).error);
+		assert.defined(schema.validate(withServer({ inboundBanTime: -1 })).error);
 	});
 });
