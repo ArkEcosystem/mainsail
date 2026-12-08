@@ -67,9 +67,10 @@ export class Dialer {
 			}
 		}
 
+		// No `handshakeTimeout`: the library restarts it on every byte the server sends. The connection
+		// gives the socket CONNECT_TIMEOUT to open, whatever arrives in the meantime.
 		const ws = new WebSocket(url, {
-			handshakeTimeout: constants.CONNECT_TIMEOUT,
-			maxPayload: constants.MAX_PAYLOAD,
+			maxPayload: constants.MAX_FRAME_LENGTH,
 			perMessageDeflate: false,
 		});
 

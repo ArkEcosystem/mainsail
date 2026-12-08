@@ -17,6 +17,8 @@
 		"test": "pnpm run uvu source .test.ts",
 		"test:coverage": "c8 --experimental-monocart -r=text -r=lcov --all pnpm run test",
 		"test:file": "pnpm run uvu source",
+		"test:integration": "pnpm run uvu integration .test.ts",
+		"test:integration:file": "pnpm run uvu integration",
 		"uvu": "tsx --tsconfig ../../tsconfig.test.json ./node_modules/uvu/bin.js"
 	},
 	"dependencies": {
@@ -25,7 +27,7 @@
 		"@mainsail/kernel": "workspace:*",
 		"@mainsail/utils": "workspace:*",
 		"joi": "18.2.5",
-		"semver": "7.8.0",
+		"semver": "7.8.5",
 		"ws": "8.21.3"
 	},
 	"devDependencies": {

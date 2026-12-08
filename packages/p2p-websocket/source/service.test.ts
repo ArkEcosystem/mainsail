@@ -2,6 +2,7 @@ import { Events, Identifiers } from "@mainsail/constants";
 import { Application, Providers } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
+import { constants } from "./constants";
 import { defaults } from "./defaults";
 import { CloseReason } from "./enums";
 import { Service } from "./service";
@@ -15,6 +16,7 @@ describe<{
 	dialer: any;
 	banList: any;
 	milestone: any;
+	version: { value: string };
 	listeners: Map<string, any>;
 }>("Service", ({ it, assert, beforeEach, spy }) => {
 	const makeConnection = (remoteVersion: string | undefined) => {
@@ -32,8 +34,10 @@ describe<{
 		context.dialer = { dial: async () => {} };
 		context.banList = { all: () => [], ban: () => {}, isBanned: () => false };
 		context.milestone = {};
+		context.version = { value: "1.2.3" };
 
 		const app = new Application();
+		app.bind(Identifiers.Application.Version).toDynamicValue(() => context.version.value);
 		app.bind(Identifiers.Services.EventDispatcher.Service).toConstantValue({
 			forget: (name: string) => context.listeners.delete(name),
 			listen: (name: string, listener: any) => context.listeners.set(name, listener),
@@ -53,6 +57,27 @@ describe<{
 			.whenTagged("plugin", "p2p-websocket");
 
 		context.service = app.resolve(Service);
+	});
+
+	it("#initialize - should refuse to start with a version that does not fit into a hello", ({
+		service,
+		server,
+		version,
+		listeners,
+	}) => {
+		const initialize = spy(server, "initialize");
+		// As many bytes as a hello has room for fit, one more does not; a character may be more than one byte.
+		version.value = `1.0.0-${"a".repeat(constants.MAX_VERSION_LENGTH - 6)}`;
+		service.initialize();
+		initialize.calledOnce();
+
+		version.value = `1.0.0-${"a".repeat(constants.MAX_VERSION_LENGTH - 5)}`;
+		assert.throws(() => service.initialize(), "is longer than the 255 bytes of a hello");
+
+		version.value = `1.0.0-${"a".repeat(constants.MAX_VERSION_LENGTH - 7)}é`;
+		assert.throws(() => service.initialize(), "is longer than the 255 bytes of a hello");
+		initialize.calledOnce();
+		assert.equal(listeners.size, 1);
 	});
 
 	it("#initialize - should prepare the server and watch for a new milestone", ({ service, server, listeners }) => {

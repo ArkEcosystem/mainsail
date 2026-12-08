@@ -315,8 +315,8 @@ importers:
         specifier: 10.0.0
         version: 10.0.0
       semver:
-        specifier: 7.8.0
-        version: 7.8.0
+        specifier: 7.8.5
+        version: 7.8.5
     devDependencies:
       '@mainsail/contracts':
         specifier: workspace:*
@@ -661,8 +661,8 @@ importers:
         specifier: 1.10.0
         version: 1.10.0
       semver:
-        specifier: 7.8.0
-        version: 7.8.0
+        specifier: 7.8.5
+        version: 7.8.5
       tar:
         specifier: 8.1.0
         version: 8.1.0
@@ -2366,8 +2366,8 @@ importers:
         specifier: 4.0.8
         version: 4.0.8
       semver:
-        specifier: 7.8.0
-        version: 7.8.0
+        specifier: 7.8.5
+        version: 7.8.5
       split2:
         specifier: 4.2.0
         version: 4.2.0
@@ -2684,8 +2684,8 @@ importers:
         specifier: 18.2.5
         version: 18.2.5
       semver:
-        specifier: 7.8.0
-        version: 7.8.0
+        specifier: 7.8.5
+        version: 7.8.5
       ws:
         specifier: 8.21.3
         version: 8.21.3
@@ -9248,11 +9248,6 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  semver@7.8.0:
-    resolution: {integrity: sha512-AcM7dV/5ul4EekoQ29Agm5vri8JNqRyj39o0qpX6vDF2GZrtutZl5RwgD1XnZjiTAfncsJhMI48QQH3sN87YNA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
   semver@7.8.4:
     resolution: {integrity: sha512-rUCObTnP32Q08R2uuIrt7r9PlEonuTmtuXYcW6s5kjdlj3xbnwe+21yXptAUYcMAABLkYYTtnmzb3w3EDZfueA==}
     engines: {node: '>=10'}
@@ -10188,7 +10183,7 @@ snapshots:
     dependencies:
       '@simple-libs/child-process-utils': 2.0.0
       '@simple-libs/stream-utils': 2.0.0
-      semver: 7.8.0
+      semver: 7.8.5
     optionalDependencies:
       conventional-commits-filter: 6.0.1
       conventional-commits-parser: 7.1.4
@@ -11173,7 +11168,7 @@ snapshots:
       proggy: 4.0.0
       promise-all-reject-late: 1.0.1
       promise-call-limit: 3.0.2
-      semver: 7.8.0
+      semver: 7.8.5
       ssri: 14.0.0
       treeverse: 3.0.0
       validate-npm-package-name: 8.0.0
@@ -11184,7 +11179,7 @@ snapshots:
 
   '@npmcli/fs@6.0.0':
     dependencies:
-      semver: 7.8.0
+      semver: 7.8.5
 
   '@npmcli/git@8.0.0':
     dependencies:
@@ -11194,7 +11189,7 @@ snapshots:
       lru-cache: 11.5.4
       npm-pick-manifest: 12.0.0
       proc-log: 7.0.0
-      semver: 7.8.0
+      semver: 7.8.5
       which: 7.0.0
 
   '@npmcli/installed-package-contents@5.0.0':
@@ -11215,7 +11210,7 @@ snapshots:
       json-parse-even-better-errors: 6.0.0
       pacote: 22.0.2(supports-color@7.2.0)
       proc-log: 7.0.0
-      semver: 7.8.0
+      semver: 7.8.5
     transitivePeerDependencies:
       - kerberos
       - supports-color
@@ -11231,7 +11226,7 @@ snapshots:
       hosted-git-info: 10.1.1
       json-parse-even-better-errors: 6.0.0
       proc-log: 7.0.0
-      semver: 7.8.0
+      semver: 7.8.5
       spdx-expression-parse: 4.0.0
 
   '@npmcli/promise-spawn@10.0.1':
@@ -11266,7 +11261,7 @@ snapshots:
       enquirer: 2.3.6
       minimatch: 10.2.5
       nx: 23.1.1
-      semver: 7.8.0
+      semver: 7.8.5
       tslib: 2.9.1
       yargs-parser: 21.1.1
 
@@ -11798,7 +11793,7 @@ snapshots:
       '@typescript-eslint/visitor-keys': 8.74.0
       debug: 4.4.3(supports-color@7.2.0)
       minimatch: 11.0.10
-      semver: 7.8.0
+      semver: 7.8.5
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@5.9.3)
       typescript: 5.9.3
@@ -11813,7 +11808,7 @@ snapshots:
       '@typescript-eslint/visitor-keys': 8.74.0
       debug: 4.4.3(supports-color@7.2.0)
       minimatch: 11.0.10
-      semver: 7.8.0
+      semver: 7.8.5
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@6.0.3)
       typescript: 6.0.3
@@ -12570,7 +12565,7 @@ snapshots:
       '@simple-libs/stream-utils': 2.0.0
       argue-cli: 3.1.0
       conventional-commits-filter: 6.0.1
-      semver: 7.8.0
+      semver: 7.8.5
 
   conventional-changelog@8.1.3:
     dependencies:
@@ -12767,7 +12762,7 @@ snapshots:
       require-package-name: 2.0.1
       resolve: 1.22.12
       resolve-from: 5.0.0
-      semver: 7.8.0
+      semver: 7.8.5
       yargs: 16.2.2
     transitivePeerDependencies:
       - supports-color
@@ -13940,7 +13935,7 @@ snapshots:
       npm-package-arg: 14.0.0
       promzard: 4.0.0
       read: 6.0.0
-      semver: 7.8.0
+      semver: 7.8.5
       validate-npm-package-name: 8.0.0
 
   inquirer@14.2.5(@types/node@24.19.4):
@@ -14375,7 +14370,7 @@ snapshots:
       npm-package-arg: 14.0.0
       npm-registry-fetch: 20.0.1(supports-color@7.2.0)
       proc-log: 7.0.0
-      semver: 7.8.0
+      semver: 7.8.5
       sigstore: 5.0.1(supports-color@7.2.0)
       ssri: 14.0.0
     transitivePeerDependencies:
@@ -14550,7 +14545,7 @@ snapshots:
 
   make-dir@4.0.0:
     dependencies:
-      semver: 7.8.0
+      semver: 7.8.5
 
   make-fetch-happen@16.0.1(supports-color@7.2.0):
     dependencies:
@@ -14832,7 +14827,7 @@ snapshots:
       graceful-fs: 4.2.11
       nopt: 10.0.1
       proc-log: 7.0.0
-      semver: 7.8.0
+      semver: 7.8.5
       tar: 7.5.22
       tinyglobby: 0.2.17
       undici: 8.14.0
@@ -14869,7 +14864,7 @@ snapshots:
 
   npm-install-checks@9.0.0:
     dependencies:
-      semver: 7.8.0
+      semver: 7.8.5
 
   npm-normalize-package-bin@6.0.0: {}
 
@@ -14877,7 +14872,7 @@ snapshots:
     dependencies:
       hosted-git-info: 10.1.1
       proc-log: 7.0.0
-      semver: 7.8.0
+      semver: 7.8.5
       validate-npm-package-name: 8.0.0
 
   npm-packlist@11.3.0:
@@ -14897,7 +14892,7 @@ snapshots:
       npm-install-checks: 9.0.0
       npm-normalize-package-bin: 6.0.0
       npm-package-arg: 14.0.0
-      semver: 7.8.0
+      semver: 7.8.5
 
   npm-registry-fetch@20.0.1(supports-color@7.2.0):
     dependencies:
@@ -15255,7 +15250,7 @@ snapshots:
       ky: 1.14.3
       registry-auth-token: 5.1.1
       registry-url: 6.0.1
-      semver: 7.8.0
+      semver: 7.8.5
 
   pacote@22.0.1(supports-color@7.2.0):
     dependencies:
@@ -15907,8 +15902,6 @@ snapshots:
 
   semver@7.7.2: {}
 
-  semver@7.8.0: {}
-
   semver@7.8.4: {}
 
   semver@7.8.5: {}
@@ -16075,7 +16068,7 @@ snapshots:
       detect-newline: 4.0.1
       git-hooks-list: 4.2.1
       is-plain-obj: 4.1.0
-      semver: 7.8.0
+      semver: 7.8.5
       sort-object-keys: 2.1.0
       tinyglobby: 0.2.17
 
@@ -16479,7 +16472,7 @@ snapshots:
       npm-registry-fetch: 20.0.2(supports-color@7.2.0)
       picomatch: 4.0.7
       picospinner: 3.1.2
-      semver: 7.8.0
+      semver: 7.8.5
       tinyglobby: 0.2.17
       yaml: 2.9.1
     transitivePeerDependencies:

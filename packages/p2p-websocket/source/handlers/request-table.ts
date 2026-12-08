@@ -11,7 +11,9 @@ type Pending = {
 };
 
 // Outstanding requests we sent, keyed by id. Ids wrap at uint32 and never clash in practice: a
-// request lives for at most its timeout.
+// request lives for at most its timeout. A timeout measures the peer and not us: when our event loop
+// was blocked, the timer that came due meanwhile runs before the sockets are read again, so the
+// request fails only if it is still open after one more look at them.
 class RequestTable {
 	readonly #pending = new Map<number, Pending>();
 
@@ -21,24 +23,41 @@ class RequestTable {
 		return this.#pending.size;
 	}
 
-	// Reserves an id and returns the promise its response will settle. The caller sends the frame.
-	public open(timeout: number = constants.REQUEST_TIMEOUT): { id: number; response: Promise<Response> } {
+	// The id of the next request. Reserved apart from the entry so the caller can build the frame first:
+	// a request that cannot be put on the wire then leaves no entry behind for its timeout to fail.
+	public reserve(): number {
 		const id = this.#nextId;
 		this.#nextId = this.#nextId >= 0xff_ff_ff_ff ? 1 : this.#nextId + 1;
 
-		const response = new Promise<Response>((resolve, reject) => {
-			const timer = setTimeout(() => {
-				this.#pending.delete(id);
-				reject(new ConnectionError(CloseReason.RequestTimeout, `Request ${id} timed out after ${timeout} ms`));
-			}, timeout);
-
-			this.#pending.set(id, { reject, resolve, timer });
-		});
-
-		return { id, response };
+		return id;
 	}
 
-	// Returns false for an id we are not waiting on: a late or forged response is ignored by the caller.
+	// Returns the promise the response to the request will settle. The caller sends the frame.
+	public async open(id: number, timeout: number = constants.REQUEST_TIMEOUT): Promise<Response> {
+		return new Promise<Response>((resolve, reject) => {
+			const pending: Pending = {
+				reject,
+				resolve,
+				timer: setTimeout(() => {
+					setImmediate(() => {
+						if (this.#pending.get(id) === pending) {
+							this.#pending.delete(id);
+							reject(
+								new ConnectionError(
+									CloseReason.RequestTimeout,
+									`Request ${id} timed out after ${timeout} ms`,
+								),
+							);
+						}
+					});
+				}, timeout),
+			};
+
+			this.#pending.set(id, pending);
+		});
+	}
+
+	// Returns false for an id we are not waiting on; what that means is for the caller to say.
 	public onResponse(message: ResponseMessage): boolean {
 		const pending = this.#pending.get(message.id);
 		if (!pending) {

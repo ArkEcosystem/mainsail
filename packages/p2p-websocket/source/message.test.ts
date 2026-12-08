@@ -62,13 +62,6 @@ describe("message", ({ it, assert, each }) => {
 		[
 			["version is cut short", encode(hello).subarray(0, -1)],
 			["version is followed by more bytes", Buffer.concat([encode(hello), Buffer.from([0])])],
-			[
-				"version is longer than allowed",
-				Buffer.concat([
-					Buffer.from([0, 0, constants.PROTOCOL_VERSION, constants.MAX_VERSION_LENGTH + 1]),
-					Buffer.alloc(constants.MAX_VERSION_LENGTH + 1, "1"),
-				]),
-			],
 		] as [string, Buffer][],
 	);
 
@@ -82,6 +75,15 @@ describe("message", ({ it, assert, each }) => {
 		const request = { id: 7, path: "getStatus", payload: Buffer.from("payload"), type: "request" as const };
 
 		assert.equal(decode(encode(request)), request);
+	});
+
+	it("should have room in a frame for the largest payload behind the longest path", () => {
+		const payload = Buffer.alloc(constants.MAX_PAYLOAD);
+		const request = encode({ id: 1, path: "p".repeat(constants.MAX_PATH_LENGTH), payload, type: "request" });
+		const response = encode({ id: 1, payload, statusCode: 200, type: "response" });
+
+		assert.equal(request.byteLength, constants.MAX_FRAME_LENGTH);
+		assert.true(response.byteLength <= constants.MAX_FRAME_LENGTH);
 	});
 
 	it("response - should carry the id, the status code and the payload", () => {

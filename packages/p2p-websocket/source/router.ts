@@ -44,10 +44,14 @@ export class Router {
 	public async handle(connection: Connection, path: string, payload: Buffer): Promise<Response> {
 		try {
 			// The paths are part of the protocol both sides share (see PROTOCOL_VERSION), so a request for a
-			// path we do not have comes from something that is not a peer of ours.
+			// path we do not have comes from something that is not a peer of ours. The path is the peer's
+			// and may hold anything; quoted, it stays within the line it is logged on and the reason it is
+			// banned for.
 			const route = this.#byPath.get(path);
 			if (!route) {
-				throw new RequestError(404, `Unknown route ${path}`, { closeReason: CloseReason.ProtocolError });
+				throw new RequestError(404, `Unknown route ${JSON.stringify(path)}`, {
+					closeReason: CloseReason.ProtocolError,
+				});
 			}
 
 			// Checked before the middleware so an oversized request is never decoded or handled.
@@ -68,7 +72,7 @@ export class Router {
 			const error = ensureError(rawError);
 			const statusCode = error instanceof RequestError ? error.statusCode : 500;
 			this.logger.debug(
-				`${path} from ${connection.remoteAddress} failed (${statusCode}): ${error.message}`,
+				`${JSON.stringify(path)} from ${connection.remoteAddress} failed (${statusCode}): ${error.message}`,
 				"p2p",
 			);
 
@@ -81,7 +85,9 @@ export class Router {
 		}
 	}
 
-	// Steps whose `before` completed get their `finally`, in reverse, even when a later step or the route threw.
+	// Steps whose `before` completed get their `finally`, in reverse, even when a later step or the route
+	// threw. A step that fails to tidy up keeps no other step from it and does not change what the
+	// request came to.
 	async #run(context: ReceiveContext): Promise<Response> {
 		const started: ReceiveMiddleware[] = [];
 
@@ -106,7 +112,14 @@ export class Router {
 			return { payload: context.response.payload, statusCode: 200 };
 		} finally {
 			for (const step of started.reverse()) {
-				await step.finally?.(context);
+				try {
+					await step.finally?.(context);
+				} catch (rawError) {
+					this.logger.error(
+						`A finally step of ${context.route.path} failed: ${ensureError(rawError).message}`,
+						"p2p",
+					);
+				}
 			}
 		}
 	}
