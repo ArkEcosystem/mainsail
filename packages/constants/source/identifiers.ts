@@ -233,6 +233,7 @@ export const Identifiers = {
 				Verifiers: Symbol("P2P<WebSocket.Connection.Verifiers>"),
 			},
 			Dialer: Symbol("P2P<WebSocket.Dialer>"),
+			InboundBanList: Symbol("P2P<WebSocket.InboundBanList>"),
 			Listener: Symbol("P2P<WebSocket.Listener>"),
 			Logger: Symbol("P2P<WebSocket.Logger>"),
 			ReceiveMiddleware: Symbol("P2P<WebSocket.ReceiveMiddleware>"),

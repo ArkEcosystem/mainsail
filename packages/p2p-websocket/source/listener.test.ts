@@ -131,8 +131,8 @@ describe<{
 		});
 		app.bind(Identifiers.P2P.WebSocket.Connection.Factory).toConstantValue(createConnection);
 		app.bind(Identifiers.P2P.WebSocket.Connection.Repository).toConstantValue(context.repository);
-		app.bind(Identifiers.P2P.WebSocket.BanList).toConstantValue({
-			banInbound: (ip: string, until: number) => context.inboundBans.push({ ip, until }),
+		app.bind(Identifiers.P2P.WebSocket.InboundBanList).toConstantValue({
+			ban: (ip: string, until: number) => context.inboundBans.push({ ip, until }),
 		});
 		app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).toConstantValue(verifier("first"));
 		app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).toConstantValue(verifier("second"));
