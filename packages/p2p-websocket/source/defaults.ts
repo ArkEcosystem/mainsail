@@ -15,7 +15,7 @@ export const defaults = {
 	server: {
 		// Minutes a banned address may not connect with us, in either direction; with 0 its connection is
 		// closed and it may come back at once.
-		banTime: Environment.get(EnvironmentVariables.MAINSAIL_P2P_PEER_BAN_TIME, 3),
+		banTime: Environment.get(EnvironmentVariables.MAINSAIL_P2P_BAN_TIME, 3),
 		hostname: Environment.get(EnvironmentVariables.MAINSAIL_P2P_HOST, "0.0.0.0"),
 		// Minutes an address may not connect to us after an inbound connection of its own closed soon after
 		// it was accepted (MIN_INBOUND_LIFETIME); 0 switches the ban off.
