@@ -22,6 +22,9 @@ export class Listener implements Contracts.P2PWebSocket.Listener {
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
 	private readonly repository!: Contracts.P2PWebSocket.ConnectionRepository;
 
+	@inject(Identifiers.P2P.WebSocket.BanList)
+	private readonly banList!: Contracts.P2PWebSocket.BanList;
+
 	@multiInject(Identifiers.P2P.WebSocket.Connection.Verifiers)
 	private readonly verifiers!: Contracts.P2PWebSocket.ConnectionVerifier[];
 
@@ -83,8 +86,15 @@ export class Listener implements Contracts.P2PWebSocket.Listener {
 				return;
 			}
 
+			const acceptedAt = performance.now();
 			this.repository.add(connection);
-			connection.onClose(() => this.repository.remove(connection));
+			connection.onClose(() => {
+				this.repository.remove(connection);
+
+				if (performance.now() - acceptedAt < constants.MIN_INBOUND_LIFETIME) {
+					this.banList.banInbound(remoteAddress, Date.now() + constants.SHORT_LIVED_INBOUND_BAN);
+				}
+			});
 
 			void this.#open(connection);
 		});
