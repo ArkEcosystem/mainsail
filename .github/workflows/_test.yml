@@ -204,6 +204,9 @@ jobs:
             - name: Test api-http
               run: cd packages/api-http && pnpm run test:integration
 
+            - name: Test p2p-websocket
+              run: cd packages/p2p-websocket && pnpm run test:integration
+
     e2e-consensus:
         name: "E2E Consensus"
         if: true

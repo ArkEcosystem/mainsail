@@ -42,9 +42,6 @@ describe<{
 		context.logged = [];
 
 		const app = new Application();
-		app.bind(Identifiers.ServiceProvider.Configuration)
-			.toConstantValue({ getRequired: (key: string) => ({ getBlocksTimeout: 30_000 })[key] })
-			.whenTagged("plugin", "p2p-service");
 		app.bind(Identifiers.P2P.Peer.Disposer).toConstantValue(context.peerDisposer);
 		app.bind(Identifiers.P2P.Header.Service).toConstantValue(context.headerService);
 		app.bind(Identifiers.P2P.Logger).toConstantValue({ debug: (message: string) => context.logged.push(message) });
@@ -65,7 +62,7 @@ describe<{
 		await communicator.getStatus(peer);
 
 		assert.equal(send.getCallArgs(0)[0], GetStatus);
-		assert.equal(send.getCallArgs(0)[2], {});
+		assert.equal(send.getCallArgs(0).length, 2);
 		handle.calledWith(peer, headers);
 		setLatency.calledOnce();
 	});
@@ -77,26 +74,24 @@ describe<{
 
 		assert.equal(send.getCallArgs(0)[0], GetApiNodes);
 		assert.equal(send.getCallArgs(0)[1], {});
-		assert.equal(send.getCallArgs(0)[2], {});
+		assert.equal(send.getCallArgs(0).length, 2);
 	});
 
-	it("should give a batch of blocks the configured timeout", async ({ communicator, peer, connection }) => {
+	it("should ask for a batch of blocks, of the largest size unless told otherwise", async ({
+		communicator,
+		peer,
+		connection,
+	}) => {
 		const send = spy(connection, "send");
 
 		await communicator.getBlocks(peer, { fromBlockNumber: 5 });
+		await communicator.getBlocks(peer, { fromBlockNumber: 5, limit: 1 });
 
 		assert.equal(send.getCallArgs(0)[0], GetBlocks);
 		assert.equal(send.getCallArgs(0)[1], { fromBlockNumber: 5, limit: 400 });
-		assert.equal(send.getCallArgs(0)[2], { timeout: 30_000 });
-	});
-
-	it("should give a single block the transport's timeout", async ({ communicator, peer, connection }) => {
-		const send = spy(connection, "send");
-
-		await communicator.getBlocks(peer, { fromBlockNumber: 5, limit: 1 });
-
-		assert.equal(send.getCallArgs(0)[1], { fromBlockNumber: 5, limit: 1 });
-		assert.equal(send.getCallArgs(0)[2], {});
+		assert.equal(send.getCallArgs(1)[1], { fromBlockNumber: 5, limit: 1 });
+		// No timeout of its own: the transport's applies, as for every other request.
+		assert.equal(send.getCallArgs(0).length, 2);
 	});
 
 	it("should fail without an open connection instead of dialing", async ({ communicator, peer }) => {
@@ -185,10 +180,10 @@ describe<{
 
 		assert.equal(send.getCallArgs(0)[0], GetProposal);
 		assert.equal(send.getCallArgs(0)[1], { query: proposalQuery });
-		assert.equal(send.getCallArgs(0)[2], {});
+		assert.equal(send.getCallArgs(0).length, 2);
 		assert.equal(send.getCallArgs(1)[0], GetMessages);
 		assert.equal(send.getCallArgs(1)[1], { query: messagesQuery });
-		assert.equal(send.getCallArgs(1)[2], {});
+		assert.equal(send.getCallArgs(1).length, 2);
 	});
 
 	it("should ask a peer for its peers, and say so", async ({ communicator, peer, connection, logged }) => {

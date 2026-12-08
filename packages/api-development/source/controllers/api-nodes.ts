@@ -5,7 +5,7 @@ import { Identifiers } from "@mainsail/constants";
 import { inject, injectable, optional } from "@mainsail/container";
 import { get } from "@mainsail/utils";
 
-import { PeerResource } from "../resources/index.js";
+import { ApiNodeResource } from "../resources/index.js";
 import { Controller } from "./controller.js";
 
 // The directory of API nodes comes from a plugin a node may leave out. Without it this API still starts
@@ -17,9 +17,7 @@ export class ApiNodesController extends Controller {
 	private readonly apiNodeRepository?: Contracts.P2PApiNodes.ApiNodeRepository;
 
 	public async index(request: Types.HapiRequest): Promise<Contracts.Api.ResultsPage<object>> {
-		const allPeers: Contracts.P2PApiNodes.ApiNode[] = [...(this.apiNodeRepository?.getApiNodes() ?? [])];
-
-		let results = allPeers;
+		let results: Contracts.P2PApiNodes.ApiNode[] = [...(this.apiNodeRepository?.getApiNodes() ?? [])];
 
 		const totalCount: number = results.length;
 
@@ -43,6 +41,6 @@ export class ApiNodesController extends Controller {
 			totalCount,
 		};
 
-		return super.toPagination(resultsPage, PeerResource);
+		return super.toPagination(resultsPage, ApiNodeResource);
 	}
 }

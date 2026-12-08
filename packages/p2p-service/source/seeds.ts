@@ -29,8 +29,8 @@ export class Seeds implements Contracts.P2PService.Seeds {
 			this.logger.warn(`Failed to load the seed peers from a source: ${ensureError(rawError).message}`, "p2p");
 		}
 
-		for (const { ip } of list) {
-			const sanitizedIp = IpAddress.sanitizeRemoteAddress(ip);
+		for (const seed of list) {
+			const sanitizedIp = IpAddress.sanitizeRemoteAddress(seed?.ip);
 			if (sanitizedIp) {
 				this.#seeds.add(sanitizedIp);
 			}
