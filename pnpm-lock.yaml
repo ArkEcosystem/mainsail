@@ -2663,12 +2663,24 @@ importers:
       '@mainsail/utils':
         specifier: workspace:*
         version: link:../utils
+      dayjs:
+        specifier: 1.11.23
+        version: 1.11.23
+      ipaddr.js:
+        specifier: 2.5.0
+        version: 2.5.0
+      joi:
+        specifier: 18.2.5
+        version: 18.2.5
       long:
         specifier: 5.3.2
         version: 5.3.2
       protobufjs:
         specifier: 8.7.2
         version: 8.7.2
+      semver:
+        specifier: 7.8.0
+        version: 7.8.0
     devDependencies:
       '@mainsail/contracts':
         specifier: workspace:*
@@ -2676,6 +2688,9 @@ importers:
       '@mainsail/test-runner':
         specifier: workspace:*
         version: link:../test-runner
+      '@types/semver':
+        specifier: 7.8.0
+        version: 7.8.0
       protobufjs-cli:
         specifier: 2.6.2
         version: 2.6.2(protobufjs@8.7.2)
