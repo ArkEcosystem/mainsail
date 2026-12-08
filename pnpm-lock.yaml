@@ -2663,10 +2663,22 @@ importers:
       '@mainsail/utils':
         specifier: workspace:*
         version: link:../utils
+      long:
+        specifier: 5.3.2
+        version: 5.3.2
+      protobufjs:
+        specifier: 8.7.2
+        version: 8.7.2
     devDependencies:
       '@mainsail/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@mainsail/test-runner':
+        specifier: workspace:*
+        version: link:../test-runner
+      protobufjs-cli:
+        specifier: 2.6.2
+        version: 2.6.2(protobufjs@8.7.2)
       uvu:
         specifier: 0.5.6
         version: 0.5.6
@@ -8926,12 +8938,23 @@ packages:
   proto-list@1.2.4:
     resolution: {integrity: sha512-vtK/94akxsTMhe0/cbfpR+syPuszcuwhqVjJq26CuNDgFGj682oRBXOP5MJpv2r7JtE8MsiepGIqvvOTBwn2vA==}
 
+  protobufjs-cli@2.6.2:
+    resolution: {integrity: sha512-Bx/yrAQ5wacylmVqV5GqznF9fFoFwMR16iLpptaxsGDTovJtvId3KhQa7VDb5OHmQbTny7eGqGmFzb41pl+F4A==}
+    engines: {node: '>=12.0.0'}
+    hasBin: true
+    peerDependencies:
+      protobufjs: ^8.7.2
+
   protobufjs-cli@2.7.1:
     resolution: {integrity: sha512-qYCu9hK0Gkm5RwaVgkUoVe9cEME/DKS1yK6ibMy+3fBxlIuxy5HjEtLzg/S/GEl1AyAHZL1/ho3m7WdsgatwNw==}
     engines: {node: '>=12.0.0'}
     hasBin: true
     peerDependencies:
       protobufjs: ^8.8.1
+
+  protobufjs@8.7.2:
+    resolution: {integrity: sha512-oTVHV+oelUBtiu5iTuTNNZ0eLYsXSMxry4cgr30mayNkgIZL6qZ0IOQVPuSWGcyAaXKl/XgqwWHIC3a0khYVBA==}
+    engines: {node: '>=12.0.0'}
 
   protobufjs@8.8.1:
     resolution: {integrity: sha512-d9e9179bjXSJdpJ3+R9fP8hzXsnKLyxTjHLG1dUzje8a27pPyXCe6PrcRtgx2rjoM3IZzHd2vAs+6J/BsO1k7Q==}
@@ -15588,6 +15611,17 @@ snapshots:
 
   proto-list@1.2.4: {}
 
+  protobufjs-cli@2.6.2(protobufjs@8.7.2):
+    dependencies:
+      escodegen: 2.1.0
+      espree: 9.6.1
+      estraverse: 5.3.0
+      glob: 8.1.0
+      jsdoc: 4.0.5
+      minimist: 1.2.8
+      protobufjs: 8.7.2
+      tmp: 0.2.7
+
   protobufjs-cli@2.7.1(protobufjs@8.8.1):
     dependencies:
       escodegen: 2.1.0
@@ -15598,6 +15632,10 @@ snapshots:
       minimist: 1.2.8
       protobufjs: 8.8.1
       tmp: 0.2.7
+
+  protobufjs@8.7.2:
+    dependencies:
+      long: 5.3.2
 
   protobufjs@8.8.1:
     dependencies:
