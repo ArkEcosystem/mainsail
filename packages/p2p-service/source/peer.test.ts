@@ -133,4 +133,33 @@ describe<{
 		peer.header = { blockNumber: 1 } as Contracts.P2PService.HeaderData;
 		assert.equal(peer.lastHeaderAt, 1_000_500);
 	});
+
+	it("#header - should not be read before the peer has sent one", ({ peer }) => {
+		assert.throws(() => peer.header);
+
+		const header = { blockNumber: 1 } as Contracts.P2PService.HeaderData;
+		peer.header = header;
+
+		assert.is(peer.header, header);
+	});
+
+	it("#setLatency - should keep the latest latency", ({ peer }) => {
+		assert.undefined(peer.latency);
+
+		peer.setLatency(135);
+		peer.setLatency(90);
+
+		assert.equal(peer.latency, 90);
+		assert.equal(peer.toData().latency, 90);
+	});
+
+	it("#init - should start out as a peer nobody has dialed or heard from", ({ peer }) => {
+		assert.equal(peer.ip, ip);
+		assert.equal(peer.port, port);
+		assert.equal(peer.protocol, Enums.Api.Protocol.Http);
+		assert.equal(peer.plugins, {});
+		assert.equal(peer.lastDialAt, 0);
+		assert.equal(peer.dialAttempts, 0);
+		assert.undefined(peer.connection);
+	});
 });

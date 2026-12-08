@@ -1,0 +1,734 @@
+import { Identifiers } from "@mainsail/constants";
+import { Application, Providers } from "@mainsail/kernel";
+import { describe } from "@mainsail/test-runner";
+import { EventEmitter } from "node:events";
+import WebSocket from "ws";
+
+import type { Message, RequestMessage } from "./interfaces/index.js";
+
+import { Connection } from "./connection.js";
+import { constants } from "./constants.js";
+import { defaults } from "./defaults.js";
+import { CloseReason, ConnectionState, Direction } from "./enums.js";
+import { ConnectionError } from "./errors.js";
+import { decode, encode } from "./message.js";
+
+// Stands in for the socket of the ws library: records what the connection does with it and lets a
+// test play the peer and the network.
+class FakeSocket extends EventEmitter {
+	public readyState: number = WebSocket.OPEN;
+	// A peer that does not answer leaves the closing handshake open.
+	public answersClose = true;
+	public pings = 0;
+	public closeCalls = 0;
+	public terminateCalls = 0;
+
+	public readonly sent: Buffer[] = [];
+
+	public send(data: Buffer, callback?: () => void): void {
+		this.sent.push(data);
+		callback?.();
+	}
+
+	public ping(): void {
+		this.pings++;
+	}
+
+	public close(): void {
+		this.closeCalls++;
+
+		if (this.answersClose) {
+			this.drop();
+		} else {
+			this.readyState = WebSocket.CLOSING;
+		}
+	}
+
+	public terminate(): void {
+		this.terminateCalls++;
+		this.drop();
+	}
+
+	// The frames the connection sent, decoded.
+	public frames(): Message[] {
+		return this.sent.map((frame) => decode(frame));
+	}
+
+	// A frame from the peer.
+	public receive(message: Message): void {
+		this.emit("message", encode(message));
+	}
+
+	// The socket is gone, whoever ended it.
+	public drop(): void {
+		if (this.readyState !== WebSocket.CLOSED) {
+			this.readyState = WebSocket.CLOSED;
+			this.emit("close");
+		}
+	}
+
+	public fail(message: string, code?: string): void {
+		this.emit("error", Object.assign(new Error(message), { code }));
+	}
+}
+
+type Probe = {
+	connection: Connection;
+	socket: FakeSocket;
+	closed: CloseReason[];
+	closeErrors: (Error | undefined)[];
+};
+
+const REMOTE_ADDRESS = "178.165.55.1";
+
+const hello = { protocolVersion: constants.PROTOCOL_VERSION, type: "hello" as const, version: "1.2.3" };
+
+const request = (id: number, payload = "hi"): RequestMessage => ({
+	id,
+	path: "echo",
+	payload: Buffer.from(payload),
+	type: "request",
+});
+
+// Lets everything that is queued behind the awaits of the connection run.
+const settle = async (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+// Runs the handshake: the dialer has sent its hello by the time the peer's arrives.
+const open = async ({ connection, socket }: Probe): Promise<void> => {
+	const opened = connection.open();
+	await settle();
+	socket.receive({ ...hello, version: "1.4.0" });
+	await opened;
+};
+
+describe<{
+	make: (direction: Direction) => Probe;
+	inbound: Probe;
+	outbound: Probe;
+	logged: string[];
+	sender: any;
+	router: any;
+	fakeTimers: any;
+}>("Connection", ({ it, assert, beforeEach, afterEach, clock }) => {
+	beforeEach((context) => {
+		context.fakeTimers = clock({
+			toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+		});
+		context.logged = [];
+		context.sender = { send: async () => "response" };
+		context.router = { get: () => undefined };
+
+		const app = new Application();
+		app.bind(Identifiers.Application.Version).toConstantValue(hello.version);
+		app.bind(Identifiers.P2P.WebSocket.Logger).toConstantValue({
+			debug: (message: string) => context.logged.push(message),
+		});
+		app.bind(Identifiers.P2P.WebSocket.Sender).toConstantValue(context.sender);
+		app.bind(Identifiers.P2P.WebSocket.Router).toConstantValue(context.router);
+		app.bind(Identifiers.Cryptography.Configuration).toConstantValue({
+			getMilestone: () => ({}),
+			getNetwork: () => ({ name: "devnet" }),
+		});
+		app.bind(Identifiers.ServiceProvider.Configuration)
+			.toConstantValue(new Providers.PluginConfiguration().from("", { ...defaults, minimumVersions: ["^1.0.0"] }))
+			.whenTagged("plugin", "p2p-websocket");
+
+		context.make = (direction) => {
+			const socket = new FakeSocket();
+			const connection = app
+				.resolve(Connection)
+				.init(socket as unknown as WebSocket, { direction, remoteAddress: REMOTE_ADDRESS });
+
+			const probe: Probe = { closeErrors: [], closed: [], connection, socket };
+			connection.onClose((reason, error) => {
+				probe.closed.push(reason);
+				probe.closeErrors.push(error);
+			});
+
+			return probe;
+		};
+
+		context.inbound = context.make(Direction.Inbound);
+		context.outbound = context.make(Direction.Outbound);
+	});
+
+	afterEach(({ inbound, outbound }) => {
+		inbound.connection.terminate(CloseReason.LocalClose);
+		outbound.connection.terminate(CloseReason.LocalClose);
+	});
+
+	it("should start out handshaking, with the direction and the address it was created for", ({
+		inbound,
+		outbound,
+	}) => {
+		assert.equal(inbound.connection.direction, Direction.Inbound);
+		assert.equal(outbound.connection.direction, Direction.Outbound);
+		assert.equal(inbound.connection.remoteAddress, REMOTE_ADDRESS);
+		assert.equal(inbound.connection.state, ConnectionState.Handshaking);
+		assert.undefined(inbound.connection.remoteVersion);
+	});
+
+	it("#open - dialer should send its hello and open on the acceptor's", async ({ outbound }) => {
+		const { connection, socket } = outbound;
+
+		const opened = connection.open();
+		await settle();
+		assert.equal(socket.frames(), [hello]);
+		assert.equal(connection.state, ConnectionState.Handshaking);
+
+		socket.receive({ ...hello, version: "1.4.0" });
+		await opened;
+
+		assert.equal(connection.state, ConnectionState.Open);
+		assert.equal(connection.remoteVersion, "1.4.0");
+		assert.equal(socket.sent.length, 1);
+	});
+
+	it("#open - acceptor should wait for the dialer's hello and answer with its own", async ({ inbound }) => {
+		const { connection, socket } = inbound;
+
+		const opened = connection.open();
+		await settle();
+		assert.equal(socket.frames(), []);
+
+		socket.receive({ ...hello, version: "1.4.0" });
+		await opened;
+
+		assert.equal(socket.frames(), [hello]);
+		assert.equal(connection.state, ConnectionState.Open);
+		assert.equal(connection.remoteVersion, "1.4.0");
+	});
+
+	it("#open - should wait for a socket that is still connecting", async ({ outbound }) => {
+		const { connection, socket } = outbound;
+		socket.readyState = WebSocket.CONNECTING;
+
+		const opened = connection.open();
+		await settle();
+		assert.equal(socket.frames(), []);
+
+		socket.readyState = WebSocket.OPEN;
+		socket.emit("open");
+		await settle();
+		assert.equal(socket.frames(), [hello]);
+
+		socket.receive(hello);
+		await opened;
+		assert.equal(connection.state, ConnectionState.Open);
+	});
+
+	it("#open - should fail and close when the socket cannot connect", async ({ outbound }) => {
+		const { connection, socket, closed } = outbound;
+		socket.readyState = WebSocket.CONNECTING;
+
+		const opened = connection.open().catch((error) => error);
+		await settle();
+		socket.fail("connect ECONNREFUSED", "ECONNREFUSED");
+		const error = await opened;
+
+		assert.instance(error, ConnectionError);
+		assert.equal(error.reason, CloseReason.SocketError);
+		assert.equal(error.message, "connect ECONNREFUSED");
+		assert.equal(closed, [CloseReason.SocketError]);
+		assert.equal(connection.state, ConnectionState.Closed);
+	});
+
+	it("#open - should fail for a socket that is neither open nor connecting", async ({ outbound }) => {
+		const { connection, socket, closed } = outbound;
+		socket.readyState = WebSocket.CLOSING;
+
+		const error = await connection.open().catch((error) => error);
+
+		assert.equal(error.reason, CloseReason.SocketError);
+		assert.equal(error.message, "Socket is not open");
+		assert.equal(closed, [CloseReason.SocketError]);
+	});
+
+	it("#open - should close with a protocol error when the handshake breaks on anything else", async ({
+		outbound,
+	}) => {
+		const { connection, socket, closed, closeErrors } = outbound;
+		socket.send = () => {
+			throw new Error("socket is gone");
+		};
+
+		const error = await connection.open().catch((error) => error);
+
+		assert.equal(error.message, "socket is gone");
+		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.is(closeErrors[0], error);
+	});
+
+	it("#open - should fail and close when the peer says nothing within the handshake timeout", async ({
+		inbound,
+		fakeTimers,
+	}) => {
+		const { connection, closed } = inbound;
+
+		const opened = connection.open().catch((error) => error);
+		await settle();
+		fakeTimers.tick(constants.HANDSHAKE_TIMEOUT);
+		const error = await opened;
+
+		assert.equal(error.reason, CloseReason.HandshakeTimeout);
+		assert.equal(closed, [CloseReason.HandshakeTimeout]);
+		assert.equal(connection.state, ConnectionState.Closed);
+	});
+
+	it("#open - acceptor should tell a dialer whose software it does not connect with, then drop the socket", async ({
+		inbound,
+	}) => {
+		const { connection, socket, closed } = inbound;
+
+		const opened = connection.open().catch((error) => error);
+		await settle();
+		socket.receive({ ...hello, version: "0.9.0" });
+		const error = await opened;
+
+		assert.equal(error.reason, CloseReason.VersionMismatch);
+		assert.equal(socket.frames(), [{ reason: CloseReason.VersionMismatch, type: "reject" }]);
+		assert.equal(socket.terminateCalls, 1);
+		assert.equal(closed, [CloseReason.VersionMismatch]);
+		assert.undefined(connection.remoteVersion);
+	});
+
+	it("#open - dialer should fail with the reason the acceptor refuses it for", async ({ outbound }) => {
+		const { connection, socket, closed } = outbound;
+
+		const opened = connection.open().catch((error) => error);
+		await settle();
+		socket.receive({ reason: CloseReason.Full, type: "reject" });
+		const error = await opened;
+
+		assert.equal(error.reason, CloseReason.Full);
+		assert.equal(error.message, "Rejected by peer: full");
+		assert.equal(closed, [CloseReason.Full]);
+	});
+
+	it("#open - should fail when the peer closes the socket during the handshake", async ({ inbound }) => {
+		const { connection, socket, closed } = inbound;
+
+		const opened = connection.open().catch((error) => error);
+		await settle();
+		socket.drop();
+		const error = await opened;
+
+		assert.equal(error.reason, CloseReason.RemoteClose);
+		assert.equal(error.message, "Socket closed during handshake");
+		assert.equal(closed, [CloseReason.RemoteClose]);
+	});
+
+	it("#reject - should only drop a socket that cannot carry the reason", ({ inbound }) => {
+		const { connection, socket, closed } = inbound;
+		socket.readyState = WebSocket.CONNECTING;
+
+		connection.reject(CloseReason.Banned);
+
+		assert.equal(socket.sent.length, 0);
+		assert.equal(socket.terminateCalls, 1);
+		assert.equal(closed, [CloseReason.Banned]);
+	});
+
+	it("#reject and #terminate - should do nothing once the connection is on its way out", ({ inbound }) => {
+		const { connection, socket, closed } = inbound;
+		connection.terminate(CloseReason.Shutdown);
+
+		connection.reject(CloseReason.Banned);
+		connection.terminate(CloseReason.Banned);
+
+		assert.equal(socket.sent.length, 0);
+		assert.equal(socket.terminateCalls, 1);
+		assert.equal(closed, [CloseReason.Shutdown]);
+	});
+
+	it("#close - should close the socket gracefully and tell the listeners once", async ({ outbound, fakeTimers }) => {
+		const { connection, socket, closed, closeErrors } = outbound;
+		await open(outbound);
+
+		await Promise.all([connection.close(), connection.close(CloseReason.Shutdown)]);
+		fakeTimers.tick(constants.CLOSE_TIMEOUT);
+
+		assert.equal(socket.closeCalls, 1);
+		assert.equal(socket.terminateCalls, 0);
+		assert.equal(closed, [CloseReason.LocalClose]);
+		assert.equal(closeErrors, [undefined]);
+		assert.equal(connection.state, ConnectionState.Closed);
+	});
+
+	it("#close - should destroy the socket of a peer that does not answer the closing handshake", async ({
+		outbound,
+		fakeTimers,
+	}) => {
+		const { connection, socket } = outbound;
+		await open(outbound);
+		socket.answersClose = false;
+
+		const closed = connection.close();
+		await settle();
+		assert.equal(connection.state, ConnectionState.Closing);
+		assert.equal(socket.terminateCalls, 0);
+
+		fakeTimers.tick(constants.CLOSE_TIMEOUT);
+		await closed;
+
+		assert.equal(socket.terminateCalls, 1);
+		assert.equal(connection.state, ConnectionState.Closed);
+	});
+
+	it("#close - should drop a socket that is already closing", async ({ outbound }) => {
+		const { connection, socket, closed } = outbound;
+		socket.readyState = WebSocket.CLOSING;
+
+		await connection.close(CloseReason.Shutdown);
+
+		assert.equal(socket.closeCalls, 0);
+		assert.equal(socket.terminateCalls, 1);
+		assert.equal(closed, [CloseReason.Shutdown]);
+	});
+
+	it("#close - should resolve for a connection the peer has closed, without telling the listeners again", async ({
+		outbound,
+	}) => {
+		const { connection, socket, closed } = outbound;
+		await open(outbound);
+		socket.drop();
+
+		await connection.close();
+
+		assert.equal(closed, [CloseReason.RemoteClose]);
+	});
+
+	it("#request - should refuse while the connection is not open", async ({ inbound }) => {
+		const error = await inbound.connection.request("echo", Buffer.alloc(0)).catch((error) => error);
+
+		assert.equal(error.reason, CloseReason.NotOpen);
+		assert.equal(error.message, "Connection is handshaking");
+	});
+
+	it("#request - should send a request frame and resolve with the peer's response", async ({ outbound }) => {
+		const { connection, socket } = outbound;
+		await open(outbound);
+
+		const response = connection.request("echo", Buffer.from("hi"));
+		await settle();
+		assert.equal(socket.frames()[1], request(1));
+
+		// A response nobody waits for changes nothing.
+		socket.receive({ id: 99, payload: Buffer.from("??"), statusCode: 200, type: "response" });
+		socket.receive({ id: 1, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
+
+		assert.equal(await response, { payload: Buffer.from("ho"), statusCode: 200 });
+		assert.equal(connection.state, ConnectionState.Open);
+	});
+
+	it("#request - should hold its requests to the limits of the route", async ({ outbound, router }) => {
+		const { connection, socket } = outbound;
+		router.get = () => ({ maxConcurrentRequests: 1, maxQueuedRequests: 1 });
+		await open(outbound);
+
+		const first = connection.request("echo", Buffer.from("1"));
+		const second = connection.request("echo", Buffer.from("2"));
+		await settle();
+		// The hello and the first request; the second waits for the slot.
+		assert.equal(socket.sent.length, 2);
+
+		const third = await connection.request("echo", Buffer.from("3")).catch((error) => error);
+		assert.equal(third.reason, CloseReason.RequestQueueFull);
+
+		socket.receive({ id: 1, payload: Buffer.alloc(0), statusCode: 200, type: "response" });
+		await first;
+		await settle();
+		assert.equal(socket.frames()[2], request(2, "2"));
+
+		socket.receive({ id: 2, payload: Buffer.alloc(0), statusCode: 200, type: "response" });
+		await second;
+	});
+
+	it("#request - should drop the connection of a peer that lets a request time out", async ({
+		outbound,
+		fakeTimers,
+	}) => {
+		const { connection, closed, closeErrors } = outbound;
+		await open(outbound);
+
+		const response = connection.request("echo", Buffer.alloc(0), { timeout: 100 }).catch((error) => error);
+		await settle();
+		fakeTimers.tick(100);
+		const error = await response;
+
+		assert.equal(error.reason, CloseReason.RequestTimeout);
+		assert.equal(closed, [CloseReason.RequestTimeout]);
+		assert.is(closeErrors[0], error);
+		assert.equal(connection.state, ConnectionState.Closed);
+	});
+
+	it("#request - should fail the requests on the wire and the ones waiting when the connection closes", async ({
+		outbound,
+		router,
+	}) => {
+		const { connection, socket } = outbound;
+		router.get = () => ({ maxConcurrentRequests: 1, maxQueuedRequests: 1 });
+		await open(outbound);
+
+		const sent = connection.request("echo", Buffer.alloc(0)).catch((error) => error);
+		const waiting = connection.request("echo", Buffer.alloc(0)).catch((error) => error);
+		await settle();
+		socket.drop();
+
+		for (const error of [await sent, await waiting]) {
+			assert.equal(error.reason, CloseReason.RemoteClose);
+			assert.equal(error.message, "Connection closed");
+		}
+		// The close is the peer's; nothing is left for us to tear down.
+		assert.equal(socket.terminateCalls, 0);
+	});
+
+	it("#send - should hand a typed request to the sender", async ({ outbound, sender }) => {
+		const { connection } = outbound;
+		const calls: any[][] = [];
+		sender.send = async (...parameters: any[]) => {
+			calls.push(parameters);
+			return "response";
+		};
+		const route = { path: "echo" } as any;
+
+		assert.equal(await connection.send(route, "data", { timeout: 5 }), "response");
+		assert.equal(await connection.send(route, "data"), "response");
+
+		assert.is(calls[0][0], connection);
+		assert.is(calls[0][1], route);
+		assert.equal(calls[0].slice(2), ["data", { timeout: 5 }]);
+		assert.equal(calls[1].slice(2), ["data", {}]);
+	});
+
+	it("should drop a peer that sends a frame it cannot read", async ({ inbound }) => {
+		const { socket, closed, closeErrors } = inbound;
+		await open(inbound);
+
+		socket.emit("message", Buffer.from([9]));
+
+		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.instance(closeErrors[0], ConnectionError);
+	});
+
+	it("should read a frame the socket hands over as an ArrayBuffer", async ({ inbound }) => {
+		const { connection, socket } = inbound;
+		const frame = encode(hello);
+
+		const opened = connection.open();
+		await settle();
+		socket.emit("message", frame.buffer.slice(frame.byteOffset, frame.byteOffset + frame.byteLength));
+		await opened;
+
+		assert.equal(connection.state, ConnectionState.Open);
+	});
+
+	it("should drop a peer that sends a request before the handshake is done", ({ inbound }) => {
+		const { socket, closed, closeErrors } = inbound;
+
+		socket.receive(request(1));
+
+		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closeErrors[0]?.message, "Request before handshake");
+	});
+
+	it("should answer a request with what the handler returns", async ({ inbound }) => {
+		const { connection, socket } = inbound;
+		const requests: string[][] = [];
+		connection.onRequest = async (path, payload) => {
+			requests.push([path, payload.toString()]);
+			return { payload: Buffer.from("ho"), statusCode: 200 };
+		};
+		await open(inbound);
+
+		socket.receive(request(7));
+		await settle();
+
+		assert.equal(requests, [["echo", "hi"]]);
+		assert.equal(socket.frames()[1], { id: 7, payload: Buffer.from("ho"), statusCode: 200, type: "response" });
+	});
+
+	it("should answer 404 while nobody handles the requests", async ({ inbound }) => {
+		const { socket } = inbound;
+		await open(inbound);
+
+		socket.receive(request(7));
+		await settle();
+
+		assert.equal(socket.frames()[1], { id: 7, payload: Buffer.alloc(0), statusCode: 404, type: "response" });
+	});
+
+	it("should answer 500 when the handler throws, and log why", async ({ inbound, logged }) => {
+		const { connection, socket } = inbound;
+		connection.onRequest = async () => {
+			throw new Error("boom");
+		};
+		await open(inbound);
+
+		socket.receive(request(7));
+		await settle();
+
+		assert.equal(socket.frames()[1], { id: 7, payload: Buffer.alloc(0), statusCode: 500, type: "response" });
+		assert.equal(logged, [`Request echo from ${REMOTE_ADDRESS} failed: boom`]);
+	});
+
+	it("should drop a peer that has more requests in flight than a connection may", async ({ inbound }) => {
+		const { connection, socket, closed, closeErrors } = inbound;
+		connection.onRequest = async () => new Promise(() => {});
+		await open(inbound);
+
+		for (let id = 1; id <= constants.MAX_REQUESTS_IN_FLIGHT; id++) {
+			socket.receive(request(id));
+		}
+		assert.equal(closed, []);
+
+		socket.receive(request(constants.MAX_REQUESTS_IN_FLIGHT + 1));
+
+		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closeErrors[0]?.message, `More than ${constants.MAX_REQUESTS_IN_FLIGHT} requests in flight`);
+	});
+
+	it("should not answer a request once the connection is gone", async ({ inbound }) => {
+		const { connection, socket } = inbound;
+		let answer!: (response: { payload: Buffer; statusCode: number }) => void;
+		connection.onRequest = async () => new Promise((resolve) => (answer = resolve));
+		await open(inbound);
+
+		socket.receive(request(7));
+		connection.terminate(CloseReason.LocalClose);
+		answer({ payload: Buffer.from("ho"), statusCode: 200 });
+		await settle();
+
+		// Only the hello of the handshake.
+		assert.equal(socket.sent.length, 1);
+	});
+
+	it("should drop a peer that sends a hello or a reject once the handshake is done", async ({
+		inbound,
+		outbound,
+	}) => {
+		await open(inbound);
+		inbound.socket.receive(hello);
+
+		assert.equal(inbound.closed, [CloseReason.ProtocolError]);
+		assert.equal(inbound.closeErrors[0]?.message, "Unexpected hello");
+
+		await open(outbound);
+		outbound.socket.receive({ reason: CloseReason.Full, type: "reject" });
+
+		assert.equal(outbound.closed, [CloseReason.ProtocolError]);
+		assert.equal(outbound.closeErrors[0]?.message, "Unexpected reject");
+	});
+
+	it("dialer - should ping on the beat and drop a peer that pings back", async ({ outbound, fakeTimers }) => {
+		const { socket, closed, closeErrors } = outbound;
+		await open(outbound);
+
+		fakeTimers.tick(constants.HEARTBEAT_INTERVAL);
+		assert.equal(socket.pings, 1);
+
+		socket.emit("pong");
+		assert.equal(closed, []);
+
+		socket.emit("ping");
+		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closeErrors[0]?.message, "Unexpected ping");
+	});
+
+	it("dialer - should drop a peer that stops answering the pings", async ({ outbound, fakeTimers }) => {
+		const { socket, closed } = outbound;
+		await open(outbound);
+
+		fakeTimers.tick(constants.HEARTBEAT_INTERVAL + constants.HEARTBEAT_TIMEOUT);
+
+		assert.equal(socket.pings, 2);
+		assert.equal(closed, [CloseReason.HeartbeatTimeout]);
+	});
+
+	it("acceptor - should drop a peer that stops pinging", async ({ inbound, fakeTimers }) => {
+		const { socket, closed } = inbound;
+		await open(inbound);
+
+		fakeTimers.tick(constants.HEARTBEAT_TIMEOUT - 1);
+		socket.emit("ping");
+		fakeTimers.tick(constants.HEARTBEAT_TIMEOUT - 1);
+		assert.equal(closed, []);
+
+		fakeTimers.tick(1);
+		assert.equal(closed, [CloseReason.HeartbeatTimeout]);
+	});
+
+	it("acceptor - should drop a peer that sends a pong", async ({ inbound }) => {
+		const { socket, closed, closeErrors } = inbound;
+		await open(inbound);
+
+		socket.emit("pong");
+
+		assert.equal(closed, [CloseReason.ProtocolError]);
+		assert.equal(closeErrors[0]?.message, "Unexpected pong");
+	});
+
+	it("should stop the heartbeat when the connection closes", async ({ outbound, fakeTimers }) => {
+		const { connection, socket } = outbound;
+		await open(outbound);
+
+		await connection.close();
+		fakeTimers.tick(constants.HEARTBEAT_INTERVAL * 3);
+
+		assert.equal(socket.pings, 0);
+	});
+
+	it("should close with the reason an error of the socket stands for", ({ make }) => {
+		const reasons: [string | undefined, CloseReason][] = [
+			// A frame over the largest payload, a malformed frame, and the network.
+			["WS_ERR_UNSUPPORTED_MESSAGE_LENGTH", CloseReason.PayloadTooLarge],
+			["WS_ERR_INVALID_OPCODE", CloseReason.ProtocolError],
+			["ECONNRESET", CloseReason.SocketError],
+			[undefined, CloseReason.SocketError],
+		];
+
+		for (const [code, reason] of reasons) {
+			const { socket, closed, closeErrors } = make(Direction.Inbound);
+
+			socket.fail("socket error", code);
+
+			assert.equal(closed, [reason]);
+			assert.equal(closeErrors[0]?.message, "socket error");
+		}
+	});
+
+	it("should fail a handshake with the reason of the socket error that ended it", async ({ inbound }) => {
+		const { connection, socket } = inbound;
+
+		const opened = connection.open().catch((error) => error);
+		await settle();
+		socket.fail("Max payload size exceeded", "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH");
+		const error = await opened;
+
+		assert.equal(error.reason, CloseReason.PayloadTooLarge);
+		assert.equal(error.message, "Max payload size exceeded");
+	});
+
+	it("should tell every listener, in the order they registered, when the peer closes", async ({
+		inbound,
+		logged,
+	}) => {
+		const { connection, socket } = inbound;
+		const order: string[] = [];
+		connection.onClose((reason) => order.push(`first: ${reason}`));
+		connection.onClose((reason) => order.push(`second: ${reason}`));
+		await open(inbound);
+
+		socket.drop();
+
+		assert.equal(order, ["first: remoteClose", "second: remoteClose"]);
+		assert.equal(connection.state, ConnectionState.Closed);
+		assert.equal(logged, [`inbound connection to ${REMOTE_ADDRESS} closed: remoteClose`]);
+	});
+
+	it("should log the error a connection was closed for", ({ outbound, logged }) => {
+		outbound.connection.terminate(CloseReason.ProtocolError, new Error("bad frame"));
+
+		assert.equal(logged, [`outbound connection to ${REMOTE_ADDRESS} closed: protocolError (bad frame)`]);
+	});
+});

@@ -46,7 +46,7 @@ export const constants = {
 	// varint. The get-blocks route adds this per block when budgeting the response against the route's
 	// response limit.
 	PROTO_BLOCK_OVERHEAD: 5,
-	// Reserve for the fixed per-response framing (frame header + protobuf `headers` field). Inherited from
-	// @mainsail/p2p, where it also covered the nes envelope; generous for the new frame.
+	// Reserve for the fixed per-response framing (frame header + protobuf `headers` field); generous for
+	// what the frame takes.
 	RESPONSE_ENVELOPE_RESERVE: 512,
 };

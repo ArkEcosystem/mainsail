@@ -10,6 +10,10 @@ describe<{
 	service: Service;
 	server: any;
 	repository: any;
+	router: any;
+	listener: any;
+	dialer: any;
+	banList: any;
 	milestone: any;
 	listeners: Map<string, any>;
 }>("Service", ({ it, assert, beforeEach, spy }) => {
@@ -22,7 +26,11 @@ describe<{
 	beforeEach((context) => {
 		context.listeners = new Map();
 		context.server = { boot: async () => {}, dispose: async () => {}, initialize: () => {} };
-		context.repository = { all: () => [] };
+		context.repository = { all: () => [], get: () => undefined };
+		context.router = { register: () => {} };
+		context.listener = {};
+		context.dialer = { dial: async () => {} };
+		context.banList = { all: () => [], ban: () => {}, isBanned: () => false };
 		context.milestone = {};
 
 		const app = new Application();
@@ -31,10 +39,10 @@ describe<{
 			listen: (name: string, listener: any) => context.listeners.set(name, listener),
 		});
 		app.bind(Identifiers.P2P.WebSocket.Server).toConstantValue(context.server);
-		app.bind(Identifiers.P2P.WebSocket.Router).toConstantValue({});
-		app.bind(Identifiers.P2P.WebSocket.Listener).toConstantValue({});
-		app.bind(Identifiers.P2P.WebSocket.Dialer).toConstantValue({});
-		app.bind(Identifiers.P2P.WebSocket.BanList).toConstantValue({});
+		app.bind(Identifiers.P2P.WebSocket.Router).toConstantValue(context.router);
+		app.bind(Identifiers.P2P.WebSocket.Listener).toConstantValue(context.listener);
+		app.bind(Identifiers.P2P.WebSocket.Dialer).toConstantValue(context.dialer);
+		app.bind(Identifiers.P2P.WebSocket.BanList).toConstantValue(context.banList);
 		app.bind(Identifiers.P2P.WebSocket.Connection.Repository).toConstantValue(context.repository);
 		app.bind(Identifiers.Cryptography.Configuration).toConstantValue({
 			getMilestone: () => context.milestone,
@@ -54,6 +62,14 @@ describe<{
 
 		initialize.calledOnce();
 		assert.true(listeners.has(Events.CryptoEvent.MilestoneChanged));
+	});
+
+	it("#boot - should start the server", async ({ service, server }) => {
+		const boot = spy(server, "boot");
+
+		await service.boot();
+
+		boot.calledOnce();
 	});
 
 	it("should close the connections of peers whose software a new milestone no longer accepts", async ({
@@ -85,5 +101,97 @@ describe<{
 
 		assert.false(listeners.has(Events.CryptoEvent.MilestoneChanged));
 		dispose.calledOnce();
+	});
+
+	it("#registerRoute - should hand the route to the router", ({ service, router }) => {
+		const register = spy(router, "register");
+		const route = { path: "echo" } as any;
+
+		service.registerRoute(route);
+
+		register.calledOnce();
+		register.calledWith(route);
+	});
+
+	it("#onConnection - should hear of the connections of both directions through one handler", ({
+		service,
+		listener,
+		dialer,
+	}) => {
+		const handler = () => {};
+
+		service.onConnection = handler;
+
+		assert.is(listener.onConnection, handler);
+		assert.is(dialer.onConnection, handler);
+
+		service.onConnection = undefined;
+
+		assert.undefined(listener.onConnection);
+		assert.undefined(dialer.onConnection);
+	});
+
+	it("#dial - should dial through the dialer and fail as it does", async ({ service, dialer }) => {
+		const dial = spy(dialer, "dial");
+
+		await service.dial("ws://178.165.55.55:4002");
+
+		dial.calledOnce();
+		dial.calledWith("ws://178.165.55.55:4002");
+
+		dialer.dial = async () => {
+			throw new Error("refused");
+		};
+		await assert.rejects(() => service.dial("ws://178.165.55.55:4002"), "refused");
+	});
+
+	it("#disconnect - should close the connection to an address gracefully, if there is one", async ({
+		service,
+		repository,
+	}) => {
+		const connection = makeConnection("2.6.1");
+		repository.get = (ip: string) => (ip === "178.165.55.55" ? connection : undefined);
+
+		await service.disconnect("178.165.55.55");
+		await service.disconnect("178.165.55.56");
+
+		assert.equal(connection.closed, [CloseReason.LocalClose]);
+	});
+
+	it("#terminate - should drop the connection to an address at once, if there is one", ({ service, repository }) => {
+		const terminated: CloseReason[] = [];
+		const connection = { terminate: (reason: CloseReason) => terminated.push(reason) };
+		repository.get = (ip: string) => (ip === "178.165.55.55" ? connection : undefined);
+
+		service.terminate("178.165.55.55");
+		service.terminate("178.165.55.55", CloseReason.ProtocolError);
+		service.terminate("178.165.55.56");
+
+		assert.equal(terminated, [CloseReason.LocalClose, CloseReason.ProtocolError]);
+	});
+
+	it("#ban - should put the address on the ban list and drop its connection", ({ service, repository, banList }) => {
+		const terminated: CloseReason[] = [];
+		const connection = { terminate: (reason: CloseReason) => terminated.push(reason) };
+		repository.get = (ip: string) => (ip === "178.165.55.55" ? connection : undefined);
+		const ban = spy(banList, "ban");
+
+		service.ban("178.165.55.55", 1000);
+		// An address we are not connected with is banned just the same.
+		service.ban("178.165.55.56", 2000);
+
+		ban.calledTimes(2);
+		ban.calledWith("178.165.55.55", 1000);
+		ban.calledWith("178.165.55.56", 2000);
+		assert.equal(terminated, [CloseReason.Banned]);
+	});
+
+	it("#isBanned and #bans - should answer from the ban list", ({ service, banList }) => {
+		banList.isBanned = (ip: string) => ip === "178.165.55.55";
+		banList.all = () => [{ ip: "178.165.55.55", until: 1000 }];
+
+		assert.true(service.isBanned("178.165.55.55"));
+		assert.false(service.isBanned("178.165.55.56"));
+		assert.equal(service.bans(), [{ ip: "178.165.55.55", until: 1000 }]);
 	});
 });

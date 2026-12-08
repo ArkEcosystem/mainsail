@@ -74,6 +74,10 @@ describe<{
 		assert.undefined(router.get("nope"));
 	});
 
+	it("should list the paths it has a route for", ({ router }) => {
+		assert.equal(router.paths, ["echo"]);
+	});
+
 	it("should refuse a duplicate path", ({ router }) => {
 		assert.throws(
 			() =>
