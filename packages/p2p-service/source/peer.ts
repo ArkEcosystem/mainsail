@@ -31,6 +31,7 @@ export class Peer implements Contracts.P2PService.Peer {
 
 	#header: Contracts.P2PService.HeaderData | undefined;
 	#lastFailedDownloadAt = Number.NEGATIVE_INFINITY;
+	#failedDownloads = 0;
 
 	public init(ip: string, port: number): Peer {
 		this.ip = ip;
@@ -69,11 +70,17 @@ export class Peer implements Contracts.P2PService.Peer {
 	// See FAILED_DOWNLOAD_COOLDOWN: the downloaders note a failed download here and pass over a peer
 	// with a fresh note, whether a header of its own or a retry would have chosen it.
 	public recordFailedDownload(): void {
+		this.#failedDownloads++;
 		this.#lastFailedDownloadAt = performance.now();
 	}
 
 	public hasFailedDownloadRecently(): boolean {
-		return performance.now() - this.#lastFailedDownloadAt < constants.FAILED_DOWNLOAD_COOLDOWN;
+		const cooldown = Math.min(
+			constants.FAILED_DOWNLOAD_COOLDOWN * 2 ** (this.#failedDownloads - 1),
+			constants.FAILED_DOWNLOAD_COOLDOWN_MAX,
+		);
+
+		return performance.now() - this.#lastFailedDownloadAt < cooldown;
 	}
 
 	public toBroadcast(): Contracts.P2PService.PeerBroadcast {

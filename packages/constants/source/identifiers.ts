@@ -213,7 +213,6 @@ export const Identifiers = {
 			DialQueue: Symbol("P2P<Peer.DialQueue>"),
 			Discoverer: Symbol("P2P<Peer.Discoverer>"),
 			Disposer: Symbol("P2P<Peer.Disposer>"),
-			Factory: Symbol("P2P<Peer.Factory>"),
 			Processor: Symbol("P2P<Peer.Processor>"),
 			Repository: Symbol("P2P<Peer.Repository>"),
 			Seeds: Symbol("P2P<Peer.Seeds>"),

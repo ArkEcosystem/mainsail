@@ -558,6 +558,62 @@ describe<{
 		assert.true(downloader.isDownloading());
 	});
 
+	it("#download - should replay a failed first job with a peer that has only the next blocks, and give up the jobs after it", async ({
+		downloader,
+	}) => {
+		const requests: { resolve: any; reject: any }[] = [];
+		const getBlocks = stub(communicator, "getBlocks").callsFake(
+			() => new Promise((resolve, reject) => requests.push({ reject, resolve })),
+		);
+		const process = stub(commitProcessor, "process").resolvedValue(Enums.Consensus.ProcessorResult.Accepted);
+		// Holds blocks 1-2: short of the first range, which only a peer making the same claim would have.
+		const replayPeer = makePeer(3, "2.2.2.2");
+		stub(repository, "getActivePeers").returnValue([replayPeer]);
+
+		// Jobs for blocks 1-400 and 401-800; the first fails.
+		downloader.download(makePeer(500));
+		downloader.download(makePeer(900));
+		requests[0].reject(new Error("boom"));
+		await sleep(10);
+
+		getBlocks.calledTimes(3);
+		getBlocks.calledWith(replayPeer, { fromBlockNumber: 1, limit: 2 });
+
+		// What the second job brings no longer follows on from the first and is not processed.
+		requests[1].resolve({ blocks: [makeBlock(401 % 256)] });
+		requests[2].resolve({ blocks: [makeBlock(1), makeBlock(2)] });
+		await sleep(10);
+
+		process.calledTimes(2);
+		assert.false(downloader.isDownloading());
+	});
+
+	it("#download - should keep the range of a failed first job and the jobs after it when the new peer has all of it", async ({
+		downloader,
+	}) => {
+		const requests: { resolve: any; reject: any }[] = [];
+		const getBlocks = stub(communicator, "getBlocks").callsFake(
+			() => new Promise((resolve, reject) => requests.push({ reject, resolve })),
+		);
+		const replayPeer = makePeer(100_000, "2.2.2.2");
+		stub(repository, "getActivePeers").returnValue([replayPeer]);
+
+		// Jobs for blocks 1-400 and 401-800; the first fails.
+		downloader.download(makePeer(500));
+		const successor = makePeer(900);
+		downloader.download(successor);
+		requests[0].reject(new Error("boom"));
+		await sleep(10);
+
+		getBlocks.calledTimes(3);
+		getBlocks.calledWith(replayPeer, { fromBlockNumber: 1, limit: 400 });
+
+		// The second job is still in the queue: its peer is not asked for another batch.
+		successor.header = { blockNumber: 2000 };
+		downloader.download(successor);
+		getBlocks.calledTimes(3);
+	});
+
 	it("#download - should process a ready successor after a replayed job turns out to be fully applied", async ({
 		downloader,
 	}) => {

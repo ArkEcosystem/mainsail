@@ -17,9 +17,6 @@ export class PeerDisposer implements Contracts.P2PService.PeerDisposer {
 	@inject(Identifiers.P2P.Peer.Repository)
 	private readonly repository!: Contracts.P2PService.PeerRepository;
 
-	@inject(Identifiers.P2P.Peer.Factory)
-	private readonly peerFactory!: Contracts.P2PService.PeerFactory;
-
 	@inject(Identifiers.Services.EventDispatcher.Service)
 	private readonly events!: Contracts.Kernel.EventDispatcher;
 
@@ -66,7 +63,7 @@ export class PeerDisposer implements Contracts.P2PService.PeerDisposer {
 		// and that is announced too, as a ban that ends now; such an address is on no ban list that would
 		// stop a second failure from being announced, so it is announced only while we still hold its peer.
 		if (timeout > 0 || hasPeer) {
-			const peer = hasPeer ? this.repository.getPeer(ip) : this.peerFactory(ip);
+			const peer = this.repository.getPeer(ip);
 
 			void this.events.dispatch(Events.PeerEvent.Banned, { peer: peer.toData(), reason: error.message, until });
 		}

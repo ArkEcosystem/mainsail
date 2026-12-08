@@ -48,11 +48,11 @@ describe<{
 
 		context.server = context.app.resolve(Server);
 
-		nock.enableNetConnect("127.0.0.1");
+		nock.restore();
 	});
 
 	afterEach(({ http }) => {
-		nock.disableNetConnect();
+		nock.activate();
 		http()?.close();
 	});
 

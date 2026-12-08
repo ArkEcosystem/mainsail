@@ -17,7 +17,10 @@ describe<{
 }>("DialQueue", ({ it, assert, beforeEach, spy }) => {
 	beforeEach((context) => {
 		context.pending = new Map();
-		context.repository = { hasPeer: () => false };
+		context.repository = {
+			getPeer: (ip: string) => ({ ip, port: 4002, socketUrl: `ws://${ip}:4002` }),
+			hasPeer: () => false,
+		};
 		context.logger = { debug: () => {} };
 		// Every dial stays in flight until the test settles it.
 		context.websocketService = {
@@ -30,11 +33,6 @@ describe<{
 		const app = new Application();
 		app.bind(Identifiers.P2P.WebSocket.Service).toConstantValue(context.websocketService);
 		app.bind(Identifiers.P2P.Peer.Repository).toConstantValue(context.repository);
-		app.bind(Identifiers.P2P.Peer.Factory).toConstantValue((ip: string) => ({
-			ip,
-			port: 4002,
-			socketUrl: `ws://${ip}:4002`,
-		}));
 		app.bind(Identifiers.P2P.Logger).toConstantValue(context.logger);
 
 		context.dialQueue = app.resolve(DialQueue);

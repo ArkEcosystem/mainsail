@@ -3,7 +3,6 @@ import type { Contracts } from "@mainsail/contracts";
 import { Identifiers } from "@mainsail/constants";
 import { injectable } from "@mainsail/container";
 import { Providers } from "@mainsail/kernel";
-import { assert, IpAddress } from "@mainsail/utils";
 import Joi from "joi";
 
 import { Broadcaster } from "./broadcaster.js";
@@ -25,7 +24,6 @@ import { PeerDisposer } from "./peer-disposer.js";
 import { PeerProcessor } from "./peer-processor.js";
 import { PeerRepository } from "./peer-repository.js";
 import { PeerVerifier } from "./peer-verifier.js";
-import { Peer } from "./peer.js";
 import { PendingCommits } from "./pending-commits.js";
 import {
 	GetApiNodesRoute,
@@ -78,16 +76,6 @@ export class ServiceProvider extends Providers.ServiceProvider {
 		this.app.bind(Identifiers.P2P.Downloader.Proposal).to(ProposalDownloader).inSingletonScope();
 		this.app.bind(Identifiers.P2P.Downloader.Message).to(MessageDownloader).inSingletonScope();
 
-		// Peers are assumed to listen on the same port we do; it is configured on the transport.
-		this.app.bind<Contracts.P2PService.PeerFactory>(Identifiers.P2P.Peer.Factory).toFactory(() => (ip: string) => {
-			const sanitizedIp = IpAddress.sanitizeRemoteAddress(ip);
-			assert.string(sanitizedIp);
-
-			return this.app
-				.resolve(Peer)
-				.init(sanitizedIp, Number(this.#transportConfiguration().getRequired<number>("server.port")));
-		});
-
 		this.app.bind(Identifiers.P2P.Broadcaster).to(Broadcaster).inSingletonScope();
 
 		// Booted by the bootstrapper once the node can answer peers; it also starts the transport.
@@ -121,14 +109,6 @@ export class ServiceProvider extends Providers.ServiceProvider {
 
 	public async dispose(): Promise<void> {
 		await this.app.get<Contracts.P2PService.Service>(Identifiers.P2P.Service).dispose();
-	}
-
-	#transportConfiguration(): Contracts.Kernel.PluginConfiguration {
-		return this.app.getTagged<Contracts.Kernel.PluginConfiguration>(
-			Identifiers.ServiceProvider.Configuration,
-			"plugin",
-			"p2p-websocket",
-		);
 	}
 
 	// Mirrors defaults.ts; the listening address is validated by @mainsail/p2p-websocket.

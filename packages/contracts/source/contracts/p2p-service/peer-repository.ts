@@ -14,13 +14,10 @@ export interface PeerRepository {
 	hasPendingPeer(ip: string): boolean;
 
 	getKnownPeers(): Peer[];
-	getKnownPeer(ip: string): Peer;
 	setKnownPeer(peer: Peer): void;
 	forgetKnownPeer(peer: Peer): void;
-	hasKnownPeer(ip: string): boolean;
 
 	removePeer(ip: string): void;
-
 	demotePeer(ip: string): void;
 
 	hasMinimumPeers(): boolean;

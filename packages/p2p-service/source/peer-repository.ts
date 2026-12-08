@@ -4,38 +4,51 @@ import { Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
 import { assert } from "@mainsail/utils";
 
+import { constants } from "./constants.js";
+import { Peer } from "./peer.js";
+
 @injectable()
 export class PeerRepository implements Contracts.P2PService.PeerRepository {
 	@inject(Identifiers.ServiceProvider.Configuration)
 	@tagged("plugin", "p2p-service")
 	private readonly configuration!: Contracts.Kernel.PluginConfiguration;
 
+	@inject(Identifiers.ServiceProvider.Configuration)
+	@tagged("plugin", "p2p-websocket")
+	private readonly websocketConfiguration!: Contracts.Kernel.PluginConfiguration;
+
 	@inject(Identifiers.Services.EventDispatcher.Service)
 	private readonly events!: Contracts.Kernel.EventDispatcher;
 
-	readonly #peers: Map<string, Contracts.P2PService.Peer> = new Map<string, Contracts.P2PService.Peer>();
-	readonly #peersPending: Map<string, Contracts.P2PService.Peer> = new Map<string, Contracts.P2PService.Peer>();
-	readonly #peersKnown: Map<string, Contracts.P2PService.Peer> = new Map<string, Contracts.P2PService.Peer>();
+	readonly #peersActive = new Map<string, Contracts.P2PService.Peer>();
+	readonly #peersPending = new Map<string, Contracts.P2PService.Peer>();
+	readonly #peersKnown = new Map<string, Contracts.P2PService.Peer>();
+	readonly #peersForgotten = new Map<string, { peer: Contracts.P2PService.Peer; forgottenAt: number }>();
 
 	public hasPeer(ip: string): boolean {
-		return this.#peers.has(ip) || this.#peersPending.has(ip) || this.#peersKnown.has(ip);
+		return this.#peersActive.has(ip) || this.#peersPending.has(ip) || this.#peersKnown.has(ip);
 	}
 
-	// A known peer stays known while it is pending, so pending is looked at before known.
 	public getPeer(ip: string): Contracts.P2PService.Peer {
-		const peer = this.#peers.get(ip) ?? this.#peersPending.get(ip) ?? this.#peersKnown.get(ip);
+		const peer = this.#peersActive.get(ip) ?? this.#peersPending.get(ip) ?? this.#peersKnown.get(ip);
+		if (peer) {
+			return peer;
+		}
 
-		assert.defined(peer);
+		this.#dropExpiredForgottenPeers();
 
-		return peer;
+		return (
+			this.#peersForgotten.get(ip)?.peer ??
+			new Peer().init(ip, Number(this.websocketConfiguration.getRequired<number>("server.port")))
+		);
 	}
 
 	public getActivePeers(): Contracts.P2PService.Peer[] {
-		return [...this.#peers.values()];
+		return [...this.#peersActive.values()];
 	}
 
 	public getActivePeer(ip: string): Contracts.P2PService.Peer {
-		const peer: Contracts.P2PService.Peer | undefined = this.#peers.get(ip);
+		const peer = this.#peersActive.get(ip);
 
 		assert.defined(peer);
 
@@ -47,13 +60,13 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 	public setActivePeer(peer: Contracts.P2PService.Peer): void {
 		this.#peersPending.delete(peer.ip);
 		this.#peersKnown.delete(peer.ip);
-		this.#peers.set(peer.ip, peer);
+		this.#peersActive.set(peer.ip, peer);
 
 		void this.events.dispatch(Events.PeerEvent.Added, peer.toData());
 	}
 
 	public hasActivePeer(ip: string): boolean {
-		return this.#peers.has(ip);
+		return this.#peersActive.has(ip);
 	}
 
 	public getPendingPeers(): Contracts.P2PService.Peer[] {
@@ -72,30 +85,25 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 		return [...this.#peersKnown.values()];
 	}
 
-	public getKnownPeer(ip: string): Contracts.P2PService.Peer {
-		const peer = this.#peersKnown.get(ip);
-
-		assert.defined(peer);
-
-		return peer;
-	}
-
 	public setKnownPeer(peer: Contracts.P2PService.Peer): void {
 		this.#peersKnown.set(peer.ip, peer);
 	}
 
 	public forgetKnownPeer(peer: Contracts.P2PService.Peer): void {
 		this.#peersKnown.delete(peer.ip);
-	}
 
-	public hasKnownPeer(ip: string): boolean {
-		return this.#peersKnown.has(ip);
+		this.#setForgottenPeer(peer);
 	}
 
 	public removePeer(ip: string): void {
-		this.#forgetActivePeer(ip);
+		const peer = this.#forgetActivePeer(ip) ?? this.#peersKnown.get(ip);
+
 		this.#peersPending.delete(ip);
 		this.#peersKnown.delete(ip);
+
+		if (peer) {
+			this.#setForgottenPeer(peer);
+		}
 	}
 
 	public demotePeer(ip: string): void {
@@ -113,12 +121,28 @@ export class PeerRepository implements Contracts.P2PService.PeerRepository {
 		return this.getActivePeers().length >= this.configuration.getRequired<number>("minimumNetworkReach");
 	}
 
-	// Takes the peer off the active list and announces that; returns it, or nothing if it was not active.
+	#setForgottenPeer(peer: Contracts.P2PService.Peer): void {
+		peer.dialAttempts = 0;
+
+		this.#dropExpiredForgottenPeers();
+		this.#peersForgotten.set(peer.ip, { forgottenAt: performance.now(), peer });
+	}
+
+	#dropExpiredForgottenPeers(): void {
+		const now = performance.now();
+
+		for (const [ip, { forgottenAt }] of this.#peersForgotten) {
+			if (now - forgottenAt >= constants.FORGOTTEN_PEER_RETENTION) {
+				this.#peersForgotten.delete(ip);
+			}
+		}
+	}
+
 	#forgetActivePeer(ip: string): Contracts.P2PService.Peer | undefined {
-		const peer = this.#peers.get(ip);
+		const peer = this.#peersActive.get(ip);
 
 		if (peer) {
-			this.#peers.delete(ip);
+			this.#peersActive.delete(ip);
 
 			void this.events.dispatch(Events.PeerEvent.Removed, peer.toData());
 		}

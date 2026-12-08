@@ -24,10 +24,10 @@ const makeRepository = (): any => {
 			pending.delete(ip);
 		},
 		getActivePeers: () => [...active.values()],
-		getKnownPeer: (ip: string) => known.get(ip),
+		getKnownPeers: () => [...known.values()],
+		getPeer: (ip: string) => active.get(ip) ?? pending.get(ip) ?? known.get(ip) ?? makePeer(ip),
 		getPendingPeers: () => [...pending.values()],
 		hasActivePeer: (ip: string) => active.has(ip),
-		hasKnownPeer: (ip: string) => known.has(ip),
 		hasPendingPeer: (ip: string) => pending.has(ip),
 		setActivePeer: (peer: any) => {
 			pending.delete(peer.ip);
@@ -89,7 +89,6 @@ describe<{
 		app.bind(Identifiers.P2P.Peer.Verifier).toConstantValue(context.peerVerifier);
 		app.bind(Identifiers.P2P.Peer.Disposer).toConstantValue(context.peerDisposer);
 		app.bind(Identifiers.P2P.Peer.Discoverer).toConstantValue(context.peerDiscoverer);
-		app.bind(Identifiers.P2P.Peer.Factory).toConstantValue((ip: string) => makePeer(ip));
 		app.bind(Identifiers.P2P.WebSocket.Service).toConstantValue(context.websocketService);
 		app.bind(Identifiers.TransactionPool.Worker).toConstantValue(context.transactionPoolWorker);
 		app.bind(Identifiers.P2P.Logger).toConstantValue(context.logger);
@@ -161,7 +160,7 @@ describe<{
 		const connection = await connect(websocketService, ip);
 
 		assert.equal(repository.getActivePeers(), [known]);
-		assert.false(repository.hasKnownPeer(ip));
+		assert.equal(repository.getKnownPeers(), []);
 		assert.equal(known.connection, connection);
 	});
 
@@ -202,7 +201,7 @@ describe<{
 		// The close listener clears the lists; an address seen for the first time is dropped.
 		connection.fireClose(Enums.P2P.CloseReason.LocalClose);
 		assert.false(repository.hasPendingPeer(ip));
-		assert.false(repository.hasKnownPeer(ip));
+		assert.equal(repository.getKnownPeers(), []);
 	});
 
 	it("#onConnection - should keep a known peer known when its verification fails", async ({
@@ -219,7 +218,7 @@ describe<{
 
 		assert.false(repository.hasActivePeer(ip));
 		assert.false(repository.hasPendingPeer(ip));
-		assert.equal(repository.getKnownPeer(ip), known);
+		assert.equal(repository.getKnownPeers(), [known]);
 	});
 
 	it("#onConnection - should not activate a peer whose connection closed during the verification", async ({
@@ -239,7 +238,7 @@ describe<{
 
 		assert.false(repository.hasActivePeer(ip));
 		assert.false(repository.hasPendingPeer(ip));
-		assert.equal(repository.getKnownPeer(ip), known);
+		assert.equal(repository.getKnownPeers(), [known]);
 	});
 
 	it("#onConnection - should not activate a peer whose connection is closing", async ({
@@ -424,7 +423,10 @@ describe<{
 		connection.fireClose(Enums.P2P.CloseReason.RemoteClose);
 		disposePeer.calledWith(ip);
 		assert.false(repository.hasActivePeer(ip));
-		assert.true(repository.hasKnownPeer(ip));
+		assert.equal(
+			repository.getKnownPeers().map((peer: any) => peer.ip),
+			[ip],
+		);
 	});
 
 	it("#onConnection - should ban the peer when it caused the close", async ({ websocketService, peerDisposer }) => {

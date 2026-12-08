@@ -19,6 +19,7 @@ describe<{
 		context.repository = {
 			demotePeer: () => {},
 			getActivePeers: () => [],
+			getPeer: (ip: string) => makePeer(ip),
 			getPendingPeers: () => [],
 			hasPeer: () => false,
 			removePeer: () => {},
@@ -38,7 +39,6 @@ describe<{
 			.whenTagged("plugin", "p2p-service");
 		app.bind(Identifiers.P2P.WebSocket.Service).toConstantValue(context.websocketService);
 		app.bind(Identifiers.P2P.Peer.Repository).toConstantValue(context.repository);
-		app.bind(Identifiers.P2P.Peer.Factory).toConstantValue((ip: string) => makePeer(ip));
 		app.bind(Identifiers.Services.EventDispatcher.Service).toConstantValue(context.events);
 		app.bind(Identifiers.Services.Log.Service).toConstantValue({ debug: () => {} });
 

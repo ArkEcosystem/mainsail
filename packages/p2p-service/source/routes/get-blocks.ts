@@ -13,8 +13,7 @@ type Response = ReturnType<typeof Codecs.getBlocks.response.deserialize>;
 
 export const GetBlocks: Contracts.P2PWebSocket.RouteDefinition<Request, Response> = {
 	codec: Codecs.getBlocks,
-	// The block downloader runs up to MAX_DOWNLOAD_BLOCKS_JOBS batches at once, possibly all from one peer.
-	maxConcurrentRequests: 10,
+	maxConcurrentRequests: 1,
 	maxPayload: { request: Units.KILOBYTE, response: 3 * Units.MEGABYTE },
 	// A batch that cannot go out at once is better retried from another peer than queued behind the rest.
 	maxQueuedRequests: 0,

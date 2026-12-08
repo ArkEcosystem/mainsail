@@ -67,5 +67,3 @@ export interface PeerConfig {
 	};
 	plugins: PeerPlugins;
 }
-
-export type PeerFactory = (ip: string) => Peer;

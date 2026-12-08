@@ -15,7 +15,7 @@ describe<{
 	peerDisposer: any;
 }>("PeerDiscoverer", ({ it, assert, beforeEach, spy }) => {
 	beforeEach((context) => {
-		context.repository = { hasPeer: () => false, setKnownPeer: () => {} };
+		context.repository = { getPeer: (ip: string) => makePeer(ip), hasPeer: () => false, setKnownPeer: () => {} };
 		context.seeds = { all: () => ["1.1.1.1", "2.2.2.2"] };
 		context.communicator = { getActivePeers: async () => ({ peers: [] }) };
 		context.dialQueue = { add: () => {} };
@@ -24,7 +24,6 @@ describe<{
 		const app = new Application();
 		app.bind(Identifiers.P2P.Peer.Repository).toConstantValue(context.repository);
 		app.bind(Identifiers.P2P.Peer.Seeds).toConstantValue(context.seeds);
-		app.bind(Identifiers.P2P.Peer.Factory).toConstantValue((ip: string) => makePeer(ip));
 		app.bind(Identifiers.P2P.Peer.Communicator).toConstantValue(context.communicator);
 		app.bind(Identifiers.P2P.Peer.DialQueue).toConstantValue(context.dialQueue);
 		app.bind(Identifiers.P2P.Peer.Disposer).toConstantValue(context.peerDisposer);

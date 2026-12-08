@@ -106,16 +106,15 @@ describe<{
 			.bind(Identifiers.ServiceProvider.Configuration)
 			.toConstantValue(new Providers.PluginConfiguration().from("", defaults))
 			.whenTagged("plugin", "p2p-service");
-		// The port arrives as text when it comes from the environment.
 		context.app
 			.bind(Identifiers.ServiceProvider.Configuration)
-			.toConstantValue({ getRequired: () => "4002" })
+			.toConstantValue({ getRequired: () => 4002 })
 			.whenTagged("plugin", "p2p-websocket");
 
 		context.serviceProvider = context.app.resolve(ServiceProvider);
 	});
 
-	it("#register - should bind the services, the factories and the exemption of the seeds", async ({
+	it("#register - should bind the services, the header factory and the exemption of the seeds", async ({
 		app,
 		serviceProvider,
 	}) => {
@@ -123,7 +122,6 @@ describe<{
 
 		for (const identifier of [
 			...SERVICES,
-			Identifiers.P2P.Peer.Factory,
 			Identifiers.P2P.Header.Factory,
 			Identifiers.P2P.WebSocket.Connection.SubnetLimitExemption,
 			Identifiers.P2P.WebSocket.ReceiveMiddleware,
@@ -161,30 +159,6 @@ describe<{
 			send.map((step) => step.constructor),
 			[HeaderIncludeSendMiddleware, ValidateSendMiddleware],
 		);
-	});
-
-	it("#register - should bind a factory that makes a peer for an address, on the port we listen on ourselves", async ({
-		app,
-		serviceProvider,
-	}) => {
-		await serviceProvider.register();
-		const peerFactory = app.get<Contracts.P2PService.PeerFactory>(Identifiers.P2P.Peer.Factory);
-
-		const peer = peerFactory("::ffff:178.165.55.1");
-
-		assert.equal(peer.ip, "178.165.55.1");
-		assert.is(peer.port, 4002);
-		assert.is.not(peerFactory("178.165.55.1"), peer);
-	});
-
-	it("#register - should bind a peer factory that refuses what is not an address", async ({
-		app,
-		serviceProvider,
-	}) => {
-		await serviceProvider.register();
-		const peerFactory = app.get<Contracts.P2PService.PeerFactory>(Identifiers.P2P.Peer.Factory);
-
-		assert.throws(() => peerFactory("not-an-address"));
 	});
 
 	it("#register - should bind a factory that makes a header of the moment it is called", async ({
