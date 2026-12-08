@@ -79,6 +79,7 @@ export class ServiceProvider extends Providers.ServiceProvider {
 			}).required(),
 			minimumVersions: Joi.array().items(Joi.string()).required(),
 			server: Joi.object({
+				banTime: Joi.number().integer().min(0).required(),
 				hostname: Joi.string()
 					.ip({ version: ["ipv4", "ipv6"] })
 					.required(),

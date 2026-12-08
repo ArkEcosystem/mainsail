@@ -1,17 +1,24 @@
 import type { Contracts } from "@mainsail/contracts";
 
-import { Enums } from "@mainsail/constants";
-import { injectable } from "@mainsail/container";
+import { Enums, Identifiers } from "@mainsail/constants";
+import { inject, injectable, tagged } from "@mainsail/container";
 
 // Addresses that may not connect, each until a timestamp in milliseconds. Deciding whom to ban is
-// the caller's job; this only stores the result and enforces it at accept time.
+// the caller's job and for how long is a setting; this stores the result and enforces it at accept time.
 @injectable()
 export class BanList implements Contracts.P2PWebSocket.BanList {
+	@inject(Identifiers.ServiceProvider.Configuration)
+	@tagged("plugin", "p2p-websocket")
+	private readonly configuration!: Contracts.Kernel.PluginConfiguration;
+
 	readonly #bans = new Map<string, number>();
 
-	public ban(ip: string, until: number): void {
+	public ban(ip: string): void {
 		this.#sweep();
-		this.#bans.set(ip, until);
+
+		const banTime = this.configuration.getRequired<number>("server.banTime");
+
+		this.#bans.set(ip, Date.now() + banTime * 60_000);
 	}
 
 	public unban(ip: string): void {

@@ -2603,9 +2603,6 @@ importers:
       '@mainsail/utils':
         specifier: workspace:*
         version: link:../utils
-      dayjs:
-        specifier: 1.11.23
-        version: 1.11.23
       fs-extra:
         specifier: 11.4.0
         version: 11.4.0

@@ -162,6 +162,7 @@ describe<{
 		assert.defined(schema.validate(withServer({ hostname: "localhost" })).error);
 		assert.defined(schema.validate(withServer({ port: 0 })).error);
 		assert.defined(schema.validate(withServer({ port: 65_536 })).error);
+		assert.defined(schema.validate(withServer({ banTime: -1 })).error);
 		assert.defined(schema.validate(withServer({ maxInboundConnections: -1 })).error);
 		assert.defined(schema.validate(withServer({ maxOutboundConnections: 1.5 })).error);
 		assert.defined(schema.validate(withServer({ maxSameSubnetConnections: -1 })).error);
