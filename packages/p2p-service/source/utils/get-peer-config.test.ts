@@ -1,7 +1,7 @@
 import { Identifiers } from "@mainsail/constants";
 
 import { describe } from "@mainsail/test-runner";
-import { getPeerConfig } from "./get-peer-config";
+import { getPeerConfig } from "./get-peer-config.js";
 
 describe("getPeerConfig", ({ it, assert, beforeEach }) => {
 	let mockNetwork;

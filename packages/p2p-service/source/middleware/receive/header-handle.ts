@@ -1,5 +1,4 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces } from "@mainsail/p2p-websocket";
 
 import { Identifiers } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
@@ -8,14 +7,14 @@ import { inject, injectable } from "@mainsail/container";
 // its progress tracked and the downloaders triggered. Bound after the codec middleware, so the request
 // is decoded by the time `before` runs.
 @injectable()
-export class HeaderHandleReceiveMiddleware implements Interfaces.ReceiveMiddleware {
+export class HeaderHandleReceiveMiddleware implements Contracts.P2PWebSocket.ReceiveMiddleware {
 	@inject(Identifiers.P2P.Peer.Repository)
 	private readonly repository!: Contracts.P2PService.PeerRepository;
 
 	@inject(Identifiers.P2P.Header.Service)
 	private readonly headerService!: Contracts.P2PService.HeaderService;
 
-	public async before(context: Interfaces.ReceiveContext): Promise<void> {
+	public async before(context: Contracts.P2PWebSocket.ReceiveContext): Promise<void> {
 		const ip = context.connection.remoteAddress;
 		if (!this.repository.hasActivePeer(ip)) {
 			return;

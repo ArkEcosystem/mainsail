@@ -1,5 +1,4 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces } from "@mainsail/p2p-websocket";
 
 import { Identifiers, Units } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
@@ -11,7 +10,7 @@ import { getPeerConfig } from "../utils/index.js";
 type Request = ReturnType<typeof Codecs.getStatus.request.deserialize>;
 type Response = ReturnType<typeof Codecs.getStatus.response.deserialize>;
 
-export const GetStatus: Interfaces.RouteDefinition<Request, Response> = {
+export const GetStatus: Contracts.P2PWebSocket.RouteDefinition<Request, Response> = {
 	codec: Codecs.getStatus,
 	maxConcurrentRequests: 2,
 	maxPayload: { request: Units.KILOBYTE, response: 16 * Units.KILOBYTE },
@@ -21,7 +20,7 @@ export const GetStatus: Interfaces.RouteDefinition<Request, Response> = {
 };
 
 @injectable()
-export class GetStatusRoute implements Interfaces.Route<Request, Response> {
+export class GetStatusRoute implements Contracts.P2PWebSocket.Route<Request, Response> {
 	@inject(Identifiers.Application.Instance)
 	private readonly app!: Contracts.Kernel.Application;
 

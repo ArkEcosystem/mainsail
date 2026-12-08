@@ -1,6 +1,6 @@
 import { describe } from "@mainsail/test-runner";
-import { constants } from "../constants";
-import { normalizeUrl } from "./normalize-url";
+import { constants } from "../constants.js";
+import { normalizeUrl } from "./normalize-url.js";
 
 describe<{}>("normalizeUrl", ({ assert, each, it }) => {
 	each(

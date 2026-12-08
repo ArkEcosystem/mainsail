@@ -1,8 +1,9 @@
-import type { HelloMessage, Message } from "./interfaces/index.js";
+import type { Contracts } from "@mainsail/contracts";
+
+import { Enums } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
 
 import { constants } from "./constants.js";
-import { CloseReason } from "./enums.js";
-import { ConnectionError } from "./errors.js";
 
 // Frame layout: <type uint8><body>
 // hello body:    <protocolVersion uint16><versionLength uint8><version>
@@ -23,24 +24,25 @@ enum MessageType {
 }
 
 // Only reasons an acceptor can tell a dialer; the wire value is stable, the enum order is not.
-const reasonToByte: Partial<Record<CloseReason, number>> = {
-	[CloseReason.Banned]: 2,
-	[CloseReason.DuplicatePeer]: 3,
-	[CloseReason.Full]: 5,
-	[CloseReason.Rejected]: 1,
-	[CloseReason.Shutdown]: 4,
-	[CloseReason.VersionMismatch]: 0,
+const reasonToByte: Partial<Record<Enums.P2P.CloseReason, number>> = {
+	[Enums.P2P.CloseReason.Banned]: 2,
+	[Enums.P2P.CloseReason.DuplicatePeer]: 3,
+	[Enums.P2P.CloseReason.Full]: 5,
+	[Enums.P2P.CloseReason.Rejected]: 1,
+	[Enums.P2P.CloseReason.Shutdown]: 4,
+	[Enums.P2P.CloseReason.VersionMismatch]: 0,
 };
 
 const REJECTED_BYTE = 1;
 
-const byteToReason = new Map<number, CloseReason>(
-	Object.entries(reasonToByte).map(([reason, byte]) => [byte, reason as CloseReason]),
+const byteToReason = new Map<number, Enums.P2P.CloseReason>(
+	Object.entries(reasonToByte).map(([reason, byte]) => [byte, reason as Enums.P2P.CloseReason]),
 );
 
-const protocolError = (message: string): ConnectionError => new ConnectionError(CloseReason.ProtocolError, message);
+const protocolError = (message: string): ConnectionError =>
+	new ConnectionError(Enums.P2P.CloseReason.ProtocolError, message);
 
-const encode = (message: Message): Buffer => {
+const encode = (message: Contracts.P2PWebSocket.Message): Buffer => {
 	switch (message.type) {
 		case "hello": {
 			const version = Buffer.from(message.version);
@@ -82,7 +84,7 @@ const encode = (message: Message): Buffer => {
 	}
 };
 
-const decodeHello = (buffer: Buffer): HelloMessage => {
+const decodeHello = (buffer: Buffer): Contracts.P2PWebSocket.HelloMessage => {
 	if (buffer.byteLength < constants.HELLO_HEADER_LENGTH) {
 		throw protocolError("Invalid hello length");
 	}
@@ -99,7 +101,7 @@ const decodeHello = (buffer: Buffer): HelloMessage => {
 	};
 };
 
-const decode = (buffer: Buffer): Message => {
+const decode = (buffer: Buffer): Contracts.P2PWebSocket.Message => {
 	if (buffer.byteLength < 1) {
 		throw protocolError("Empty frame");
 	}

@@ -1,5 +1,4 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces } from "@mainsail/p2p-websocket";
 
 import { Identifiers, Units } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
@@ -12,7 +11,7 @@ import { Schemas } from "../schemas/index.js";
 type Request = ReturnType<typeof Codecs.getBlocks.request.deserialize>;
 type Response = ReturnType<typeof Codecs.getBlocks.response.deserialize>;
 
-export const GetBlocks: Interfaces.RouteDefinition<Request, Response> = {
+export const GetBlocks: Contracts.P2PWebSocket.RouteDefinition<Request, Response> = {
 	codec: Codecs.getBlocks,
 	// The block downloader runs up to MAX_DOWNLOAD_BLOCKS_JOBS batches at once, possibly all from one peer.
 	maxConcurrentRequests: 10,
@@ -31,7 +30,7 @@ export const getBlocksBudget = (limit: number): number =>
 	GetBlocks.maxPayload.response - constants.RESPONSE_ENVELOPE_RESERVE - limit * constants.PROTO_BLOCK_OVERHEAD;
 
 @injectable()
-export class GetBlocksRoute implements Interfaces.Route<Request, Response> {
+export class GetBlocksRoute implements Contracts.P2PWebSocket.Route<Request, Response> {
 	@inject(Identifiers.Services.Log.Service)
 	private readonly logger!: Contracts.Kernel.Logger;
 
@@ -48,7 +47,7 @@ export class GetBlocksRoute implements Interfaces.Route<Request, Response> {
 	public readonly maxQueuedRequests = GetBlocks.maxQueuedRequests;
 	public readonly schema = GetBlocks.schema;
 
-	public async handle(connection: Interfaces.Connection, data: Request): Promise<Response> {
+	public async handle(connection: Contracts.P2PWebSocket.Connection, data: Request): Promise<Response> {
 		// The schema of the route bounds the limit, which keeps a request from draining the database or the budget.
 		const { fromBlockNumber, limit } = data;
 

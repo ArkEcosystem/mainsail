@@ -4,8 +4,8 @@ import { Providers } from "@mainsail/kernel";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { defaults } from "./defaults";
-import { isValidVersion } from "./is-valid-version";
+import { defaults } from "./defaults.js";
+import { isValidVersion } from "./is-valid-version.js";
 
 describe<{
 	app: Application;

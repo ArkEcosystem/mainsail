@@ -2,8 +2,8 @@ import { Events, Identifiers } from "@mainsail/constants";
 
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
-import { Peer } from "./peer";
-import { PeerRepository } from "./peer-repository";
+import { Peer } from "./peer.js";
+import { PeerRepository } from "./peer-repository.js";
 
 describe<{
 	app: Application;

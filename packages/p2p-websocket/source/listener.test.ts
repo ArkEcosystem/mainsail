@@ -1,27 +1,26 @@
-import { Identifiers } from "@mainsail/constants";
+import type WebSocket from "ws";
+
+import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 import { randomBytes } from "node:crypto";
 import { createServer, type Server as HttpServer } from "node:http";
 import { Duplex } from "node:stream";
-import type WebSocket from "ws";
-
-import type { ConnectionOptions } from "./interfaces/index.js";
+import type { Contracts } from "@mainsail/contracts";
 
 import { ConnectionRepository } from "./connection-repository.js";
-import { CloseReason, Direction, ListenerState } from "./enums.js";
 import { Listener } from "./listener.js";
 
 // What the listener does with a connection it created.
-type FakeConnection = ConnectionOptions & {
+type FakeConnection = Contracts.P2PWebSocket.ConnectionOptions & {
 	ws: WebSocket;
 	onRequest?: (path: string, payload: Buffer) => Promise<unknown>;
 	opened: number;
-	rejected: CloseReason[];
-	closedWith: CloseReason[];
+	rejected: Enums.P2P.CloseReason[];
+	closedWith: Enums.P2P.CloseReason[];
 	open: () => Promise<void>;
-	reject: (reason: CloseReason) => void;
-	close: (reason: CloseReason) => Promise<void>;
+	reject: (reason: Enums.P2P.CloseReason) => void;
+	close: (reason: Enums.P2P.CloseReason) => Promise<void>;
 	onClose: (listener: () => void) => void;
 	// The socket is gone: runs the close listeners.
 	drop: () => void;
@@ -63,7 +62,7 @@ describe<{
 	repository: ConnectionRepository;
 	connections: FakeConnection[];
 	verified: string[];
-	rejections: Map<string, CloseReason>;
+	rejections: Map<string, Enums.P2P.CloseReason>;
 	logged: string[];
 	routed: any[][];
 	// What the handshake of the next connections ends in; pending while unset.
@@ -79,7 +78,7 @@ describe<{
 		context.repository = new ConnectionRepository();
 		context.server = createServer();
 
-		const createConnection = (ws: WebSocket, options: ConnectionOptions): FakeConnection => {
+		const createConnection = (ws: WebSocket, options: Contracts.P2PWebSocket.ConnectionOptions): FakeConnection => {
 			const closeListeners: (() => void)[] = [];
 			const connection: FakeConnection = {
 				...options,
@@ -116,7 +115,7 @@ describe<{
 		};
 
 		const verifier = (name: string) => ({
-			verify: (ip: string, direction: Direction) => {
+			verify: (ip: string, direction: Enums.P2P.Direction) => {
 				context.verified.push(`${name}: ${ip} ${direction}`);
 				return context.rejections.get(name);
 			},
@@ -147,11 +146,11 @@ describe<{
 	});
 
 	it("#start - should listen, and refuse to start twice", ({ listener }) => {
-		assert.equal(listener.state, ListenerState.Stopped);
+		assert.equal(listener.state, Enums.P2P.ListenerState.Stopped);
 
 		listener.start();
 
-		assert.equal(listener.state, ListenerState.Listening);
+		assert.equal(listener.state, Enums.P2P.ListenerState.Listening);
 		assert.throws(() => listener.start(), "Listener cannot start while listening");
 	});
 
@@ -172,7 +171,7 @@ describe<{
 
 		const [connection] = connections;
 		assert.equal(connections.length, 1);
-		assert.equal(connection.direction, Direction.Inbound);
+		assert.equal(connection.direction, Enums.P2P.Direction.Inbound);
 		// The address in the form the repository and the verifiers key on.
 		assert.equal(connection.remoteAddress, "178.165.55.1");
 		assert.equal(verified, ["first: 178.165.55.1 inbound", "second: 178.165.55.1 inbound"]);
@@ -261,15 +260,15 @@ describe<{
 		rejections,
 		logged,
 	}) => {
-		rejections.set("first", CloseReason.Banned);
-		rejections.set("second", CloseReason.Full);
+		rejections.set("first", Enums.P2P.CloseReason.Banned);
+		rejections.set("second", Enums.P2P.CloseReason.Full);
 		listener.start();
 
 		upgrade(server, "178.165.55.1");
 		await settle();
 
 		assert.equal(verified, ["first: 178.165.55.1 inbound"]);
-		assert.equal(connections[0].rejected, [CloseReason.Banned]);
+		assert.equal(connections[0].rejected, [Enums.P2P.CloseReason.Banned]);
 		assert.equal(connections[0].opened, 0);
 		assert.equal(repository.size, 0);
 		assert.equal(logged, ["debug: Rejected inbound socket from 178.165.55.1: banned"]);
@@ -281,13 +280,13 @@ describe<{
 		connections,
 		rejections,
 	}) => {
-		rejections.set("second", CloseReason.Full);
+		rejections.set("second", Enums.P2P.CloseReason.Full);
 		listener.start();
 
 		upgrade(server, "178.165.55.1");
 		await settle();
 
-		assert.equal(connections[0].rejected, [CloseReason.Full]);
+		assert.equal(connections[0].rejected, [Enums.P2P.CloseReason.Full]);
 	});
 
 	it("should drop a socket that has no remote address any more", ({ listener, server, connections, logged }) => {
@@ -329,7 +328,7 @@ describe<{
 	it("#stop - should do nothing while it is not listening", async ({ listener }) => {
 		await listener.stop();
 
-		assert.equal(listener.state, ListenerState.Stopped);
+		assert.equal(listener.state, Enums.P2P.ListenerState.Stopped);
 	});
 
 	it("#stop - should close the inbound connections, drop the sockets left and detach from the server", async ({
@@ -339,19 +338,23 @@ describe<{
 		connections,
 		rejections,
 	}) => {
-		const outbound = { closedWith: [] as CloseReason[], direction: Direction.Outbound, remoteAddress: "9.9.9.9" };
+		const outbound = {
+			closedWith: [] as Enums.P2P.CloseReason[],
+			direction: Enums.P2P.Direction.Outbound,
+			remoteAddress: "9.9.9.9",
+		};
 		repository.add(outbound as any);
 		listener.start();
 		upgrade(server, "178.165.55.1");
 		// A socket the repository does not hold: refused, but not gone yet.
-		rejections.set("first", CloseReason.Full);
+		rejections.set("first", Enums.P2P.CloseReason.Full);
 		const lingering = upgrade(server, "178.165.55.2");
 		await settle();
 
 		await listener.stop();
 
-		assert.equal(listener.state, ListenerState.Stopped);
-		assert.equal(connections[0].closedWith, [CloseReason.Shutdown]);
+		assert.equal(listener.state, Enums.P2P.ListenerState.Stopped);
+		assert.equal(connections[0].closedWith, [Enums.P2P.CloseReason.Shutdown]);
 		assert.equal(connections[1].closedWith, []);
 		assert.true(lingering.destroyed);
 		// The connections we dialed are the server's to close.
@@ -378,13 +381,13 @@ describe<{
 		connections[0].close = async () => new Promise((resolve) => (finishClose = resolve));
 
 		const stopped = listener.stop();
-		assert.equal(listener.state, ListenerState.Stopping);
+		assert.equal(listener.state, Enums.P2P.ListenerState.Stopping);
 		assert.throws(() => listener.start(), "Listener cannot start while stopping");
 
 		upgrade(server, "178.165.55.2");
 		server.emit("error", new Error("late"));
 
-		assert.equal(connections[1].rejected, [CloseReason.Shutdown]);
+		assert.equal(connections[1].rejected, [Enums.P2P.CloseReason.Shutdown]);
 		assert.false(repository.has("178.165.55.2"));
 		assert.equal(
 			logged.filter((message) => message.startsWith("error:")),

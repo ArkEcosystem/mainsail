@@ -1,5 +1,4 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces } from "@mainsail/p2p-websocket";
 
 import { Events, Identifiers } from "@mainsail/constants";
 import { injectable, multiInject } from "@mainsail/container";
@@ -68,14 +67,14 @@ describe<{
 	app: Application;
 	serviceProvider: ServiceProvider;
 	websocketService: any;
-	routes: Interfaces.Route<unknown, unknown>[];
+	routes: Contracts.P2PWebSocket.Route<unknown, unknown>[];
 	poolEvents: string[];
 }>("ServiceProvider", ({ it, assert, beforeEach, spy }) => {
 	beforeEach((context) => {
 		context.routes = [];
 		context.poolEvents = [];
 		context.websocketService = {
-			registerRoute: (route: Interfaces.Route<unknown, unknown>) => context.routes.push(route),
+			registerRoute: (route: Contracts.P2PWebSocket.Route<unknown, unknown>) => context.routes.push(route),
 		};
 
 		context.app = new Application();
@@ -210,7 +209,7 @@ describe<{
 		await serviceProvider.register();
 		app.rebind(Identifiers.P2P.Peer.Seeds).toConstantValue({ isSeed: (ip: string) => ip === "178.165.55.1" });
 
-		const exemption = app.get<Interfaces.SubnetLimitExemption>(
+		const exemption = app.get<Contracts.P2PWebSocket.SubnetLimitExemption>(
 			Identifiers.P2P.WebSocket.Connection.SubnetLimitExemption,
 		);
 

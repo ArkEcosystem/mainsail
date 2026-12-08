@@ -2,7 +2,7 @@ import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import { PostProposalRoute } from "./post-proposal";
+import { PostProposalRoute } from "./post-proposal.js";
 
 describe<{
 	route: PostProposalRoute;

@@ -1,18 +1,9 @@
 import type { Contracts } from "@mainsail/contracts";
 
-import { Events, Identifiers } from "@mainsail/constants";
+import { Enums, Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable } from "@mainsail/container";
 
-import type { BanList } from "./ban-list.js";
-import type { ConnectionRepository } from "./connection-repository.js";
-import type { Dialer } from "./dialer.js";
-import type { Connection, Route } from "./interfaces/index.js";
-import type { Listener } from "./listener.js";
-import type { Router } from "./router.js";
-import type { Server } from "./server.js";
-
 import { constants } from "./constants.js";
-import { CloseReason } from "./enums.js";
 import { isValidVersion } from "./is-valid-version.js";
 
 // The one object the p2p layer talks to. It delegates: lifecycle to the server, routes to the
@@ -22,7 +13,7 @@ import { isValidVersion } from "./is-valid-version.js";
 // their handshake is done. The versions of the software we connect with are checked in the handshake
 // and again here whenever a milestone begins, as it may name other versions.
 @injectable()
-export class Service {
+export class Service implements Contracts.P2PWebSocket.Service {
 	@inject(Identifiers.Application.Instance)
 	private readonly app!: Contracts.Kernel.Application;
 
@@ -30,22 +21,22 @@ export class Service {
 	private readonly events!: Contracts.Kernel.EventDispatcher;
 
 	@inject(Identifiers.P2P.WebSocket.Server)
-	private readonly server!: Server;
+	private readonly server!: Contracts.P2PWebSocket.Server;
 
 	@inject(Identifiers.P2P.WebSocket.Router)
-	private readonly router!: Router;
+	private readonly router!: Contracts.P2PWebSocket.Router;
 
 	@inject(Identifiers.P2P.WebSocket.Listener)
-	private readonly listener!: Listener;
+	private readonly listener!: Contracts.P2PWebSocket.Listener;
 
 	@inject(Identifiers.P2P.WebSocket.Dialer)
-	private readonly dialer!: Dialer;
+	private readonly dialer!: Contracts.P2PWebSocket.Dialer;
 
 	@inject(Identifiers.P2P.WebSocket.BanList)
-	private readonly banList!: BanList;
+	private readonly banList!: Contracts.P2PWebSocket.BanList;
 
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
-	private readonly repository!: ConnectionRepository;
+	private readonly repository!: Contracts.P2PWebSocket.ConnectionRepository;
 
 	readonly #milestoneListener: Contracts.Kernel.EventListener = {
 		handle: async (): Promise<void> => this.#closeUnsupportedConnections(),
@@ -79,14 +70,14 @@ export class Service {
 	// Routes
 
 	// Register before boot(); requests for unknown paths are answered with 404.
-	public registerRoute<TRequest, TResponse>(route: Route<TRequest, TResponse>): void {
-		this.router.register(route as Route<unknown, unknown>);
+	public registerRoute<TRequest, TResponse>(route: Contracts.P2PWebSocket.Route<TRequest, TResponse>): void {
+		this.router.register(route as Contracts.P2PWebSocket.Route<unknown, unknown>);
 	}
 
 	// Connections
 
 	// Fires for every connection, inbound or outbound, once its handshake has completed.
-	public set onConnection(handler: ((connection: Connection) => void) | undefined) {
+	public set onConnection(handler: ((connection: Contracts.P2PWebSocket.Connection) => void) | undefined) {
 		this.listener.onConnection = handler;
 		this.dialer.onConnection = handler;
 	}
@@ -100,11 +91,11 @@ export class Service {
 
 	// Graceful close of the connection to an address, if there is one.
 	public async disconnect(ip: string): Promise<void> {
-		await this.repository.get(ip)?.close(CloseReason.LocalClose);
+		await this.repository.get(ip)?.close(Enums.P2P.CloseReason.LocalClose);
 	}
 
 	// Immediate close, for when waiting for the peer's closing handshake is not worth it.
-	public terminate(ip: string, reason: CloseReason = CloseReason.LocalClose): void {
+	public terminate(ip: string, reason: Enums.P2P.CloseReason = Enums.P2P.CloseReason.LocalClose): void {
 		this.repository.get(ip)?.terminate(reason);
 	}
 
@@ -112,7 +103,7 @@ export class Service {
 
 	public ban(ip: string, until: number): void {
 		this.banList.ban(ip, until);
-		this.repository.get(ip)?.terminate(CloseReason.Banned);
+		this.repository.get(ip)?.terminate(Enums.P2P.CloseReason.Banned);
 	}
 
 	public isBanned(ip: string): boolean {
@@ -130,7 +121,7 @@ export class Service {
 			const version = connection.remoteVersion;
 
 			if (version !== undefined && !isValidVersion(this.app, version)) {
-				void connection.close(CloseReason.VersionMismatch);
+				void connection.close(Enums.P2P.CloseReason.VersionMismatch);
 			}
 		}
 	}

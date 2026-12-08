@@ -1,13 +1,13 @@
+import type { Contracts } from "@mainsail/contracts";
+
 import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 
-import type { RouteDefinition } from "./interfaces/index.js";
-
 import { SendCodecMiddleware } from "./middleware/index.js";
 import { Sender } from "./sender.js";
 
-const route: RouteDefinition<string, string> = {
+const route: Contracts.P2PWebSocket.RouteDefinition<string, string> = {
 	codec: {
 		request: {
 			deserialize: (payload: Buffer) => payload.toString(),

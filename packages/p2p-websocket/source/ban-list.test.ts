@@ -1,7 +1,7 @@
+import { Enums } from "@mainsail/constants";
 import { describe } from "@mainsail/test-runner";
 
 import { BanList } from "./ban-list.js";
-import { CloseReason } from "./enums.js";
 
 describe<{
 	banList: BanList;
@@ -15,7 +15,7 @@ describe<{
 
 		banList.ban("1.1.1.1", 1_000_000 + 60_000);
 
-		assert.equal(banList.verify("1.1.1.1"), CloseReason.Banned);
+		assert.equal(banList.verify("1.1.1.1"), Enums.P2P.CloseReason.Banned);
 		assert.undefined(banList.verify("2.2.2.2"));
 
 		fakeTimers.tick(60_000);

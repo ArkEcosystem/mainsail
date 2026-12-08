@@ -2,7 +2,7 @@ import type { Validator } from "@mainsail/validation";
 
 import { describe } from "@mainsail/test-runner";
 
-import { headers, makeValidator, requestError, responseError } from "../../test/helpers/schemas";
+import { headers, makeValidator, requestError, responseError } from "../../test/helpers/schemas.js";
 
 describe<{
 	validator: Validator;

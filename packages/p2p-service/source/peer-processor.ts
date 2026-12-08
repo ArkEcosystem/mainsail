@@ -1,14 +1,13 @@
 import type { Contracts } from "@mainsail/contracts";
-import type { Interfaces, Service as WebSocketService } from "@mainsail/p2p-websocket";
 
-import { Events, Identifiers } from "@mainsail/constants";
+import { Enums, Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable, postConstruct } from "@mainsail/container";
-import { CloseReason, ConnectionState } from "@mainsail/p2p-websocket";
 import { ensureError } from "@mainsail/utils";
 
-import type { Peer } from "./interfaces/index.js";
-
-const BAN_REASONS = new Set<CloseReason>([CloseReason.PayloadTooLarge, CloseReason.ProtocolError]);
+const BAN_REASONS = new Set<Enums.P2P.CloseReason>([
+	Enums.P2P.CloseReason.PayloadTooLarge,
+	Enums.P2P.CloseReason.ProtocolError,
+]);
 
 // Turns connections into active peers: every connection, dialed or inbound, is accepted and verified
 // through the hook installed on the transport, so a peer becomes active only after a handshake and a
@@ -17,10 +16,10 @@ const BAN_REASONS = new Set<CloseReason>([CloseReason.PayloadTooLarge, CloseReas
 @injectable()
 export class PeerProcessor {
 	@inject(Identifiers.P2P.WebSocket.Service)
-	private readonly websocketService!: WebSocketService;
+	private readonly websocketService!: Contracts.P2PWebSocket.Service;
 
 	@inject(Identifiers.P2P.Peer.Factory)
-	private readonly peerFactory!: (ip: string) => Peer;
+	private readonly peerFactory!: Contracts.P2PService.PeerFactory;
 
 	@inject(Identifiers.P2P.Peer.Repository)
 	private readonly repository!: Contracts.P2PService.PeerRepository;
@@ -63,7 +62,7 @@ export class PeerProcessor {
 	}
 
 	// Every open connection, inbound or outbound, is bound to its peer here and the peer is verified over it.
-	async #acceptConnection(connection: Interfaces.Connection): Promise<void> {
+	async #acceptConnection(connection: Contracts.P2PWebSocket.Connection): Promise<void> {
 		const ip = connection.remoteAddress;
 
 		// Not expected: the transport keeps one connection per address and a connection that closes takes
@@ -74,9 +73,7 @@ export class PeerProcessor {
 			return;
 		}
 
-		const peer = this.repository.hasKnownPeer(ip)
-			? (this.repository.getKnownPeer(ip) as Peer)
-			: this.peerFactory(ip);
+		const peer = this.repository.hasKnownPeer(ip) ? this.repository.getKnownPeer(ip) : this.peerFactory(ip);
 		peer.connection = connection;
 		connection.onClose((reason, error) => this.#onClose(ip, reason, error));
 
@@ -85,7 +82,7 @@ export class PeerProcessor {
 
 	// A connection the peer broke by misbehaving (oversized frame, protocol violation) costs it a ban; one
 	// that merely failed only puts it back among the known peers.
-	#onClose(ip: string, reason: CloseReason, error?: Error): void {
+	#onClose(ip: string, reason: Enums.P2P.CloseReason, error?: Error): void {
 		if (BAN_REASONS.has(reason)) {
 			const detail = error ? ` (${error.message})` : "";
 			this.peerDisposer.banPeer(ip, new Error(`Connection closed: ${reason}${detail}`));
@@ -99,14 +96,14 @@ export class PeerProcessor {
 	// closes and the disposer takes it off. A known peer (a seed, or one that was active before) stays known
 	// while it is pending, so a failed verification costs it only the pending entry and the service loop
 	// dials it again; an address seen for the first time is dropped. A ban removes the peer from every list.
-	async #verifyPeer(peer: Peer, connection: Interfaces.Connection): Promise<void> {
+	async #verifyPeer(peer: Contracts.P2PService.Peer, connection: Contracts.P2PWebSocket.Connection): Promise<void> {
 		this.repository.setPendingPeer(peer);
 
 		const verified = await this.peerVerifier.verify(peer);
 
 		// Closed meanwhile (by the peer, a timeout, a ban); the close listener settles the lists. The
 		// transport keeps one connection per address, so while this one is open the peer is still ours.
-		if (connection.state !== ConnectionState.Open) {
+		if (connection.state !== Enums.P2P.ConnectionState.Open) {
 			return;
 		}
 

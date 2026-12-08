@@ -1,9 +1,9 @@
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
+import { RequestError } from "@mainsail/exceptions";
 import { Application } from "@mainsail/kernel";
-import { CloseReason, RequestError } from "@mainsail/p2p-websocket";
 import { describe } from "@mainsail/test-runner";
 
-import { ValidateReceiveMiddleware } from "./validate";
+import { ValidateReceiveMiddleware } from "./validate.js";
 
 describe<{
 	middleware: ValidateReceiveMiddleware;
@@ -48,7 +48,7 @@ describe<{
 
 		assert.instance(thrown, RequestError);
 		assert.equal((thrown as RequestError).statusCode, 400);
-		assert.equal((thrown as RequestError).closeReason, CloseReason.ProtocolError);
+		assert.equal((thrown as RequestError).closeReason, Enums.P2P.CloseReason.ProtocolError);
 		assert.equal((thrown as RequestError).message, "Invalid getPeers request: data must be object");
 	});
 });

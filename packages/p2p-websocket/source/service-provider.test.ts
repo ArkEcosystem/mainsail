@@ -1,10 +1,9 @@
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { injectable, multiInject } from "@mainsail/container";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 import { EventEmitter } from "node:events";
-
-import type { ConnectionFactory } from "./interfaces/index.js";
+import type { Contracts } from "@mainsail/contracts";
 
 import { AddressFamilyVerifier } from "./address-family-verifier.js";
 import { BanList } from "./ban-list.js";
@@ -12,7 +11,6 @@ import { ConnectionLimitVerifier } from "./connection-limit-verifier.js";
 import { ConnectionRepository } from "./connection-repository.js";
 import { Connection } from "./connection.js";
 import { defaults } from "./defaults.js";
-import { Direction } from "./enums.js";
 import { IpVerifier } from "./ip-verifier.js";
 import { ReceiveCodecMiddleware, SendCodecMiddleware } from "./middleware/index.js";
 import { ServiceProvider } from "./service-provider.js";
@@ -109,18 +107,20 @@ describe<{
 		app.bind(Identifiers.Application.Version).toConstantValue("1.2.3");
 		await serviceProvider.register();
 
-		const createConnection = app.get<ConnectionFactory>(Identifiers.P2P.WebSocket.Connection.Factory);
+		const createConnection = app.get<Contracts.P2PWebSocket.ConnectionFactory>(
+			Identifiers.P2P.WebSocket.Connection.Factory,
+		);
 		const first = createConnection(new EventEmitter() as any, {
-			direction: Direction.Inbound,
+			direction: Enums.P2P.Direction.Inbound,
 			remoteAddress: "178.165.55.1",
 		});
 		const second = createConnection(new EventEmitter() as any, {
-			direction: Direction.Outbound,
+			direction: Enums.P2P.Direction.Outbound,
 			remoteAddress: "178.165.55.2",
 		});
 
 		assert.instance(first, Connection);
-		assert.equal(first.direction, Direction.Inbound);
+		assert.equal(first.direction, Enums.P2P.Direction.Inbound);
 		assert.equal(first.remoteAddress, "178.165.55.1");
 		// One connection per socket.
 		assert.is.not(second, first);

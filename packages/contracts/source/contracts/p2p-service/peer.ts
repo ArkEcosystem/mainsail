@@ -1,3 +1,4 @@
+import type { Connection } from "../p2p-websocket/index.js";
 import type { PeerProtocol } from "./enums.js";
 import type { HeaderData } from "./header.js";
 
@@ -10,16 +11,22 @@ export interface Peer {
 	readonly protocol: PeerProtocol;
 
 	readonly ip: string;
+	readonly socketUrl: string;
 
 	readonly version: string | undefined;
 	readonly latency: number | undefined;
+
+	connection?: Connection;
+
+	lastDialAt: number;
+	dialAttempts: number;
+	lastHeaderAt: number;
 
 	header: HeaderData;
 	plugins: PeerPlugins;
 
 	setLatency(latency: number): void;
 
-	// A peer whose download failed is left alone by the downloaders for a while.
 	recordFailedDownload(): void;
 	hasFailedDownloadRecently(): boolean;
 
@@ -27,8 +34,6 @@ export interface Peer {
 	toData(): PeerData;
 }
 
-// A peer as plain data, under the field names of the peer itself. The header is missing until the peer
-// has answered or sent its first request.
 export interface PeerData {
 	ip: string;
 	port: number;

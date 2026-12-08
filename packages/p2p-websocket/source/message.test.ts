@@ -1,8 +1,8 @@
+import { Enums } from "@mainsail/constants";
+import { ConnectionError } from "@mainsail/exceptions";
 import { describe } from "@mainsail/test-runner";
 
 import { constants } from "./constants.js";
-import { CloseReason } from "./enums.js";
-import { ConnectionError } from "./errors.js";
 import { decode, encode } from "./message.js";
 
 describe("message", ({ it, assert, each }) => {
@@ -13,7 +13,7 @@ describe("message", ({ it, assert, each }) => {
 			run();
 		} catch (error) {
 			assert.instance(error, ConnectionError);
-			assert.equal((error as ConnectionError).reason, CloseReason.ProtocolError);
+			assert.equal((error as ConnectionError).reason, Enums.P2P.CloseReason.ProtocolError);
 
 			return (error as ConnectionError).message;
 		}
@@ -66,7 +66,7 @@ describe("message", ({ it, assert, each }) => {
 	);
 
 	it("reject - should carry the reason", () => {
-		const reject = { reason: CloseReason.Full, type: "reject" as const };
+		const reject = { reason: Enums.P2P.CloseReason.Full, type: "reject" as const };
 
 		assert.equal(decode(encode(reject)), reject);
 	});
