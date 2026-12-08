@@ -3,6 +3,8 @@ import { Application } from "@mainsail/kernel";
 import { sleep } from "@mainsail/utils";
 
 import { describe } from "@mainsail/test-runner";
+import { constants } from "../constants";
+import { downloadCooldown } from "../../test/helpers/peer";
 import { MessageDownloader } from "./message-downloader";
 
 describe<{
@@ -11,7 +13,7 @@ describe<{
 	ourHeader: any;
 	peer: any;
 	appliedListener: { handle: (payload: { data: { number: number } }) => Promise<void> };
-}>("MessageDownloader", ({ it, assert, beforeEach, stub }) => {
+}>("MessageDownloader", ({ it, assert, beforeEach, stub, clock }) => {
 	const communicator = { getMessages: async () => ({ precommits: [], prevotes: [] }) };
 	const repository = { getActivePeers: () => [] };
 	const blockDownloader = { isDownloading: () => false };
@@ -33,6 +35,7 @@ describe<{
 			validatorsSignedPrevote: [false, false],
 		};
 		context.peer = {
+			...downloadCooldown,
 			header: {
 				blockNumber: 2,
 				round: 0,
@@ -285,6 +288,76 @@ describe<{
 		banPeer.calledOnce();
 		process.calledOnce();
 		assert.false(downloader.isDownloading());
+	});
+
+	it("#download - should turn to another peer when the request to a peer fails", async ({ downloader, peer }) => {
+		const other = { ...peer, ip: "5.6.7.8" };
+		// The peer that failed is still with us, as after a request our own queue had no room for.
+		stub(repository, "getActivePeers").returnValue([peer, other]);
+		const getMessages = stub(communicator, "getMessages").callsFake((from: { ip: string }) =>
+			from.ip === peer.ip ? Promise.reject(new Error("requests already queued")) : new Promise(() => {}),
+		);
+
+		downloader.download(peer);
+		await sleep(10);
+
+		getMessages.calledTimes(2);
+		assert.equal(getMessages.getCallArgs(1)[0], other);
+	});
+
+	it("#download - should not turn back to the peer whose request failed, even when it is the only one", async ({
+		downloader,
+		peer,
+	}) => {
+		// Asking it again right away would fail the same way, over and over, without ever yielding.
+		stub(repository, "getActivePeers").returnValue([peer]);
+		const getMessages = stub(communicator, "getMessages").rejectedValue(new Error("requests already queued"));
+
+		downloader.download(peer);
+		await sleep(10);
+
+		getMessages.calledOnce();
+		assert.false(downloader.isDownloading());
+	});
+
+	it("#download - should not pass a download back and forth between peers whose requests fail", async ({
+		downloader,
+		peer,
+	}) => {
+		const other = { ...peer, ip: "5.6.7.8" };
+		stub(repository, "getActivePeers").returnValue([peer, other]);
+		const getMessages = stub(communicator, "getMessages").rejectedValue(new Error("requests already queued"));
+
+		downloader.download(peer);
+		await sleep(10);
+
+		// Each of them once, then nobody is left to turn to.
+		getMessages.calledTimes(2);
+		assert.equal(getMessages.getCallArgs(1)[0], other);
+		assert.false(downloader.isDownloading());
+	});
+
+	it("#download - should leave a peer alone for a while after its download failed, then ask it again", async ({
+		downloader,
+		peer,
+	}) => {
+		const fakeTimers = clock({ now: Date.now(), toFake: ["Date"] });
+		const getMessages = stub(communicator, "getMessages").rejectedValue(new Error("boom"));
+
+		downloader.download(peer);
+		await sleep(10);
+		getMessages.calledTimes(1);
+
+		// A header of the peer itself does not bring it back early either.
+		fakeTimers.tick(constants.FAILED_DOWNLOAD_COOLDOWN - 1);
+		downloader.download(peer);
+		await sleep(10);
+		getMessages.calledTimes(1);
+
+		fakeTimers.tick(1);
+		downloader.download(peer);
+		await sleep(10);
+		getMessages.calledTimes(2);
 	});
 
 	it("#download - should not police a round the peer's header never described", async ({ downloader, peer }) => {

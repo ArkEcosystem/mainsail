@@ -49,7 +49,7 @@ export class ProposalDownloader implements Contracts.P2PService.Downloader {
 	}
 
 	public download(peer: Contracts.P2PService.Peer): void {
-		if (this.blockDownloader.isDownloading()) {
+		if (this.blockDownloader.isDownloading() || peer.hasFailedDownloadRecently()) {
 			return;
 		}
 
@@ -78,7 +78,9 @@ export class ProposalDownloader implements Contracts.P2PService.Downloader {
 		}
 
 		const header = this.headerFactory();
-		const peers = this.repository.getActivePeers().filter((peer) => this.#canDownload(header, peer.header));
+		const peers = this.repository
+			.getActivePeers()
+			.filter((peer) => !peer.hasFailedDownloadRecently() && this.#canDownload(header, peer.header));
 
 		if (peers.length > 0) {
 			this.download(getRandomPeer(peers));
@@ -157,6 +159,7 @@ export class ProposalDownloader implements Contracts.P2PService.Downloader {
 		}
 
 		if (error) {
+			job.peer.recordFailedDownload();
 			this.peerDisposer.banPeer(job.peer.ip, error);
 			this.#tryToDownload();
 		}
