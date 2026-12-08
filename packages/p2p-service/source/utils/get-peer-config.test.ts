@@ -33,7 +33,7 @@ describe("getPeerConfig", ({ it, assert, beforeEach }) => {
 		appPlugins = [
 			{ options: {}, package: "@mainsail/api" },
 			{ package: "@mainsail/webhooks" },
-			{ package: "@mainsail/p2p" },
+			{ package: "@mainsail/p2p-websocket" },
 		];
 
 		coreApiServiceProvider = {
@@ -63,7 +63,7 @@ describe("getPeerConfig", ({ it, assert, beforeEach }) => {
 		};
 		serviceProviders = {
 			"@mainsail/api": coreApiServiceProvider,
-			"@mainsail/p2p": coreP2PServiceProvider,
+			"@mainsail/p2p-websocket": coreP2PServiceProvider,
 			"@mainsail/webhooks": coreWebhooksServiceProvider,
 		};
 		const configRepository = { get: () => appPlugins }; // get("app.plugins")

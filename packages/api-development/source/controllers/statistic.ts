@@ -13,11 +13,11 @@ import { Controller } from "./controller.js";
 export class StatisticController extends Controller {
 	@inject(Identifiers.P2P.Statistic.Service)
 	@optional()
-	private readonly statisticService?: Contracts.P2P.StatisticService;
+	private readonly statisticService?: Contracts.P2PStatistic.Service;
 
 	public async index(
 		request: Types.HapiRequest,
-	): Promise<{ round: string; general: Contracts.P2P.GeneralStatistic }[]> {
+	): Promise<{ round: string; general: Contracts.P2PStatistic.GeneralStatistic }[]> {
 		const statisticService = this.statisticService;
 		if (!statisticService) {
 			return [];

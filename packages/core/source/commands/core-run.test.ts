@@ -60,11 +60,6 @@ describe<{
 		assert.equal(options.flags.name, "core");
 		assert.equal(options.flags.env, "production");
 		assert.false(options.flags.skipPrompts);
-		assert.equal(options.plugins["@mainsail/p2p"], {
-			disableDiscovery: false,
-			ignoreMinimumNetworkReach: false,
-			skipDiscovery: false,
-		});
 		// No validators.json in the config directory -> no validator plugin configuration.
 		assert.undefined(options.plugins["@mainsail/validator"]);
 	});

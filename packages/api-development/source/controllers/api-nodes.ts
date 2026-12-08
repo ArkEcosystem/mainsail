@@ -14,10 +14,10 @@ import { Controller } from "./controller.js";
 export class ApiNodesController extends Controller {
 	@inject(Identifiers.P2P.ApiNode.Repository)
 	@optional()
-	private readonly apiNodeRepository?: Contracts.P2P.ApiNodeRepository;
+	private readonly apiNodeRepository?: Contracts.P2PApiNodes.ApiNodeRepository;
 
 	public async index(request: Types.HapiRequest): Promise<Contracts.Api.ResultsPage<object>> {
-		const allPeers: Contracts.P2P.ApiNode[] = [...(this.apiNodeRepository?.getApiNodes() ?? [])];
+		const allPeers: Contracts.P2PApiNodes.ApiNode[] = [...(this.apiNodeRepository?.getApiNodes() ?? [])];
 
 		let results = allPeers;
 

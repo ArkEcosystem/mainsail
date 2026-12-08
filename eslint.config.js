@@ -21,7 +21,6 @@ export default [
 			"**/CODE_OF_CONDUCT.md",
 			"**/scripts",
 			"eslint.config.js",
-			"packages/p2p/source/hapi-nes",
 		],
 	},
 	...tseslint.configs.recommendedTypeChecked,
