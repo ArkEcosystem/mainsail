@@ -123,7 +123,7 @@ describe<{
 		await fire(listeners, Events.PeerEvent.Added, { ip: "1.1.1.1" });
 		await fire(listeners, Events.PeerEvent.Removed, { ip: "2.2.2.2" });
 		// A ban carries the peer's data; the removal that follows it for an active peer is not counted twice.
-		await fire(listeners, Events.PeerEvent.Banned, { peer: { ip: "3.3.3.3" }, reason: "bad block", until: 1 });
+		await fire(listeners, Events.PeerEvent.Banned, { peer: { ip: "3.3.3.3" }, reason: "bad block" });
 		await fire(listeners, Events.PeerEvent.Removed, { ip: "3.3.3.3" });
 
 		assert.equal(statisticService.getCurrentRoundStatistic().getGeneralStatistic().peers, {

@@ -141,7 +141,7 @@ export class Listener implements Contracts.P2PWebSocket.Listener {
 		} catch {
 			// Already terminated with its reason, which the connection logged on close.
 			this.logger.debug(`Banning ${connection.remoteAddress}, because its handshake failed`, "p2p");
-			this.banList.ban(connection.remoteAddress, Date.now() + constants.HANDSHAKE_BAN_TIME);
+			this.banList.ban(connection.remoteAddress);
 
 			return;
 		}

@@ -72,8 +72,8 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 	});
 
 	it("should refuse the address of a socket that sent no hello, until its ban is over", async () => {
-		override({ HANDSHAKE_BAN_TIME: 500, HANDSHAKE_TIMEOUT: 100 });
-		const node = await startNode();
+		override({ HANDSHAKE_TIMEOUT: 100 });
+		const node = await startNode({ server: { banTime: 0.01 } });
 
 		const silent = await Client.connect(node.port);
 		assert.true(await silent.waitClose());
@@ -84,7 +84,7 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 		assert.equal(back.rejection(), Enums.P2P.CloseReason.Banned);
 		assert.true(node.service.isBanned(silent.source));
 
-		await sleep(500);
+		await sleep(700);
 		const peer = await connectPeer(node, silent.source);
 		assert.equal(node.repository.get(silent.source)?.state, Enums.P2P.ConnectionState.Open);
 

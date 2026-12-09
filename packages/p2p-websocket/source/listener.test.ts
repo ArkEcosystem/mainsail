@@ -9,7 +9,6 @@ import { Duplex } from "node:stream";
 import type { Contracts } from "@mainsail/contracts";
 
 import { ConnectionRepository } from "./connection-repository.js";
-import { constants } from "./constants.js";
 import { Listener } from "./listener.js";
 
 // What the listener does with a connection it created.
@@ -64,12 +63,12 @@ describe<{
 	connections: FakeConnection[];
 	verified: string[];
 	rejections: Map<string, Enums.P2P.CloseReason>;
-	bans: { ip: string; until: number }[];
+	bans: string[];
 	logged: string[];
 	routed: any[][];
 	// What the handshake of the next connections ends in; pending while unset.
 	handshake: { result?: "open" | "failed" };
-}>("Listener", ({ it, assert, beforeEach, afterEach, clock }) => {
+}>("Listener", ({ it, assert, beforeEach, afterEach }) => {
 	beforeEach((context) => {
 		context.connections = [];
 		context.verified = [];
@@ -132,7 +131,7 @@ describe<{
 		app.bind(Identifiers.P2P.WebSocket.Connection.Factory).toConstantValue(createConnection);
 		app.bind(Identifiers.P2P.WebSocket.Connection.Repository).toConstantValue(context.repository);
 		app.bind(Identifiers.P2P.WebSocket.BanList).toConstantValue({
-			ban: (ip: string, until: number) => context.bans.push({ ip, until }),
+			ban: (ip: string) => context.bans.push(ip),
 		});
 		app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).toConstantValue(verifier("first"));
 		app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).toConstantValue(verifier("second"));
@@ -245,7 +244,6 @@ describe<{
 	}) => {
 		const reported: unknown[] = [];
 		listener.onConnection = (connection) => reported.push(connection);
-		clock({ now: 1_000_000, toFake: ["Date"] });
 		handshake.result = "failed";
 		listener.start();
 
@@ -255,7 +253,7 @@ describe<{
 		assert.equal(connections[0].opened, 1);
 		assert.equal(reported, []);
 		assert.equal(logged, ["debug: Banning 178.165.55.1, because its handshake failed"]);
-		assert.equal(bans, [{ ip: "178.165.55.1", until: 1_000_000 + constants.HANDSHAKE_BAN_TIME }]);
+		assert.equal(bans, ["178.165.55.1"]);
 	});
 
 	it("should accept connections while nobody asks to hear of them", async ({ listener, server, repository }) => {

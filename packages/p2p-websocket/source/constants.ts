@@ -50,9 +50,6 @@ const connection = {
 	// fail. A dial refused that way is retried once after a random pause, so one side goes first.
 	DIAL_RETRY_MAX_DELAY: 1000,
 	DIAL_RETRY_MIN_DELAY: 200,
-	// An inbound connection that fails its hello has held a slot without becoming a peer; its address
-	// is banned for this long.
-	HANDSHAKE_BAN_TIME: 180_000,
 	// Time allowed for the hello exchange after the socket is open.
 	HANDSHAKE_TIMEOUT: 5000,
 };

@@ -13,6 +13,9 @@ export const defaults = {
 	// its lower bound, which is what the builds before the first release are.
 	minimumVersions: ["^0.0.1-0"],
 	server: {
+		// Minutes a banned address may not connect with us, in either direction; with 0 its connection is
+		// closed and it may come back at once.
+		banTime: Environment.get(EnvironmentVariables.MAINSAIL_P2P_BAN_TIME, 3),
 		hostname: Environment.get(EnvironmentVariables.MAINSAIL_P2P_HOST, "0.0.0.0"),
 		// Connections others opened to us, and connections we dialed, that may exist at once. Each side
 		// has its own limit: a further inbound socket is refused as full, a further dial is not made.

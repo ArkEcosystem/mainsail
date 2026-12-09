@@ -16,7 +16,7 @@ export interface Service {
 	disconnect(ip: string): Promise<void>;
 	terminate(ip: string, reason?: Enums.P2P.CloseReason): void;
 
-	ban(ip: string, until: number): void;
+	ban(ip: string): void;
 	isBanned(ip: string): boolean;
 	bans(): { ip: string; until: number }[];
 }
