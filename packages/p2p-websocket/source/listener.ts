@@ -86,15 +86,8 @@ export class Listener implements Contracts.P2PWebSocket.Listener {
 				return;
 			}
 
-			const acceptedAt = performance.now();
 			this.repository.add(connection);
-			connection.onClose(() => {
-				this.repository.remove(connection);
-
-				if (performance.now() - acceptedAt < constants.MIN_INBOUND_LIFETIME) {
-					this.inboundBanList.ban(remoteAddress, Date.now() + constants.SHORT_LIVED_INBOUND_BAN);
-				}
-			});
+			connection.onClose(() => this.repository.remove(connection));
 
 			void this.#open(connection);
 		});
@@ -146,7 +139,10 @@ export class Listener implements Contracts.P2PWebSocket.Listener {
 		try {
 			await connection.open();
 		} catch {
-			return; // Already terminated with its reason, which the connection logged on close.
+			// Already terminated with its reason, which the connection logged on close.
+			this.inboundBanList.ban(connection.remoteAddress);
+
+			return;
 		}
 
 		this.logger.debug(`Accepted inbound connection from ${connection.remoteAddress}`, "p2p");

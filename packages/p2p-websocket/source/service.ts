@@ -35,6 +35,9 @@ export class Service implements Contracts.P2PWebSocket.Service {
 	@inject(Identifiers.P2P.WebSocket.BanList)
 	private readonly banList!: Contracts.P2PWebSocket.BanList;
 
+	@inject(Identifiers.P2P.WebSocket.InboundBanList)
+	private readonly inboundBanList!: Contracts.P2PWebSocket.InboundBanList;
+
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
 	private readonly repository!: Contracts.P2PWebSocket.ConnectionRepository;
 
@@ -112,6 +115,10 @@ export class Service implements Contracts.P2PWebSocket.Service {
 
 	public bans(): { ip: string; until: number }[] {
 		return this.banList.all();
+	}
+
+	public banInbound(ip: string): void {
+		this.inboundBanList.ban(ip);
 	}
 
 	// A peer whose software the new milestone no longer accepts loses its connection, as a handshake

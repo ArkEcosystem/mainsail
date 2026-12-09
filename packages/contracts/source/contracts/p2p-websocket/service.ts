@@ -19,4 +19,5 @@ export interface Service {
 	ban(ip: string, until: number): void;
 	isBanned(ip: string): boolean;
 	bans(): { ip: string; until: number }[];
+	banInbound(ip: string): void;
 }

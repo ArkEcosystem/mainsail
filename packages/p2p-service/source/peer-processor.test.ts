@@ -42,9 +42,14 @@ const makeRepository = (): any => {
 // The hook does not return the verification promise; a macrotask lets the whole flow settle.
 const settle = async (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-const connect = async (websocketService: any, ip: string): Promise<any> => {
+const connect = async (
+	websocketService: any,
+	ip: string,
+	direction: Enums.P2P.Direction = Enums.P2P.Direction.Outbound,
+): Promise<any> => {
 	const connection: any = {
 		close: async () => {},
+		direction,
 		onClose: (listener: (reason: string, error?: Error) => void) => (connection.fireClose = listener),
 		remoteAddress: ip,
 		remoteVersion: "0.0.1",
@@ -82,7 +87,7 @@ describe<{
 		context.peerDisposer = { banPeer: () => {}, disposePeer: (ip: string) => context.repository.demotePeer(ip) };
 		context.transactionPoolWorker = { registerEventHandler: () => {} };
 		context.peerDiscoverer = { discoverPeers: async () => {} };
-		context.websocketService = { onConnection: undefined };
+		context.websocketService = { banInbound: () => {}, onConnection: undefined };
 
 		const app = new Application();
 		app.bind(Identifiers.P2P.Peer.Repository).toConstantValue(context.repository);
@@ -439,5 +444,41 @@ describe<{
 		disposePeer.neverCalled();
 		assert.equal(banPeer.getCallArgs(0)[0], ip);
 		assert.equal(banPeer.getCallArgs(0)[1].message, "Connection closed: payloadTooLarge (too big)");
+	});
+
+	it("#onConnection - should ban the address of an inbound connection whose peer fails the verification", async ({
+		websocketService,
+		peerVerifier,
+	}) => {
+		const banInbound = spy(websocketService, "banInbound");
+		peerVerifier.verify = async () => false;
+
+		await connect(websocketService, ip, Enums.P2P.Direction.Inbound);
+
+		banInbound.calledOnce();
+		banInbound.calledWith(ip);
+	});
+
+	it("#onConnection - should not ban the address of a connection we dialed whose peer fails the verification", async ({
+		websocketService,
+		peerVerifier,
+	}) => {
+		const banInbound = spy(websocketService, "banInbound");
+		peerVerifier.verify = async () => false;
+
+		await connect(websocketService, ip, Enums.P2P.Direction.Outbound);
+
+		banInbound.neverCalled();
+	});
+
+	it("#onConnection - should not ban the address of an inbound connection that closes after its peer was verified", async ({
+		websocketService,
+	}) => {
+		const banInbound = spy(websocketService, "banInbound");
+
+		const connection = await connect(websocketService, ip, Enums.P2P.Direction.Inbound);
+		connection.fireClose(Enums.P2P.CloseReason.RequestTimeout);
+
+		banInbound.neverCalled();
 	});
 });

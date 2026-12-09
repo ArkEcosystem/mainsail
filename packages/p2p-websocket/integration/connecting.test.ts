@@ -71,8 +71,8 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 		assert.equal(node.repository.all().length, 3);
 	});
 
-	it("should refuse the address of a socket that did not last, until its ban is over", async () => {
-		override({ HANDSHAKE_TIMEOUT: 100, SHORT_LIVED_INBOUND_BAN: 500 });
+	it("should refuse the address of a socket that sent no hello, until its ban is over", async () => {
+		override({ HANDSHAKE_TIMEOUT: 100, INBOUND_BAN_TIME: 500 });
 		const node = await startNode();
 
 		const silent = await Client.connect(node.port);
@@ -85,6 +85,12 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 		assert.equal(node.service.bans(), []);
 
 		await sleep(500);
+		const peer = await connectPeer(node, silent.source);
+		assert.equal(node.repository.get(silent.source)?.state, Enums.P2P.ConnectionState.Open);
+
+		// A connection that got through its hello costs the address nothing when it closes.
+		peer.destroy();
+		await until(() => !node.repository.has(silent.source));
 		await connectPeer(node, silent.source);
 		assert.equal(node.repository.get(silent.source)?.state, Enums.P2P.ConnectionState.Open);
 	});
@@ -156,8 +162,7 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 
 	it("should end two dials that cross with one connection between the nodes", async () => {
 		// The dial that lost waits a random time within these before it looks again.
-		// Every round connects the same two addresses anew, so a connection that did not last costs no ban here.
-		override({ DIAL_RETRY_MAX_DELAY: 60, DIAL_RETRY_MIN_DELAY: 20, MIN_INBOUND_LIFETIME: 0 });
+		override({ DIAL_RETRY_MAX_DELAY: 60, DIAL_RETRY_MIN_DELAY: 20 });
 		const alice = await startNode({ loopback: true });
 		const bob = await startNode({ loopback: true });
 
