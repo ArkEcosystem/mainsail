@@ -3,6 +3,7 @@ import type { Contracts } from "@mainsail/contracts";
 import { Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
 import { assert } from "@mainsail/utils";
+import { setImmediate } from "node:timers/promises";
 
 @injectable()
 export class DatabaseService implements Contracts.Database.DatabaseService {
@@ -47,6 +48,7 @@ export class DatabaseService implements Contracts.Database.DatabaseService {
 
 		for await (const commit of this.readCommits(start, end, maxBytes)) {
 			buffers.push(Buffer.from(commit.serialized, "hex"));
+			await setImmediate();
 		}
 
 		return buffers;
