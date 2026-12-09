@@ -12,7 +12,6 @@ import { ConnectionLimitVerifier } from "./connection-limit-verifier.js";
 import { ConnectionRepository } from "./connection-repository.js";
 import { Connection } from "./connection.js";
 import { Dialer } from "./dialer.js";
-import { InboundBanList } from "./inbound-ban-list.js";
 import { IpVerifier } from "./ip-verifier.js";
 import { Listener } from "./listener.js";
 import { Logger } from "./logger.js";
@@ -29,17 +28,13 @@ export class ServiceProvider extends Providers.ServiceProvider {
 	public async register(): Promise<void> {
 		this.app.bind(Identifiers.P2P.WebSocket.Logger).to(Logger).inSingletonScope();
 		this.app.bind(Identifiers.P2P.WebSocket.BanList).to(BanList).inSingletonScope();
-		this.app.bind(Identifiers.P2P.WebSocket.InboundBanList).to(InboundBanList).inSingletonScope();
 		this.app.bind(Identifiers.P2P.WebSocket.Connection.Repository).to(ConnectionRepository).inSingletonScope();
 
-		// Verifiers run in this order at accept time: the cheapest, most definitive check first. The ban lists
+		// Verifiers run in this order at accept time: the cheapest, most definitive check first. The ban list
 		// and the repository are bound under their own identifiers because others use them too.
 		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).to(AddressFamilyVerifier).inSingletonScope();
 		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).to(IpVerifier).inSingletonScope();
 		this.app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).toService(Identifiers.P2P.WebSocket.BanList);
-		this.app
-			.bind(Identifiers.P2P.WebSocket.Connection.Verifiers)
-			.toService(Identifiers.P2P.WebSocket.InboundBanList);
 		this.app
 			.bind(Identifiers.P2P.WebSocket.Connection.Verifiers)
 			.toService(Identifiers.P2P.WebSocket.Connection.Repository);

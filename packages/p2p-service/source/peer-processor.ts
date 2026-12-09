@@ -99,7 +99,7 @@ export class PeerProcessor {
 		const verified = await this.peerVerifier.verify(peer);
 
 		if (!verified && connection.direction === Enums.P2P.Direction.Inbound) {
-			this.websocketService.banInbound(peer.ip);
+			this.peerDisposer.banPeer(peer.ip, new Error("Inbound peer failed the verification"));
 		}
 
 		// Closed meanwhile (by the peer, a timeout, a ban); the close listener settles the lists. The

@@ -14,7 +14,6 @@ describe<{
 	listener: any;
 	dialer: any;
 	banList: any;
-	inboundBanList: any;
 	milestone: any;
 	version: { value: string };
 	listeners: Map<string, any>;
@@ -33,7 +32,6 @@ describe<{
 		context.listener = {};
 		context.dialer = { dial: async () => {} };
 		context.banList = { all: () => [], ban: () => {}, isBanned: () => false };
-		context.inboundBanList = { ban: () => {} };
 		context.milestone = {};
 		context.version = { value: "1.2.3" };
 
@@ -48,7 +46,6 @@ describe<{
 		app.bind(Identifiers.P2P.WebSocket.Listener).toConstantValue(context.listener);
 		app.bind(Identifiers.P2P.WebSocket.Dialer).toConstantValue(context.dialer);
 		app.bind(Identifiers.P2P.WebSocket.BanList).toConstantValue(context.banList);
-		app.bind(Identifiers.P2P.WebSocket.InboundBanList).toConstantValue(context.inboundBanList);
 		app.bind(Identifiers.P2P.WebSocket.Connection.Repository).toConstantValue(context.repository);
 		app.bind(Identifiers.Cryptography.Configuration).toConstantValue({
 			getMilestone: () => context.milestone,
@@ -220,16 +217,5 @@ describe<{
 		assert.true(service.isBanned("178.165.55.55"));
 		assert.false(service.isBanned("178.165.55.56"));
 		assert.equal(service.bans(), [{ ip: "178.165.55.55", until: 1000 }]);
-	});
-
-	it("#banInbound - should put the address on the inbound ban list only", ({ service, banList, inboundBanList }) => {
-		const ban = spy(banList, "ban");
-		const banInbound = spy(inboundBanList, "ban");
-
-		service.banInbound("178.165.55.55");
-
-		banInbound.calledOnce();
-		banInbound.calledWith("178.165.55.55");
-		ban.neverCalled();
 	});
 });

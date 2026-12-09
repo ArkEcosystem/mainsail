@@ -9,6 +9,7 @@ import { Duplex } from "node:stream";
 import type { Contracts } from "@mainsail/contracts";
 
 import { ConnectionRepository } from "./connection-repository.js";
+import { constants } from "./constants.js";
 import { Listener } from "./listener.js";
 
 // What the listener does with a connection it created.
@@ -63,17 +64,17 @@ describe<{
 	connections: FakeConnection[];
 	verified: string[];
 	rejections: Map<string, Enums.P2P.CloseReason>;
-	inboundBans: string[];
+	bans: { ip: string; until: number }[];
 	logged: string[];
 	routed: any[][];
 	// What the handshake of the next connections ends in; pending while unset.
 	handshake: { result?: "open" | "failed" };
-}>("Listener", ({ it, assert, beforeEach, afterEach }) => {
+}>("Listener", ({ it, assert, beforeEach, afterEach, clock }) => {
 	beforeEach((context) => {
 		context.connections = [];
 		context.verified = [];
 		context.rejections = new Map();
-		context.inboundBans = [];
+		context.bans = [];
 		context.logged = [];
 		context.routed = [];
 		context.handshake = { result: "open" };
@@ -130,8 +131,8 @@ describe<{
 		});
 		app.bind(Identifiers.P2P.WebSocket.Connection.Factory).toConstantValue(createConnection);
 		app.bind(Identifiers.P2P.WebSocket.Connection.Repository).toConstantValue(context.repository);
-		app.bind(Identifiers.P2P.WebSocket.InboundBanList).toConstantValue({
-			ban: (ip: string) => context.inboundBans.push(ip),
+		app.bind(Identifiers.P2P.WebSocket.BanList).toConstantValue({
+			ban: (ip: string, until: number) => context.bans.push({ ip, until }),
 		});
 		app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).toConstantValue(verifier("first"));
 		app.bind(Identifiers.P2P.WebSocket.Connection.Verifiers).toConstantValue(verifier("second"));
@@ -203,7 +204,7 @@ describe<{
 		server,
 		repository,
 		connections,
-		inboundBans,
+		bans,
 	}) => {
 		listener.start();
 		upgrade(server, "178.165.55.1");
@@ -213,7 +214,7 @@ describe<{
 		connections[0].drop();
 
 		assert.equal(repository.size, 0);
-		assert.equal(inboundBans, []);
+		assert.equal(bans, []);
 	});
 
 	it("should register a connection before its handshake is done, and report nothing for one that is not", async ({
@@ -239,11 +240,12 @@ describe<{
 		server,
 		connections,
 		handshake,
-		inboundBans,
+		bans,
 		logged,
 	}) => {
 		const reported: unknown[] = [];
 		listener.onConnection = (connection) => reported.push(connection);
+		clock({ now: 1_000_000, toFake: ["Date"] });
 		handshake.result = "failed";
 		listener.start();
 
@@ -252,8 +254,8 @@ describe<{
 
 		assert.equal(connections[0].opened, 1);
 		assert.equal(reported, []);
-		assert.equal(logged, []);
-		assert.equal(inboundBans, ["178.165.55.1"]);
+		assert.equal(logged, ["debug: Banning 178.165.55.1, because its handshake failed"]);
+		assert.equal(bans, [{ ip: "178.165.55.1", until: 1_000_000 + constants.HANDSHAKE_BAN_TIME }]);
 	});
 
 	it("should accept connections while nobody asks to hear of them", async ({ listener, server, repository }) => {
@@ -272,7 +274,7 @@ describe<{
 		connections,
 		verified,
 		rejections,
-		inboundBans,
+		bans,
 		logged,
 	}) => {
 		rejections.set("first", Enums.P2P.CloseReason.Banned);
@@ -286,7 +288,7 @@ describe<{
 		assert.equal(connections[0].rejected, [Enums.P2P.CloseReason.Banned]);
 		assert.equal(connections[0].opened, 0);
 		assert.equal(repository.size, 0);
-		assert.equal(inboundBans, []);
+		assert.equal(bans, []);
 		assert.equal(logged, ["debug: Rejected inbound socket from 178.165.55.1: banned"]);
 	});
 

@@ -11,7 +11,6 @@ import { ConnectionLimitVerifier } from "./connection-limit-verifier.js";
 import { ConnectionRepository } from "./connection-repository.js";
 import { Connection } from "./connection.js";
 import { defaults } from "./defaults.js";
-import { InboundBanList } from "./inbound-ban-list.js";
 import { IpVerifier } from "./ip-verifier.js";
 import { ReceiveCodecMiddleware, SendCodecMiddleware } from "./middleware/index.js";
 import { ServiceProvider } from "./service-provider.js";
@@ -52,7 +51,6 @@ describe<{
 		for (const identifier of [
 			Identifiers.P2P.WebSocket.Logger,
 			Identifiers.P2P.WebSocket.BanList,
-			Identifiers.P2P.WebSocket.InboundBanList,
 			Identifiers.P2P.WebSocket.Connection.Repository,
 			Identifiers.P2P.WebSocket.Connection.Factory,
 			Identifiers.P2P.WebSocket.Router,
@@ -77,16 +75,14 @@ describe<{
 				AddressFamilyVerifier,
 				IpVerifier,
 				BanList,
-				InboundBanList,
 				ConnectionRepository,
 				SubnetLimitVerifier,
 				ConnectionLimitVerifier,
 			],
 		);
-		// The ban lists and the repository asked here are the ones everybody else uses.
+		// The ban list and the repository asked here are the ones everybody else uses.
 		assert.is(verifiers[2], app.get(Identifiers.P2P.WebSocket.BanList));
-		assert.is(verifiers[3], app.get(Identifiers.P2P.WebSocket.InboundBanList));
-		assert.is(verifiers[4], app.get(Identifiers.P2P.WebSocket.Connection.Repository));
+		assert.is(verifiers[3], app.get(Identifiers.P2P.WebSocket.Connection.Repository));
 	});
 
 	it("#register - should bind the codec as the middleware of both directions", async ({ app, serviceProvider }) => {
