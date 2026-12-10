@@ -1,6 +1,6 @@
 {
 	"name": "@mainsail/p2p-websocket",
-	"version": "0.0.1-rc.9",
+	"version": "0.0.1-evm.57",
 	"description": "WebSocket transport for the Mainsail P2P layer",
 	"license": "GPL-3.0-only",
 	"contributors": [],

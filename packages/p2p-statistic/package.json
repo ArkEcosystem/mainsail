@@ -1,6 +1,6 @@
 {
 	"name": "@mainsail/p2p-statistic",
-	"version": "0.0.1-rc.9",
+	"version": "0.0.1-evm.57",
 	"description": "Per-round statistics of the peer layer for the Mainsail blockchain",
 	"license": "GPL-3.0-only",
 	"contributors": [],
