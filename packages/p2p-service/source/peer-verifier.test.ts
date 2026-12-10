@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
 import { http, HttpError } from "@mainsail/utils";
@@ -39,7 +39,7 @@ describe<{
 	const bytesOf = (block: { number: number }) => Buffer.from(`commit-${block.number}`);
 
 	beforeEach((context) => {
-		context.peer = { ip: "1.1.1.1", port: 4000 };
+		context.peer = { connection: { direction: Enums.P2P.Direction.Inbound }, ip: "1.1.1.1", port: 4000 };
 		context.logged = [];
 		context.stateStore = { getLastBlock: () => chain[4] };
 		context.database = { getBlock: async (number: number) => chain[number - 1] };
@@ -288,7 +288,7 @@ describe<{
 		banPeer.calledOnce();
 	});
 
-	it("should ask the p2p server and the transaction pool API of a peer on our chain", async ({
+	it("should ask the p2p server and the transaction pool API of an inbound peer on our chain", async ({
 		peerVerifier,
 		communicator,
 		httpGet,
@@ -302,6 +302,22 @@ describe<{
 		httpGet.calledTimes(2);
 		assert.equal(httpGet.getCallArgs(0)[0], "http://1.1.1.1:4000");
 		assert.equal(httpGet.getCallArgs(1)[0], "http://1.1.1.1:4007/api/configuration");
+	});
+
+	it("should ask only the transaction pool API of a peer we dialed", async ({
+		peerVerifier,
+		communicator,
+		httpGet,
+		peer,
+	}) => {
+		peer.connection.direction = Enums.P2P.Direction.Outbound;
+		communicator.getStatus = async () => ({ ...status, state: { blockNumber: 5 } });
+		communicator.getBlocks = async () => ({ blocks: [bytesOf(chain[4])] });
+
+		assert.true(await peerVerifier.verify(peer));
+
+		httpGet.calledOnce();
+		assert.equal(httpGet.getCallArgs(0)[0], "http://1.1.1.1:4007/api/configuration");
 	});
 
 	it("should ask neither of a peer on another chain", async ({ peerVerifier, communicator, httpGet, peer }) => {

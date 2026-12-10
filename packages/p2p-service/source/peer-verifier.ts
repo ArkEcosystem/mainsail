@@ -1,6 +1,6 @@
 import type { Contracts } from "@mainsail/contracts";
 
-import { Identifiers } from "@mainsail/constants";
+import { Enums, Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
 import { assert, ensureError, http, HttpError } from "@mainsail/utils";
 
@@ -98,6 +98,10 @@ export class PeerVerifier implements Contracts.P2PService.PeerVerifier {
 	}
 
 	async #verifyServer(peer: Contracts.P2PService.Peer): Promise<void> {
+		if (peer.connection?.direction !== Enums.P2P.Direction.Inbound) {
+			return;
+		}
+
 		try {
 			await http.get(`http://${peer.ip}:${peer.port}`, {
 				maxContentLength: constants.PORT_CHECK_MAX_RESPONSE_BYTES,
