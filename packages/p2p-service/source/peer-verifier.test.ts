@@ -1,7 +1,13 @@
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+
 import { Identifiers } from "@mainsail/constants";
 import { Application } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
+import { http } from "@mainsail/utils";
+import { createServer } from "node:http";
 
+import { constants } from "./constants.js";
 import { PeerVerifier } from "./peer-verifier.js";
 
 const status = {
@@ -17,8 +23,14 @@ describe<{
 	stateStore: any;
 	database: any;
 	commitFactory: any;
+	httpGet: any;
+	settings: { transactionPoolPort: number };
+	servers: Server[];
+	serve: (handler: (request: IncomingMessage, response: ServerResponse) => void) => Promise<void>;
 	logged: string[];
-}>("PeerVerifier", ({ it, assert, beforeEach, spy }) => {
+}>("PeerVerifier", ({ it, assert, beforeEach, afterEach, spy, stub, nock }) => {
+	const timeout = constants.TRANSACTION_POOL_REQUEST_TIMEOUT;
+
 	// The chain as we have it: the last block in the state, the ones before it in the database.
 	const chain = [1, 2, 3, 4, 5].map((number) => ({ hash: `hash-${number}`, number }));
 	const bytesOf = (block: { number: number }) => Buffer.from(`commit-${block.number}`);
@@ -34,6 +46,24 @@ describe<{
 		};
 		context.communicator = { getBlocks: async () => ({ blocks: [] }), getStatus: async () => status };
 		context.peerDisposer = { banPeer: () => {} };
+		context.settings = { transactionPoolPort: 4007 };
+		// The peer's transaction pool API answers, unless a test has it otherwise.
+		context.httpGet = stub(http, "get").resolvedValue({ statusCode: 200 });
+		context.servers = [];
+
+		// A peer on our chain at 127.0.0.1, with this as its transaction pool API.
+		context.serve = async (handler) => {
+			const server = createServer(handler);
+			await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+			context.servers.push(server);
+
+			context.settings.transactionPoolPort = (server.address() as AddressInfo).port;
+			context.peer.ip = "127.0.0.1";
+			context.communicator.getStatus = async () => ({ ...status, state: { blockNumber: 5 } });
+			context.communicator.getBlocks = async () => ({ blocks: [bytesOf(chain[4])] });
+			context.httpGet.restore();
+			nock.enableNetConnect("127.0.0.1");
+		};
 
 		const app = new Application();
 		app.bind(Identifiers.P2P.Peer.Communicator).toConstantValue(context.communicator);
@@ -44,11 +74,24 @@ describe<{
 		app.bind(Identifiers.State.Store).toConstantValue(context.stateStore);
 		app.bind(Identifiers.Database.Service).toConstantValue(context.database);
 		app.bind(Identifiers.Cryptography.Commit.Factory).toConstantValue(context.commitFactory);
+		app.bind(Identifiers.ServiceProvider.Configuration)
+			.toConstantValue({ getRequired: () => context.settings.transactionPoolPort })
+			.whenTagged("plugin", "p2p-service");
 		app.bind(Identifiers.P2P.Logger).toConstantValue({
 			debugExtra: (message: string) => context.logged.push(message),
 		});
 
 		context.peerVerifier = app.resolve(PeerVerifier);
+	});
+
+	afterEach(({ servers }) => {
+		nock.disableNetConnect();
+		constants.TRANSACTION_POOL_REQUEST_TIMEOUT = timeout;
+
+		for (const server of servers) {
+			server.closeAllConnections();
+			server.close();
+		}
 	});
 
 	it("should fail and hand the error to the disposer when the status request fails", async ({
@@ -224,5 +267,126 @@ describe<{
 		assert.false(await peerVerifier.verify(peer));
 
 		banPeer.calledOnce();
+	});
+
+	it("should ask the transaction pool API of a peer on our chain for its configuration", async ({
+		peerVerifier,
+		communicator,
+		httpGet,
+		peer,
+	}) => {
+		communicator.getStatus = async () => ({ ...status, state: { blockNumber: 5 } });
+		communicator.getBlocks = async () => ({ blocks: [bytesOf(chain[4])] });
+
+		assert.true(await peerVerifier.verify(peer));
+
+		httpGet.calledOnce();
+		assert.equal(httpGet.getCallArgs(0)[0], "http://1.1.1.1:4007/api/configuration");
+	});
+
+	it("should not ask the transaction pool API of a peer on another chain", async ({
+		peerVerifier,
+		communicator,
+		httpGet,
+		peer,
+	}) => {
+		communicator.getStatus = async () => ({ ...status, state: { blockNumber: 5 } });
+		communicator.getBlocks = async () => ({ blocks: [bytesOf(chain[3])] });
+
+		assert.false(await peerVerifier.verify(peer));
+
+		httpGet.neverCalled();
+	});
+
+	it("should pass a peer whose transaction pool API answers", async ({ peerVerifier, peerDisposer, peer, serve }) => {
+		const requests: string[] = [];
+		await serve((request, response) => {
+			requests.push(`${request.method} ${request.url}`);
+			response.setHeader("content-type", "application/json");
+			response.end(JSON.stringify({ data: {} }));
+		});
+		const banPeer = spy(peerDisposer, "banPeer");
+
+		assert.true(await peerVerifier.verify(peer));
+
+		assert.equal(requests, ["GET /api/configuration"]);
+		banPeer.neverCalled();
+	});
+
+	it("should pass a peer whose transaction pool API limits our requests", async ({ peerVerifier, peer, serve }) => {
+		await serve((request, response) => {
+			response.statusCode = 429;
+			response.end();
+		});
+
+		assert.true(await peerVerifier.verify(peer));
+	});
+
+	it("should fail a peer with nothing listening on the port of the transaction pool API", async ({
+		peerVerifier,
+		peerDisposer,
+		peer,
+		serve,
+		servers,
+	}) => {
+		await serve(() => {});
+		await new Promise((resolve) => servers[0].close(resolve));
+		const banPeer = spy(peerDisposer, "banPeer");
+
+		assert.false(await peerVerifier.verify(peer));
+
+		assert.match(banPeer.getCallArgs(0)[1].message, /^Transaction pool API is not reachable: connect ECONNREFUSED/);
+		assert.undefined(peer.plugins);
+	});
+
+	it("should fail a peer whose transaction pool API answers with an error", async ({
+		peerVerifier,
+		peerDisposer,
+		peer,
+		serve,
+	}) => {
+		await serve((request, response) => {
+			response.statusCode = 404;
+			response.end();
+		});
+		const banPeer = spy(peerDisposer, "banPeer");
+
+		assert.false(await peerVerifier.verify(peer));
+
+		assert.equal(banPeer.getCallArgs(0)[1].message, "Transaction pool API is not reachable: Not Found");
+	});
+
+	it("should fail a peer whose transaction pool API does not answer in time", async ({
+		peerVerifier,
+		peerDisposer,
+		peer,
+		serve,
+	}) => {
+		await serve(() => {});
+		constants.TRANSACTION_POOL_REQUEST_TIMEOUT = 50;
+		const banPeer = spy(peerDisposer, "banPeer");
+
+		assert.false(await peerVerifier.verify(peer));
+
+		assert.equal(
+			banPeer.getCallArgs(0)[1].message,
+			"Transaction pool API is not reachable: The operation was aborted",
+		);
+	});
+
+	it("should fail a peer whose transaction pool API answers with more than a configuration holds", async ({
+		peerVerifier,
+		peerDisposer,
+		peer,
+		serve,
+	}) => {
+		await serve((request, response) => {
+			response.end("x".repeat(constants.TRANSACTION_POOL_MAX_RESPONSE_BYTES + 1));
+		});
+		const banPeer = spy(peerDisposer, "banPeer");
+
+		assert.false(await peerVerifier.verify(peer));
+
+		assert.equal(banPeer.getCallArgs(0)[1].message, "Transaction pool API is not reachable: response too large");
 	});
 });

@@ -62,4 +62,9 @@ export const constants = {
 	// Reserve for the fixed per-response framing (frame header + protobuf `headers` field); generous for
 	// what the frame takes.
 	RESPONSE_ENVELOPE_RESERVE: 512,
+
+	// The check that a peer's transaction pool API answers, made before the peer is accepted: the longest
+	// the request may take and the most its answer may hold.
+	TRANSACTION_POOL_MAX_RESPONSE_BYTES: 16 * 1024,
+	TRANSACTION_POOL_REQUEST_TIMEOUT: 5000,
 };

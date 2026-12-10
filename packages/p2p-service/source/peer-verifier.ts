@@ -1,8 +1,10 @@
 import type { Contracts } from "@mainsail/contracts";
 
 import { Identifiers } from "@mainsail/constants";
-import { inject, injectable } from "@mainsail/container";
-import { assert, ensureError } from "@mainsail/utils";
+import { inject, injectable, tagged } from "@mainsail/container";
+import { assert, ensureError, http, HttpError } from "@mainsail/utils";
+
+import { constants } from "./constants.js";
 
 @injectable()
 export class PeerVerifier implements Contracts.P2PService.PeerVerifier {
@@ -24,6 +26,10 @@ export class PeerVerifier implements Contracts.P2PService.PeerVerifier {
 	@inject(Identifiers.Cryptography.Commit.Factory)
 	private readonly commitFactory!: Contracts.Crypto.CommitFactory;
 
+	@inject(Identifiers.ServiceProvider.Configuration)
+	@tagged("plugin", "p2p-service")
+	private readonly configuration!: Contracts.Kernel.PluginConfiguration;
+
 	@inject(Identifiers.P2P.Logger)
 	private readonly logger!: Contracts.P2PService.Logger;
 
@@ -34,6 +40,8 @@ export class PeerVerifier implements Contracts.P2PService.PeerVerifier {
 			this.#verifyConfig(status.config);
 
 			await this.#verifyHighestCommonBlock(peer, status.state);
+
+			await this.#verifyTransactionPool(peer);
 
 			peer.plugins = status.config.plugins;
 
@@ -84,6 +92,25 @@ export class PeerVerifier implements Contracts.P2PService.PeerVerifier {
 
 		if (receivedCommit.block.hash !== blockToCompare.hash) {
 			throw new Error("Received block does not match the requested hash. Peer is on a different chain.");
+		}
+	}
+
+	async #verifyTransactionPool(peer: Contracts.P2PService.Peer): Promise<void> {
+		const port = this.configuration.getRequired<number>("transactionPoolPort");
+
+		try {
+			await http.get(`http://${peer.ip}:${port}/api/configuration`, {
+				maxContentLength: constants.TRANSACTION_POOL_MAX_RESPONSE_BYTES,
+				signal: AbortSignal.timeout(constants.TRANSACTION_POOL_REQUEST_TIMEOUT),
+			});
+		} catch (rawError) {
+			const error = ensureError(rawError);
+
+			if (error instanceof HttpError && error.response.statusCode === 429) {
+				return;
+			}
+
+			throw new Error(`Transaction pool API is not reachable: ${error.message}`);
 		}
 	}
 }
