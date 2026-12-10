@@ -1,0 +1,54 @@
+import type { Contracts } from "@mainsail/contracts";
+
+import { Identifiers, Units } from "@mainsail/constants";
+import { inject, injectable } from "@mainsail/container";
+
+import { Codecs } from "../codecs/index.js";
+import { Schemas } from "../schemas/index.js";
+type Request = ReturnType<typeof Codecs.getMessages.request.deserialize>;
+type Response = ReturnType<typeof Codecs.getMessages.response.deserialize>;
+
+export const GetMessages: Contracts.P2PWebSocket.RouteDefinition<Request, Response> = {
+	codec: Codecs.getMessages,
+	maxConcurrentRequests: 2,
+	maxPayload: { request: Units.KILOBYTE, response: 256 * Units.KILOBYTE },
+	maxQueuedRequests: 1,
+	path: "getMessages",
+	schema: Schemas.getMessages,
+};
+
+@injectable()
+export class GetMessagesRoute implements Contracts.P2PWebSocket.Route<Request, Response> {
+	@inject(Identifiers.Consensus.Service)
+	private readonly consensus!: Contracts.Consensus.Service;
+
+	@inject(Identifiers.Consensus.RoundStateRepository)
+	private readonly roundStateRepository!: Contracts.Consensus.RoundStateRepository;
+
+	public readonly path = GetMessages.path;
+	public readonly codec = GetMessages.codec;
+	public readonly maxPayload = GetMessages.maxPayload;
+	public readonly maxConcurrentRequests = GetMessages.maxConcurrentRequests;
+	public readonly maxQueuedRequests = GetMessages.maxQueuedRequests;
+	public readonly schema = GetMessages.schema;
+
+	public async handle(_: Contracts.P2PWebSocket.Connection, data: Request): Promise<Response> {
+		const { query } = data;
+		if (query.blockNumber !== this.consensus.getBlockNumber() || query.round > this.consensus.getRound()) {
+			return { precommits: [], prevotes: [] };
+		}
+
+		const roundState = this.roundStateRepository.getRoundState(query.blockNumber, query.round);
+
+		return {
+			precommits: roundState
+				.getPrecommits()
+				.filter((precommit) => !query.validatorsSignedPrecommit[precommit.validatorIndex])
+				.map((precommit) => precommit.serialized),
+			prevotes: roundState
+				.getPrevotes()
+				.filter((prevote) => !query.validatorsSignedPrevote[prevote.validatorIndex])
+				.map((prevote) => prevote.serialized),
+		};
+	}
+}

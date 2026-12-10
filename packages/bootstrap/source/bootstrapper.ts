@@ -26,11 +26,8 @@ export class Bootstrapper {
 	@inject(Identifiers.Validator.Repository)
 	private readonly validatorRepository!: Contracts.Validator.ValidatorRepository;
 
-	@inject(Identifiers.P2P.Server)
-	private readonly p2pServer!: Contracts.P2P.Server;
-
 	@inject(Identifiers.P2P.Service)
-	private readonly p2pService!: Contracts.P2P.Service;
+	private readonly p2pService!: Contracts.P2PService.Service;
 
 	@inject(Identifiers.Cryptography.Commit.Factory)
 	private readonly commitFactory!: Contracts.Crypto.CommitFactory;
@@ -78,7 +75,7 @@ export class Bootstrapper {
 
 		this.state.setBootstrap(false);
 
-		this.validatorRepository.printLoadedValidators();
+		await this.validatorRepository.printLoadedValidators();
 
 		void this.txPoolWorker
 			.start(this.stateStore.getBlockNumber())
@@ -90,7 +87,6 @@ export class Bootstrapper {
 
 		await this.consensus.run(await this.consensusBootstrapper.bootstrap());
 
-		await this.p2pServer.boot();
 		await this.p2pService.boot();
 	}
 

@@ -32,7 +32,7 @@
 		"@mainsail/crypto-key-pair-ecdsa": "workspace:*",
 		"@mainsail/test-runner": "workspace:*",
 		"@mainsail/validation": "workspace:*",
-		"bip39": "3.1.0",
+		"bip39": "3.1.2",
 		"uvu": "0.5.6"
 	},
 	"engines": {

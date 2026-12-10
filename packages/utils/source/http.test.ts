@@ -2,12 +2,32 @@ import Boom from "@hapi/boom";
 import Hapi from "@hapi/hapi";
 
 import { describe } from "@mainsail/test-runner";
+import { type AddressInfo, createServer, type Server, type Socket } from "node:net";
 import { http } from "./http";
 import { sleep } from "./sleep";
 
-describe("HTTP", ({ it, assert, beforeAll, afterAll, each }) => {
+describe("HTTP", ({ it, assert, beforeAll, afterAll, each, clock }) => {
 	let server: Hapi.Server;
 	let serverURL: string;
+
+	// Servers that are not HTTP servers, so that they can answer a request badly: each hands the socket
+	// of a request to `answer`. Resolves with the URL and with a promise of the first request's arrival.
+	const badServers: Server[] = [];
+	const serveBadly = async (answer: (socket: Socket) => void): Promise<{ url: string; asked: Promise<void> }> => {
+		let onAsked!: () => void;
+		const asked = new Promise<void>((resolve) => (onAsked = resolve));
+		const badServer = createServer((socket) => {
+			socket.on("error", () => {});
+			socket.once("data", () => {
+				answer(socket);
+				onAsked();
+			});
+		});
+		badServers.push(badServer);
+		await new Promise<void>((resolve) => badServer.listen(0, "127.0.0.1", resolve));
+
+		return { asked, url: `http://127.0.0.1:${(badServer.address() as AddressInfo).port}/` };
+	};
 
 	beforeAll(async () => {
 		process.env.NOCK_OFF = true;
@@ -92,6 +112,9 @@ describe("HTTP", ({ it, assert, beforeAll, afterAll, each }) => {
 	afterAll(async () => {
 		delete process.env.NOCK_OFF;
 		server.stop();
+		for (const badServer of badServers) {
+			badServer.close();
+		}
 	});
 
 	it("#get - should send a request and receive status code 200", async () => {
@@ -148,6 +171,41 @@ describe("HTTP", ({ it, assert, beforeAll, afterAll, each }) => {
 
 	it("#get - should send a request and throw when the request times out", async () => {
 		await assert.rejects(() => http.get(`${serverURL}/timeout`, { timeout: 1000 }), "Request timed out");
+	});
+
+	each(
+		"#get - should throw when the connection closes before the response is complete:",
+		async ({ dataset: [, answer] }) => {
+			const { url } = await serveBadly((socket) => socket.end(answer));
+
+			await assert.rejects(() => http.get(url), "Connection closed before the response was complete");
+		},
+		[
+			["a body cut short", "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhalf"],
+			[
+				"a chunked body without its last chunk",
+				"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nhalf\r\n",
+			],
+			[
+				"an answer that is no response",
+				"HTTP/1.1 101 Switching Protocols\r\nUpgrade: other\r\nConnection: Upgrade\r\n\r\n",
+			],
+		] as [string, string][],
+	);
+
+	it("#get - should throw when the response takes too long in all, however alive the server looks", async () => {
+		// Sends a byte of the body again and again, so the request never goes without a sign of life.
+		const { asked, url } = await serveBadly((socket) => {
+			socket.write("HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n");
+			const drip = setInterval(() => (socket.destroyed ? clearInterval(drip) : socket.write("x")), 20);
+		});
+		const fakeTimers = clock({ toFake: ["setTimeout", "clearTimeout"] });
+
+		const response = http.get(url, { timeout: 200 }).catch((error) => error);
+		await asked;
+		fakeTimers.tick(30_000);
+
+		assert.equal((await response).message, "Request took too long");
 	});
 
 	it("#head - should send a request and receive status code 200", async () => {

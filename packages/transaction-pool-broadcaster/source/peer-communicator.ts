@@ -3,8 +3,10 @@ import type { Contracts } from "@mainsail/contracts";
 import { Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable, tagged } from "@mainsail/container";
 import { Ipc } from "@mainsail/kernel";
-import { ensureError, http } from "@mainsail/utils";
+import { ensureError, http, HttpError } from "@mainsail/utils";
 import dayjs from "dayjs";
+
+const MAX_RESPONSE_BYTES = 128 * 1024;
 
 @injectable()
 export class PeerCommunicator implements Contracts.TransactionPool.PeerCommunicator {
@@ -25,12 +27,21 @@ export class PeerCommunicator implements Contracts.TransactionPool.PeerCommunica
 		try {
 			await http.post(`${peer.url}/api/transactions`, {
 				body: { transactions: transactions.map((transaction) => transaction.serialized.toString("hex")) },
+				maxContentLength: MAX_RESPONSE_BYTES,
+				signal: AbortSignal.timeout(this.configuration.getRequired<number>("postTimeout")),
 			});
 
 			peer.errorCount = 0;
 			peer.lastPinged = dayjs();
 		} catch (rawError) {
 			const error = ensureError(rawError);
+
+			if (error instanceof HttpError && error.response.statusCode === 429) {
+				this.logger.debug(`rate limited by ${peer.ip}`);
+
+				return;
+			}
+
 			this.handleSocketError(peer, error);
 		}
 	}

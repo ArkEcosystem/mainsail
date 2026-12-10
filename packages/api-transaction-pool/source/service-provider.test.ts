@@ -157,13 +157,19 @@ describe<{
 		const result = serviceProvider.configSchema().validate(defaults);
 		assert.undefined(result.error);
 
+		assert.number(result.value.plugins.concurrencyLimit.limit);
+		assert.number(result.value.plugins.concurrencyLimit.limitPerIp);
 		assert.number(result.value.plugins.pagination.limit);
+		assert.number(result.value.plugins.pagination.maxBytes);
 		assert.array(result.value.plugins.rateLimit.blacklist);
 		assert.number(result.value.plugins.rateLimit.duration);
 		assert.boolean(result.value.plugins.rateLimit.enabled);
 		assert.number(result.value.plugins.rateLimit.points);
 		assert.array(result.value.plugins.rateLimit.whitelist);
 		assert.number(result.value.plugins.socketTimeout);
+		assert.number(result.value.plugins.transactionRateLimit.duration);
+		assert.boolean(result.value.plugins.transactionRateLimit.enabled);
+		assert.number(result.value.plugins.transactionRateLimit.points);
 		assert.boolean(result.value.plugins.trustProxy);
 		assert.array(result.value.plugins.whitelist);
 		assert.boolean(result.value.server.http.enabled);
@@ -251,6 +257,74 @@ describe<{
 		assert.equal(result.value.plugins.rateLimit.points, 500);
 	});
 
+	it("should parse process.env.MAINSAIL_API_TRANSACTION_POOL_TRANSACTION_RATE_LIMIT_DISABLED", async ({
+		serviceProvider,
+	}) => {
+		process.env.MAINSAIL_API_TRANSACTION_POOL_TRANSACTION_RATE_LIMIT_DISABLED = "true";
+
+		const result = serviceProvider.configSchema().validate(await importDefaults());
+
+		assert.undefined(result.error);
+		assert.equal(result.value.plugins.transactionRateLimit.enabled, false);
+		assert.equal(result.value.plugins.rateLimit.enabled, true);
+	});
+
+	it("should parse process.env.MAINSAIL_API_TRANSACTION_POOL_TRANSACTION_RATE_LIMIT_USER_LIMIT", async ({
+		serviceProvider,
+	}) => {
+		process.env.MAINSAIL_API_TRANSACTION_POOL_TRANSACTION_RATE_LIMIT_USER_LIMIT = "1200";
+
+		const result = serviceProvider.configSchema().validate(await importDefaults());
+
+		assert.undefined(result.error);
+		assert.equal(result.value.plugins.transactionRateLimit.points, 1200);
+	});
+
+	it("should parse process.env.MAINSAIL_API_TRANSACTION_POOL_TRANSACTION_RATE_LIMIT_USER_EXPIRES", async ({
+		serviceProvider,
+	}) => {
+		process.env.MAINSAIL_API_TRANSACTION_POOL_TRANSACTION_RATE_LIMIT_USER_EXPIRES = "30";
+
+		const result = serviceProvider.configSchema().validate(await importDefaults());
+
+		assert.undefined(result.error);
+		assert.equal(result.value.plugins.transactionRateLimit.duration, 30);
+	});
+
+	it("should parse process.env.MAINSAIL_API_TRANSACTION_POOL_MAX_CONCURRENT_READS", async ({ serviceProvider }) => {
+		process.env.MAINSAIL_API_TRANSACTION_POOL_MAX_CONCURRENT_READS = "0";
+
+		const result = serviceProvider.configSchema().validate(await importDefaults());
+
+		assert.undefined(result.error);
+		assert.equal(result.value.plugins.concurrencyLimit.limit, 0);
+	});
+
+	it("should parse process.env.MAINSAIL_API_TRANSACTION_POOL_MAX_CONCURRENT_READS_PER_IP", async ({
+		serviceProvider,
+	}) => {
+		process.env.MAINSAIL_API_TRANSACTION_POOL_MAX_CONCURRENT_READS_PER_IP = "8";
+
+		const result = serviceProvider.configSchema().validate(await importDefaults());
+
+		assert.undefined(result.error);
+		assert.equal(result.value.plugins.concurrencyLimit.limitPerIp, 8);
+	});
+
+	for (const [variable, key] of [
+		["MAINSAIL_API_TRANSACTION_POOL_MAX_CONCURRENT_WRITES", "concurrent"],
+		["MAINSAIL_API_TRANSACTION_POOL_MAX_QUEUED_WRITES", "queued"],
+	] as const) {
+		it(`should parse process.env.${variable}`, async ({ serviceProvider }) => {
+			process.env[variable] = "0";
+
+			const result = serviceProvider.configSchema().validate(await importDefaults());
+
+			assert.undefined(result.error);
+			assert.equal(result.value.plugins.requestQueue[key], 0);
+		});
+	}
+
 	it("#schemaRestrictions - plugins is required && is object", async ({ serviceProvider }) => {
 		const defaults = await importDefaults();
 		defaults.plugins = false;
@@ -263,6 +337,92 @@ describe<{
 
 		assert.equal(result.error?.message, '"plugins" is required');
 	});
+
+	it("#schemaRestrictions - plugins.concurrencyLimit is required && is object", async ({ serviceProvider }) => {
+		const defaults = await importDefaults();
+		defaults.plugins.concurrencyLimit = false;
+		let result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.concurrencyLimit" must be of type object');
+
+		delete defaults.plugins.concurrencyLimit;
+		result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.concurrencyLimit" is required');
+	});
+
+	for (const [key, minimum] of [
+		["limit", 0],
+		["limitPerIp", 0],
+	] as const) {
+		it(`#schemaRestrictions - plugins.concurrencyLimit.${key} is required && is integer && >= ${minimum}`, async ({
+			serviceProvider,
+		}) => {
+			const defaults = await importDefaults();
+			defaults.plugins.concurrencyLimit[key] = false;
+			let result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.concurrencyLimit.${key}" must be a number`);
+
+			defaults.plugins.concurrencyLimit[key] = 1.12;
+			result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.concurrencyLimit.${key}" must be an integer`);
+
+			defaults.plugins.concurrencyLimit[key] = minimum - 1;
+			result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(
+				result.error?.message,
+				`"plugins.concurrencyLimit.${key}" must be greater than or equal to ${minimum}`,
+			);
+
+			delete defaults.plugins.concurrencyLimit[key];
+			result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.concurrencyLimit.${key}" is required`);
+		});
+	}
+
+	it("#schemaRestrictions - plugins.requestQueue is required && is object", async ({ serviceProvider }) => {
+		const defaults = await importDefaults();
+		defaults.plugins.requestQueue = false;
+		let result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.requestQueue" must be of type object');
+
+		delete defaults.plugins.requestQueue;
+		result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.requestQueue" is required');
+	});
+
+	for (const key of ["concurrent", "queued"] as const) {
+		it(`#schemaRestrictions - plugins.requestQueue.${key} is required && is integer && >= 0`, async ({
+			serviceProvider,
+		}) => {
+			const defaults = await importDefaults();
+			defaults.plugins.requestQueue[key] = false;
+			let result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.requestQueue.${key}" must be a number`);
+
+			defaults.plugins.requestQueue[key] = 1.12;
+			result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.requestQueue.${key}" must be an integer`);
+
+			defaults.plugins.requestQueue[key] = -1;
+			result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.requestQueue.${key}" must be greater than or equal to 0`);
+
+			delete defaults.plugins.requestQueue[key];
+			result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.requestQueue.${key}" is required`);
+		});
+	}
 
 	it("#schemaRestrictions - plugins.pagination is required && is object", async ({ serviceProvider }) => {
 		const defaults = await importDefaults();
@@ -300,6 +460,31 @@ describe<{
 		result = serviceProvider.configSchema().validate(defaults);
 
 		assert.equal(result.error?.message, '"plugins.pagination.limit" is required');
+	});
+
+	it("#schemaRestrictions - plugins.pagination.maxBytes is required && is integer && >= 1", async ({
+		serviceProvider,
+	}) => {
+		const defaults = await importDefaults();
+		defaults.plugins.pagination.maxBytes = false;
+		let result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.pagination.maxBytes" must be a number');
+
+		defaults.plugins.pagination.maxBytes = 1.12;
+		result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.pagination.maxBytes" must be an integer');
+
+		defaults.plugins.pagination.maxBytes = 0;
+		result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.pagination.maxBytes" must be greater than or equal to 1');
+
+		delete defaults.plugins.pagination.maxBytes;
+		result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.pagination.maxBytes" is required');
 	});
 
 	it("#schemaRestrictions - plugins.rateLimit is required && is object", async ({ serviceProvider }) => {
@@ -439,6 +624,83 @@ describe<{
 		result = serviceProvider.configSchema().validate(defaults);
 
 		assert.equal(result.error?.message, '"plugins.socketTimeout" is required');
+	});
+
+	it("#schemaRestrictions - plugins.transactionRateLimit is required && is object", async ({ serviceProvider }) => {
+		const defaults = await importDefaults();
+		defaults.plugins.transactionRateLimit = false;
+		let result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.transactionRateLimit" must be of type object');
+
+		delete defaults.plugins.transactionRateLimit;
+		result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.transactionRateLimit" is required');
+	});
+
+	for (const [key, minimum] of [
+		["duration", 1],
+		["points", 0],
+	] as const) {
+		it(`#schemaRestrictions - plugins.transactionRateLimit.${key} is required && is integer && >= ${minimum}`, async ({
+			serviceProvider,
+		}) => {
+			const defaults = await importDefaults();
+			defaults.plugins.transactionRateLimit[key] = false;
+			let result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.transactionRateLimit.${key}" must be a number`);
+
+			defaults.plugins.transactionRateLimit[key] = 1.12;
+			result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.transactionRateLimit.${key}" must be an integer`);
+
+			defaults.plugins.transactionRateLimit[key] = minimum - 1;
+			result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(
+				result.error?.message,
+				`"plugins.transactionRateLimit.${key}" must be greater than or equal to ${minimum}`,
+			);
+
+			delete defaults.plugins.transactionRateLimit[key];
+			result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.transactionRateLimit.${key}" is required`);
+		});
+	}
+
+	it("#schemaRestrictions - plugins.transactionRateLimit.duration is <= 2147483", async ({ serviceProvider }) => {
+		const defaults = await importDefaults();
+		defaults.plugins.transactionRateLimit.duration = 2_147_484;
+		let result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(
+			result.error?.message,
+			'"plugins.transactionRateLimit.duration" must be less than or equal to 2147483',
+		);
+
+		defaults.plugins.transactionRateLimit.duration = 2_147_483;
+		result = serviceProvider.configSchema().validate(defaults);
+
+		assert.undefined(result.error);
+	});
+
+	it("#schemaRestrictions - plugins.transactionRateLimit.enabled is required && is boolean", async ({
+		serviceProvider,
+	}) => {
+		const defaults = await importDefaults();
+		defaults.plugins.transactionRateLimit.enabled = 1;
+		let result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.transactionRateLimit.enabled" must be a boolean');
+
+		delete defaults.plugins.transactionRateLimit.enabled;
+		result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.transactionRateLimit.enabled" is required');
 	});
 
 	it("#schemaRestrictions - plugins.trustProxy is required && is boolean", async ({ serviceProvider }) => {

@@ -26,7 +26,7 @@ jobs:
         steps:
             - uses: actions/checkout@v7.0.1
               with:
-                  ref: ${{ github.head_ref }}
+                  ref: ${{ github.event.pull_request.head.sha }}
             - uses: actions/setup-node@v7.0.0
               with:
                   node-version: ${{ matrix.node-version }}
@@ -35,7 +35,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
 
             - name: Get pnpm store directory
               id: pnpm-cache
@@ -86,7 +86,7 @@ jobs:
         steps:
             - uses: actions/checkout@v7.0.1
               with:
-                  ref: ${{ github.head_ref }}
+                  ref: ${{ github.event.pull_request.head.sha }}
             - uses: actions/setup-node@v7.0.0
               with:
                   node-version: ${{ matrix.node-version }}
@@ -94,7 +94,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
@@ -172,7 +172,7 @@ jobs:
         steps:
             - uses: actions/checkout@v7.0.1
               with:
-                  ref: ${{ github.head_ref }}
+                  ref: ${{ github.event.pull_request.head.sha }}
             - uses: actions/setup-node@v7.0.0
               with:
                   node-version: ${{ matrix.node-version }}
@@ -180,7 +180,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
@@ -204,6 +204,9 @@ jobs:
             - name: Test api-http
               run: cd packages/api-http && pnpm run test:integration
 
+            - name: Test p2p-websocket
+              run: cd packages/p2p-websocket && pnpm run test:integration
+
     e2e-consensus:
         name: "E2E Consensus"
         if: true
@@ -224,7 +227,7 @@ jobs:
         steps:
             - uses: actions/checkout@v7.0.1
               with:
-                  ref: ${{ github.head_ref }}
+                  ref: ${{ github.event.pull_request.head.sha }}
             - uses: actions/setup-node@v7.0.0
               with:
                   node-version: ${{ matrix.node-version }}
@@ -232,7 +235,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
@@ -310,7 +313,7 @@ jobs:
         steps:
             - uses: actions/checkout@v7.0.1
               with:
-                  ref: ${{ github.head_ref }}
+                  ref: ${{ github.event.pull_request.head.sha }}
             - uses: actions/setup-node@v7.0.0
               with:
                   node-version: ${{ matrix.node-version }}
@@ -318,7 +321,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
@@ -369,7 +372,7 @@ jobs:
         steps:
             - uses: actions/checkout@v7.0.1
               with:
-                  ref: ${{ github.head_ref }}
+                  ref: ${{ github.event.pull_request.head.sha }}
             - uses: actions/setup-node@v7.0.0
               with:
                   node-version: ${{ matrix.node-version }}
@@ -377,7 +380,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
@@ -449,7 +452,7 @@ jobs:
         steps:
             - uses: actions/checkout@v7.0.1
               with:
-                  ref: ${{ github.head_ref }}
+                  ref: ${{ github.event.pull_request.head.sha }}
             - uses: actions/setup-node@v7.0.0
               with:
                   node-version: ${{ matrix.node-version }}
@@ -457,7 +460,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
@@ -535,7 +538,7 @@ jobs:
         steps:
             - uses: actions/checkout@v7.0.1
               with:
-                  ref: ${{ github.head_ref }}
+                  ref: ${{ github.event.pull_request.head.sha }}
             - uses: actions/setup-node@v7.0.0
               with:
                   node-version: ${{ matrix.node-version }}
@@ -543,7 +546,7 @@ jobs:
               uses: pnpm/action-setup@v6.0.10
               with:
                   run_install: false
-                  version: latest
+                  version: 12.24.0
             - name: Get pnpm store directory
               id: pnpm-cache
               run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT

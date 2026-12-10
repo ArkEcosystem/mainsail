@@ -124,7 +124,16 @@
 			"path": "../networking-ntp"
 		},
 		{
-			"path": "../p2p"
+			"path": "../p2p-api-nodes"
+		},
+		{
+			"path": "../p2p-service"
+		},
+		{
+			"path": "../p2p-statistic"
+		},
+		{
+			"path": "../p2p-websocket"
 		},
 		{
 			"path": "../processor"

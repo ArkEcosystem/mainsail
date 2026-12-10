@@ -114,7 +114,7 @@ export class NodeController extends Controller {
 
 	private buildPortMapping(plugins: Record<string, Models.Plugin>) {
 		const result = {};
-		const keys = ["@mainsail/p2p", "@mainsail/api-http", "@mainsail/api-database", "@mainsail/webhooks"];
+		const keys = ["@mainsail/p2p-websocket", "@mainsail/api-http", "@mainsail/api-database", "@mainsail/webhooks"];
 
 		for (const key of keys) {
 			if (plugins[key] && plugins[key].configuration.enabled) {

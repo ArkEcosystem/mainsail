@@ -30,15 +30,28 @@ export class ServiceProvider extends AbstractServiceProvider<Server> {
 
 	protected getPlugins(): Plugin<unknown>[] {
 		const config = this.config().getRequired<{
+			concurrencyLimit: {
+				limit: number;
+				limitPerIp: number;
+			};
 			trustProxy: boolean;
 			whitelist: string[];
 			socketTimeout: number;
+			requestQueue: {
+				concurrent: number;
+				queued: number;
+			};
 			rateLimit: {
 				blacklist: string[];
 				duration: number;
 				enabled: boolean;
 				points: number;
 				whitelist: string[];
+			};
+			transactionRateLimit: {
+				duration: number;
+				enabled: boolean;
+				points: number;
 			};
 		}>("plugins");
 
@@ -58,6 +71,33 @@ export class ServiceProvider extends AbstractServiceProvider<Server> {
 				},
 				plugin: Plugins.rateLimit,
 			},
+			{
+				options: {
+					...config.transactionRateLimit,
+					enabled: config.rateLimit.enabled && config.transactionRateLimit.enabled,
+					headerPrefix: "X-TransactionRateLimit",
+					message: "Too many transactions",
+					trustProxy: config.trustProxy,
+					whitelist: config.rateLimit.whitelist,
+				},
+				plugin: Plugins.costRateLimit,
+			},
+			{
+				options: {
+					limit: config.concurrencyLimit.limitPerIp,
+					trustProxy: config.trustProxy,
+					whitelist: config.rateLimit.whitelist,
+				},
+				plugin: Plugins.concurrencyLimitPerIp,
+			},
+			{
+				options: { limit: config.concurrencyLimit.limit },
+				plugin: Plugins.concurrencyLimit,
+			},
+			{
+				options: config.requestQueue,
+				plugin: Plugins.requestQueue,
+			},
 			{ plugin: Plugins.pagination },
 		] as unknown as Plugin<unknown>[];
 	}
@@ -66,8 +106,13 @@ export class ServiceProvider extends AbstractServiceProvider<Server> {
 		return super.configSchema().concat(
 			Joi.object({
 				plugins: Joi.object({
+					concurrencyLimit: Joi.object({
+						limit: Joi.number().integer().min(0).required(),
+						limitPerIp: Joi.number().integer().min(0).required(),
+					}).required(),
 					pagination: Joi.object({
 						limit: Joi.number().integer().min(0).required(),
+						maxBytes: Joi.number().integer().min(1).required(),
 					}).required(),
 					rateLimit: Joi.object({
 						blacklist: Joi.array().items(Joi.string()).required(),
@@ -76,7 +121,16 @@ export class ServiceProvider extends AbstractServiceProvider<Server> {
 						points: Joi.number().integer().min(0).required(),
 						whitelist: Joi.array().items(Joi.string()).required(),
 					}).required(),
+					requestQueue: Joi.object({
+						concurrent: Joi.number().integer().min(0).required(),
+						queued: Joi.number().integer().min(0).required(),
+					}).required(),
 					socketTimeout: Joi.number().integer().min(0).required(),
+					transactionRateLimit: Joi.object({
+						duration: Joi.number().integer().min(1).max(2_147_483).required(),
+						enabled: Joi.bool().required(),
+						points: Joi.number().integer().min(0).required(),
+					}).required(),
 					trustProxy: Joi.bool().required(),
 					whitelist: Joi.array().items(Joi.string()).required(),
 				}).required(),

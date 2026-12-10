@@ -27,9 +27,9 @@
 		"@mainsail/exceptions": "workspace:*",
 		"@mainsail/kernel": "workspace:*",
 		"@mainsail/utils": "workspace:*",
-		"joi": "18.2.5",
-		"lru-cache": "11.5.2",
-		"viem": "2.55.19"
+		"joi": "18.3.2",
+		"lru-cache": "11.5.4",
+		"viem": "2.58.8"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",

@@ -1,0 +1,70 @@
+import type { Contracts } from "@mainsail/contracts";
+
+import { Identifiers, Units } from "@mainsail/constants";
+import { inject, injectable } from "@mainsail/container";
+import { pluralize } from "@mainsail/utils";
+
+import { Codecs } from "../codecs/index.js";
+import { constants } from "../constants.js";
+import { Schemas } from "../schemas/index.js";
+
+type Request = ReturnType<typeof Codecs.getBlocks.request.deserialize>;
+type Response = ReturnType<typeof Codecs.getBlocks.response.deserialize>;
+
+export const GetBlocks: Contracts.P2PWebSocket.RouteDefinition<Request, Response> = {
+	codec: Codecs.getBlocks,
+	maxConcurrentRequests: 1,
+	maxPayload: { request: Units.KILOBYTE, response: 3 * Units.MEGABYTE },
+	// A batch that cannot go out at once is better retried from another peer than queued behind the rest.
+	maxQueuedRequests: 0,
+	path: "getBlocks",
+	schema: Schemas.getBlocks,
+};
+
+// The block data a response to a request for `limit` blocks may hold, so that its fully serialized frame
+// fits what the caller accepts for this route: the route's response limit less the per-block protobuf
+// framing, for the worst case of `limit` blocks, and the fixed envelope reserve. The block downloader
+// judges a short response against the same number.
+export const getBlocksBudget = (limit: number): number =>
+	GetBlocks.maxPayload.response - constants.RESPONSE_ENVELOPE_RESERVE - limit * constants.PROTO_BLOCK_OVERHEAD;
+
+@injectable()
+export class GetBlocksRoute implements Contracts.P2PWebSocket.Route<Request, Response> {
+	@inject(Identifiers.Services.Log.Service)
+	private readonly logger!: Contracts.Kernel.Logger;
+
+	@inject(Identifiers.State.Store)
+	private readonly stateStore!: Contracts.State.Store;
+
+	@inject(Identifiers.Database.Service)
+	private readonly database!: Contracts.Database.DatabaseService;
+
+	public readonly path = GetBlocks.path;
+	public readonly codec = GetBlocks.codec;
+	public readonly maxPayload = GetBlocks.maxPayload;
+	public readonly maxConcurrentRequests = GetBlocks.maxConcurrentRequests;
+	public readonly maxQueuedRequests = GetBlocks.maxQueuedRequests;
+	public readonly schema = GetBlocks.schema;
+
+	public async handle(connection: Contracts.P2PWebSocket.Connection, data: Request): Promise<Response> {
+		// The schema of the route bounds the limit, which keeps a request from draining the database or the budget.
+		const { fromBlockNumber, limit } = data;
+
+		if (fromBlockNumber > this.stateStore.getBlockNumber()) {
+			return { blocks: [] };
+		}
+
+		const blocks = await this.database.findCommitBuffers(
+			fromBlockNumber,
+			fromBlockNumber + limit - 1,
+			getBlocksBudget(limit),
+		);
+
+		this.logger.debug(
+			`${connection.remoteAddress} has downloaded ${pluralize("block", blocks.length, true)} from block number ${fromBlockNumber.toLocaleString()}`,
+			"p2p",
+		);
+
+		return { blocks };
+	}
+}

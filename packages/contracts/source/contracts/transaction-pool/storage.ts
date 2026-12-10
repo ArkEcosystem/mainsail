@@ -1,7 +1,8 @@
 export type StoredTransaction = {
 	blockNumber: number;
 	hash: string;
-	senderPublicKey: string;
+	nonce: bigint;
+	senderAddress: string;
 	serialized: Buffer;
 };
 
@@ -9,7 +10,8 @@ export interface Storage {
 	addTransaction(storedTransaction: StoredTransaction): void;
 	hasTransaction(hash: string): boolean;
 	getAllTransactions(): Iterable<StoredTransaction>;
-	getOldTransactions(blockNumber: number, limit?: number): Iterable<StoredTransaction>;
+	getOldTransactions(blockNumber: number): Iterable<StoredTransaction>;
 	removeTransaction(hash: string): void;
+	removeTransactions(hashes: string[]): void;
 	flush(): void;
 }

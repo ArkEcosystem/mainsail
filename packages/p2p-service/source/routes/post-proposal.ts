@@ -1,0 +1,55 @@
+import type { Contracts } from "@mainsail/contracts";
+
+import { Enums, Identifiers, Units } from "@mainsail/constants";
+import { inject, injectable } from "@mainsail/container";
+import { ensureError } from "@mainsail/utils";
+
+import { Codecs } from "../codecs/index.js";
+import { Schemas } from "../schemas/index.js";
+
+type Request = ReturnType<typeof Codecs.postProposal.request.deserialize>;
+type Response = ReturnType<typeof Codecs.postProposal.response.deserialize>;
+
+export const PostProposal: Contracts.P2PWebSocket.RouteDefinition<Request, Response> = {
+	codec: Codecs.postProposal,
+	// One proposal per round; a second one in flight covers the round changing while the peer is slow.
+	maxConcurrentRequests: 2,
+	maxPayload: { request: 3 * Units.MEGABYTE, response: Units.KILOBYTE },
+	maxQueuedRequests: 2,
+	path: "postProposal",
+	schema: Schemas.postProposal,
+};
+
+// A proposal that cannot be read or fails the checks of the consensus costs its sender a ban: an
+// honest peer forwards only what it accepted itself.
+@injectable()
+export class PostProposalRoute implements Contracts.P2PWebSocket.Route<Request, Response> {
+	@inject(Identifiers.Consensus.Processor.Proposal)
+	private readonly proposalProcessor!: Contracts.Consensus.ProposalProcessor;
+
+	@inject(Identifiers.Cryptography.Proposal.Factory)
+	private readonly factory!: Contracts.Crypto.ProposalFactory;
+
+	@inject(Identifiers.P2P.Peer.Disposer)
+	private readonly peerDisposer!: Contracts.P2PService.PeerDisposer;
+
+	public readonly path = PostProposal.path;
+	public readonly codec = PostProposal.codec;
+	public readonly maxPayload = PostProposal.maxPayload;
+	public readonly maxConcurrentRequests = PostProposal.maxConcurrentRequests;
+	public readonly maxQueuedRequests = PostProposal.maxQueuedRequests;
+	public readonly schema = PostProposal.schema;
+
+	public async handle(connection: Contracts.P2PWebSocket.Connection, data: Request): Promise<Response> {
+		try {
+			const proposal = await this.factory.makeProposalFromBytes(data.proposal);
+			if ((await this.proposalProcessor.process(proposal)) === Enums.Consensus.ProcessorResult.Invalid) {
+				throw new Error("Invalid proposal");
+			}
+		} catch (rawError) {
+			this.peerDisposer.banPeer(connection.remoteAddress, ensureError(rawError));
+		}
+
+		return {};
+	}
+}

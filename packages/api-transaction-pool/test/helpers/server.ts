@@ -18,9 +18,12 @@ export const poolConfiguration = {
 // A factory instead of a shared constant so tests can mutate their copy freely.
 export const makeConfiguration = () => ({
 	plugins: {
-		pagination: { limit: 100 },
+		concurrencyLimit: { limit: 16, limitPerIp: 4 },
+		pagination: { limit: 100, maxBytes: 1_000_000 },
 		rateLimit: { blacklist: [], duration: 60, enabled: false, points: 150, whitelist: [] },
+		requestQueue: { concurrent: 4, queued: 64 },
 		socketTimeout: 5000,
+		transactionRateLimit: { duration: 60, enabled: true, points: 600 },
 		trustProxy: false,
 		whitelist: ["*"],
 	},

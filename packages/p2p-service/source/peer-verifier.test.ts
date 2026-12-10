@@ -1,0 +1,228 @@
+import { Identifiers } from "@mainsail/constants";
+import { Application } from "@mainsail/kernel";
+import { describe } from "@mainsail/test-runner";
+
+import { PeerVerifier } from "./peer-verifier.js";
+
+const status = {
+	config: { network: { nethash: "nethash" }, plugins: { "@mainsail/api-http": { port: 4003 } } },
+	state: { blockNumber: 1 },
+};
+
+describe<{
+	peerVerifier: PeerVerifier;
+	communicator: any;
+	peerDisposer: any;
+	peer: any;
+	stateStore: any;
+	database: any;
+	commitFactory: any;
+	logged: string[];
+}>("PeerVerifier", ({ it, assert, beforeEach, spy }) => {
+	// The chain as we have it: the last block in the state, the ones before it in the database.
+	const chain = [1, 2, 3, 4, 5].map((number) => ({ hash: `hash-${number}`, number }));
+	const bytesOf = (block: { number: number }) => Buffer.from(`commit-${block.number}`);
+
+	beforeEach((context) => {
+		context.peer = { ip: "1.1.1.1" };
+		context.logged = [];
+		context.stateStore = { getLastBlock: () => chain[4] };
+		context.database = { getBlock: async (number: number) => chain[number - 1] };
+		// A commit holds the block its bytes were made of.
+		context.commitFactory = {
+			fromBytes: async (bytes: Buffer) => ({ block: chain.find((block) => bytesOf(block).equals(bytes)) }),
+		};
+		context.communicator = { getBlocks: async () => ({ blocks: [] }), getStatus: async () => status };
+		context.peerDisposer = { banPeer: () => {} };
+
+		const app = new Application();
+		app.bind(Identifiers.P2P.Peer.Communicator).toConstantValue(context.communicator);
+		app.bind(Identifiers.P2P.Peer.Disposer).toConstantValue(context.peerDisposer);
+		app.bind(Identifiers.Cryptography.Configuration).toConstantValue({
+			getNetwork: () => ({ nethash: "nethash" }),
+		});
+		app.bind(Identifiers.State.Store).toConstantValue(context.stateStore);
+		app.bind(Identifiers.Database.Service).toConstantValue(context.database);
+		app.bind(Identifiers.Cryptography.Commit.Factory).toConstantValue(context.commitFactory);
+		app.bind(Identifiers.P2P.Logger).toConstantValue({
+			debugExtra: (message: string) => context.logged.push(message),
+		});
+
+		context.peerVerifier = app.resolve(PeerVerifier);
+	});
+
+	it("should fail and hand the error to the disposer when the status request fails", async ({
+		peerVerifier,
+		communicator,
+		peerDisposer,
+		peer,
+	}) => {
+		const error = new Error("boom");
+		communicator.getStatus = async () => {
+			throw error;
+		};
+		const banPeer = spy(peerDisposer, "banPeer");
+
+		assert.false(await peerVerifier.verify(peer));
+
+		banPeer.calledWith("1.1.1.1", error);
+	});
+
+	it("should fail a peer on another network", async ({ peerVerifier, communicator, peerDisposer, peer }) => {
+		communicator.getStatus = async () => ({
+			...status,
+			config: { ...status.config, network: { nethash: "other" } },
+		});
+		const banPeer = spy(peerDisposer, "banPeer");
+
+		assert.false(await peerVerifier.verify(peer));
+
+		assert.equal(banPeer.getCallArgs(0)[1].message, "Invalid nethash");
+	});
+
+	it("should say why a peer failed", async ({ peerVerifier, communicator, peer, logged }) => {
+		communicator.getStatus = async () => {
+			throw new Error("boom");
+		};
+
+		await peerVerifier.verify(peer);
+
+		assert.equal(logged, ["Peer 1.1.1.1 verification failed: boom"]);
+	});
+
+	it("should pass a peer at our height that has our last block, and take over its plugins", async ({
+		peerVerifier,
+		communicator,
+		peerDisposer,
+		peer,
+	}) => {
+		communicator.getStatus = async () => ({ ...status, state: { blockNumber: 5 } });
+		communicator.getBlocks = async () => ({ blocks: [bytesOf(chain[4])] });
+		const getBlocks = spy(communicator, "getBlocks");
+		const banPeer = spy(peerDisposer, "banPeer");
+
+		assert.true(await peerVerifier.verify(peer));
+
+		getBlocks.calledWith(peer, { fromBlockNumber: 5, limit: 1 });
+		assert.equal(peer.plugins, status.config.plugins);
+		banPeer.neverCalled();
+	});
+
+	it("should ask a peer that is ahead of us for our last block", async ({ peerVerifier, communicator, peer }) => {
+		communicator.getStatus = async () => ({ ...status, state: { blockNumber: 9 } });
+		communicator.getBlocks = async () => ({ blocks: [bytesOf(chain[4])] });
+		const getBlocks = spy(communicator, "getBlocks");
+
+		assert.true(await peerVerifier.verify(peer));
+
+		getBlocks.calledWith(peer, { fromBlockNumber: 5, limit: 1 });
+	});
+
+	it("should ask a peer that is behind us for its last block and compare it with ours from the database", async ({
+		peerVerifier,
+		communicator,
+		database,
+		peer,
+	}) => {
+		communicator.getStatus = async () => ({ ...status, state: { blockNumber: 3 } });
+		communicator.getBlocks = async () => ({ blocks: [bytesOf(chain[2])] });
+		const getBlocks = spy(communicator, "getBlocks");
+		const getBlock = spy(database, "getBlock");
+
+		assert.true(await peerVerifier.verify(peer));
+
+		getBlocks.calledWith(peer, { fromBlockNumber: 3, limit: 1 });
+		getBlock.calledWith(3);
+	});
+
+	it("should fail a peer that does not answer with exactly the one block", async ({
+		peerVerifier,
+		communicator,
+		peerDisposer,
+		peer,
+	}) => {
+		const banPeer = spy(peerDisposer, "banPeer");
+		communicator.getStatus = async () => ({ ...status, state: { blockNumber: 5 } });
+
+		communicator.getBlocks = async () => ({ blocks: [] });
+		assert.false(await peerVerifier.verify(peer));
+
+		communicator.getBlocks = async () => ({ blocks: [bytesOf(chain[4]), bytesOf(chain[4])] });
+		assert.false(await peerVerifier.verify(peer));
+
+		assert.equal(banPeer.getCallArgs(0)[1].message, "Failed to get blocks from peer");
+		assert.equal(banPeer.getCallArgs(1)[1].message, "Failed to get blocks from peer");
+		assert.undefined(peer.plugins);
+	});
+
+	it("should fail a peer that answers with another block than the one asked for", async ({
+		peerVerifier,
+		communicator,
+		peerDisposer,
+		peer,
+	}) => {
+		const banPeer = spy(peerDisposer, "banPeer");
+		communicator.getStatus = async () => ({ ...status, state: { blockNumber: 5 } });
+		communicator.getBlocks = async () => ({ blocks: [bytesOf(chain[3])] });
+
+		assert.false(await peerVerifier.verify(peer));
+
+		assert.equal(banPeer.getCallArgs(0)[1].message, "Received block does not match the requested block number");
+	});
+
+	it("should fail a peer on a different chain", async ({
+		peerVerifier,
+		communicator,
+		commitFactory,
+		peerDisposer,
+		peer,
+	}) => {
+		const banPeer = spy(peerDisposer, "banPeer");
+		communicator.getStatus = async () => ({ ...status, state: { blockNumber: 5 } });
+		communicator.getBlocks = async () => ({ blocks: [bytesOf(chain[4])] });
+		commitFactory.fromBytes = async () => ({ block: { hash: "another-hash", number: 5 } });
+
+		assert.false(await peerVerifier.verify(peer));
+
+		assert.equal(
+			banPeer.getCallArgs(0)[1].message,
+			"Received block does not match the requested hash. Peer is on a different chain.",
+		);
+	});
+
+	it("should fail a peer whose block cannot be read", async ({
+		peerVerifier,
+		communicator,
+		commitFactory,
+		peerDisposer,
+		peer,
+	}) => {
+		const banPeer = spy(peerDisposer, "banPeer");
+		communicator.getStatus = async () => ({ ...status, state: { blockNumber: 5 } });
+		communicator.getBlocks = async () => ({ blocks: [Buffer.from("garbage")] });
+		commitFactory.fromBytes = async () => {
+			throw new Error("Invalid commit");
+		};
+
+		assert.false(await peerVerifier.verify(peer));
+
+		assert.equal(banPeer.getCallArgs(0)[1].message, "Invalid commit");
+	});
+
+	it("should fail a peer when we do not have the block to compare with", async ({
+		peerVerifier,
+		communicator,
+		database,
+		peerDisposer,
+		peer,
+	}) => {
+		const banPeer = spy(peerDisposer, "banPeer");
+		communicator.getStatus = async () => ({ ...status, state: { blockNumber: 3 } });
+		communicator.getBlocks = async () => ({ blocks: [bytesOf(chain[2])] });
+		database.getBlock = async () => undefined;
+
+		assert.false(await peerVerifier.verify(peer));
+
+		banPeer.calledOnce();
+	});
+});

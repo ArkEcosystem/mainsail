@@ -1,0 +1,43 @@
+import type { Contracts } from "@mainsail/contracts";
+
+import { Identifiers } from "@mainsail/constants";
+import { inject, injectable, postConstruct } from "@mainsail/container";
+
+@injectable()
+export class Header implements Contracts.P2PService.Header {
+	@inject(Identifiers.Consensus.Service)
+	private readonly consensus!: Contracts.Consensus.Service;
+
+	@inject(Identifiers.Consensus.RoundStateRepository)
+	private readonly roundStateRepository!: Contracts.Consensus.RoundStateRepository;
+
+	public blockNumber!: number;
+	public round!: number;
+	public step!: Contracts.Consensus.Step;
+	public validatorsSignedPrecommit!: readonly boolean[];
+	public validatorsSignedPrevote!: readonly boolean[];
+	public proposal?: Contracts.Crypto.Proposal;
+
+	@postConstruct()
+	public init(): void {
+		this.blockNumber = this.consensus.getBlockNumber();
+		this.round = this.consensus.getRound();
+		this.step = this.consensus.getStep();
+
+		const roundState = this.roundStateRepository.getRoundState(this.blockNumber, this.round);
+		this.validatorsSignedPrecommit = roundState.getValidatorsSignedPrecommit();
+		this.validatorsSignedPrevote = roundState.getValidatorsSignedPrevote();
+		this.proposal = roundState.getProposal();
+	}
+
+	public toData(): Contracts.P2PService.HeaderData {
+		return {
+			blockNumber: this.blockNumber,
+			proposedBlockHash: this.proposal ? this.proposal.blockHeader.hash : undefined,
+			round: this.round,
+			step: this.step,
+			validatorsSignedPrecommit: this.validatorsSignedPrecommit,
+			validatorsSignedPrevote: this.validatorsSignedPrevote,
+		};
+	}
+}

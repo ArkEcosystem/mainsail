@@ -2,8 +2,8 @@
 	"name": "snapshot-checks",
 	"type": "module",
 	"dependencies": {
-		"express": "5.2.1",
-		"got": "15.1.0"
+		"express": "5.3.0",
+		"got": "16.2.0"
 	},
 	"engines": {
 		"node": ">=20"
