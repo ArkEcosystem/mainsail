@@ -41,6 +41,8 @@ export class PeerVerifier implements Contracts.P2PService.PeerVerifier {
 
 			await this.#verifyHighestCommonBlock(peer, status.state);
 
+			await this.#verifyServer(peer);
+
 			await this.#verifyTransactionPool(peer);
 
 			peer.plugins = status.config.plugins;
@@ -95,13 +97,32 @@ export class PeerVerifier implements Contracts.P2PService.PeerVerifier {
 		}
 	}
 
+	async #verifyServer(peer: Contracts.P2PService.Peer): Promise<void> {
+		try {
+			await http.get(`http://${peer.ip}:${peer.port}`, {
+				maxContentLength: constants.PORT_CHECK_MAX_RESPONSE_BYTES,
+				signal: AbortSignal.timeout(constants.PORT_CHECK_TIMEOUT),
+			});
+		} catch (rawError) {
+			const error = ensureError(rawError);
+
+			if (error instanceof HttpError && error.response.statusCode === 426) {
+				return;
+			}
+
+			throw new Error(`P2P server is not reachable: ${error.message}`);
+		}
+
+		throw new Error("P2P server is not reachable: the port does not ask for a WebSocket upgrade");
+	}
+
 	async #verifyTransactionPool(peer: Contracts.P2PService.Peer): Promise<void> {
 		const port = this.configuration.getRequired<number>("transactionPoolPort");
 
 		try {
 			await http.get(`http://${peer.ip}:${port}/api/configuration`, {
-				maxContentLength: constants.TRANSACTION_POOL_MAX_RESPONSE_BYTES,
-				signal: AbortSignal.timeout(constants.TRANSACTION_POOL_REQUEST_TIMEOUT),
+				maxContentLength: constants.PORT_CHECK_MAX_RESPONSE_BYTES,
+				signal: AbortSignal.timeout(constants.PORT_CHECK_TIMEOUT),
 			});
 		} catch (rawError) {
 			const error = ensureError(rawError);

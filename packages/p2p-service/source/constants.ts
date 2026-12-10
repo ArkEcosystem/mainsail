@@ -55,6 +55,11 @@ export const constants = {
 	// often than this.
 	MIN_PEERS_CHECK_INTERVAL: 60_000,
 
+	// The checks that a peer's p2p server and its transaction pool API answer, made before the peer is
+	// accepted: the longest one request may take and the most its answer may hold.
+	PORT_CHECK_MAX_RESPONSE_BYTES: 16 * 1024,
+	PORT_CHECK_TIMEOUT: 5000,
+
 	// Per-block framing cost of one protobuf `repeated bytes` entry: 1 tag byte + up to a 4-byte length
 	// varint. The get-blocks route adds this per block when budgeting the response against the route's
 	// response limit.
@@ -62,9 +67,4 @@ export const constants = {
 	// Reserve for the fixed per-response framing (frame header + protobuf `headers` field); generous for
 	// what the frame takes.
 	RESPONSE_ENVELOPE_RESERVE: 512,
-
-	// The check that a peer's transaction pool API answers, made before the peer is accepted: the longest
-	// the request may take and the most its answer may hold.
-	TRANSACTION_POOL_MAX_RESPONSE_BYTES: 16 * 1024,
-	TRANSACTION_POOL_REQUEST_TIMEOUT: 5000,
 };
