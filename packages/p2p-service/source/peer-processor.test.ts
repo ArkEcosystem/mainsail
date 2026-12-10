@@ -42,9 +42,14 @@ const makeRepository = (): any => {
 // The hook does not return the verification promise; a macrotask lets the whole flow settle.
 const settle = async (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-const connect = async (websocketService: any, ip: string): Promise<any> => {
+const connect = async (
+	websocketService: any,
+	ip: string,
+	direction: Enums.P2P.Direction = Enums.P2P.Direction.Outbound,
+): Promise<any> => {
 	const connection: any = {
 		close: async () => {},
+		direction,
 		onClose: (listener: (reason: string, error?: Error) => void) => (connection.fireClose = listener),
 		remoteAddress: ip,
 		remoteVersion: "0.0.1",
@@ -439,5 +444,45 @@ describe<{
 		disposePeer.neverCalled();
 		assert.equal(banPeer.getCallArgs(0)[0], ip);
 		assert.equal(banPeer.getCallArgs(0)[1].message, "Connection closed: payloadTooLarge (too big)");
+	});
+
+	it("#onConnection - should ban an inbound peer that fails the verification", async ({
+		websocketService,
+		peerVerifier,
+		peerDisposer,
+	}) => {
+		const banPeer = spy(peerDisposer, "banPeer");
+		peerVerifier.verify = async () => false;
+
+		await connect(websocketService, ip, Enums.P2P.Direction.Inbound);
+
+		banPeer.calledOnce();
+		assert.equal(banPeer.getCallArgs(0)[0], ip);
+		assert.equal(banPeer.getCallArgs(0)[1].message, "Inbound peer failed the verification");
+	});
+
+	it("#onConnection - should not ban a peer we dialed that fails the verification", async ({
+		websocketService,
+		peerVerifier,
+		peerDisposer,
+	}) => {
+		const banPeer = spy(peerDisposer, "banPeer");
+		peerVerifier.verify = async () => false;
+
+		await connect(websocketService, ip, Enums.P2P.Direction.Outbound);
+
+		banPeer.neverCalled();
+	});
+
+	it("#onConnection - should not ban an inbound peer whose connection closes after it was verified", async ({
+		websocketService,
+		peerDisposer,
+	}) => {
+		const banPeer = spy(peerDisposer, "banPeer");
+
+		const connection = await connect(websocketService, ip, Enums.P2P.Direction.Inbound);
+		connection.fireClose(Enums.P2P.CloseReason.RequestTimeout);
+
+		banPeer.neverCalled();
 	});
 });

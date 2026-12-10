@@ -22,6 +22,9 @@ export class Listener implements Contracts.P2PWebSocket.Listener {
 	@inject(Identifiers.P2P.WebSocket.Connection.Repository)
 	private readonly repository!: Contracts.P2PWebSocket.ConnectionRepository;
 
+	@inject(Identifiers.P2P.WebSocket.BanList)
+	private readonly banList!: Contracts.P2PWebSocket.BanList;
+
 	@multiInject(Identifiers.P2P.WebSocket.Connection.Verifiers)
 	private readonly verifiers!: Contracts.P2PWebSocket.ConnectionVerifier[];
 
@@ -136,7 +139,11 @@ export class Listener implements Contracts.P2PWebSocket.Listener {
 		try {
 			await connection.open();
 		} catch {
-			return; // Already terminated with its reason, which the connection logged on close.
+			// Already terminated with its reason, which the connection logged on close.
+			this.logger.debug(`Banning ${connection.remoteAddress}, because its handshake failed`, "p2p");
+			this.banList.ban(connection.remoteAddress);
+
+			return;
 		}
 
 		this.logger.debug(`Accepted inbound connection from ${connection.remoteAddress}`, "p2p");

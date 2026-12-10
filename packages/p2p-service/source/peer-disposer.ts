@@ -1,16 +1,11 @@
 import type { Contracts } from "@mainsail/contracts";
 
 import { Enums, Events, Identifiers } from "@mainsail/constants";
-import { inject, injectable, tagged } from "@mainsail/container";
+import { inject, injectable } from "@mainsail/container";
 import { ConnectionError } from "@mainsail/exceptions";
-import dayjs from "dayjs";
 
 @injectable()
 export class PeerDisposer implements Contracts.P2PService.PeerDisposer {
-	@inject(Identifiers.ServiceProvider.Configuration)
-	@tagged("plugin", "p2p-service")
-	private readonly configuration!: Contracts.Kernel.PluginConfiguration;
-
 	@inject(Identifiers.P2P.WebSocket.Service)
 	private readonly websocketService!: Contracts.P2PWebSocket.Service;
 
@@ -47,25 +42,19 @@ export class PeerDisposer implements Contracts.P2PService.PeerDisposer {
 
 		this.logger.debug(`Banning peer ${ip}, because: ${error.message}`, "p2p");
 
-		const timeout = this.configuration.getRequired<number>("peerBanTime");
-		const until = dayjs().add(timeout, "minute").valueOf();
 		const hasPeer = this.repository.hasPeer(ip);
 
-		if (timeout > 0) {
-			this.websocketService.ban(ip, until);
-		} else {
-			this.websocketService.terminate(ip);
-		}
+		this.websocketService.ban(ip);
 
 		// Announced before the peer leaves the lists, so that the ban of an active peer comes before its
 		// removal. A ban is by address: it may hit a peer in any list, or an address we keep no peer for,
 		// which is then described by a fresh one. Without a ban time the peer is turned out all the same
-		// and that is announced too, as a ban that ends now; such an address is on no ban list that would
-		// stop a second failure from being announced, so it is announced only while we still hold its peer.
-		if (timeout > 0 || hasPeer) {
+		// and that is announced too; such an address is on no ban list that would stop a second failure
+		// from being announced, so it is announced only while we still hold its peer.
+		if (this.websocketService.isBanned(ip) || hasPeer) {
 			const peer = this.repository.getPeer(ip);
 
-			void this.events.dispatch(Events.PeerEvent.Banned, { peer: peer.toData(), reason: error.message, until });
+			void this.events.dispatch(Events.PeerEvent.Banned, { peer: peer.toData(), reason: error.message });
 		}
 
 		// Banned addresses are forgotten entirely, the loop must not dial them.

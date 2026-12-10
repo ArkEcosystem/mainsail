@@ -71,6 +71,30 @@ describe("Transport: connecting", ({ it, assert, beforeAll, afterAll, afterEach,
 		assert.equal(node.repository.all().length, 3);
 	});
 
+	it("should refuse the address of a socket that sent no hello, until its ban is over", async () => {
+		override({ HANDSHAKE_TIMEOUT: 100 });
+		const node = await startNode({ server: { banTime: 0.01 } });
+
+		const silent = await Client.connect(node.port);
+		assert.true(await silent.waitClose());
+
+		const back = await Client.connect(node.port, silent.source);
+		await back.handshake();
+		await back.waitClose();
+		assert.equal(back.rejection(), Enums.P2P.CloseReason.Banned);
+		assert.true(node.service.isBanned(silent.source));
+
+		await sleep(700);
+		const peer = await connectPeer(node, silent.source);
+		assert.equal(node.repository.get(silent.source)?.state, Enums.P2P.ConnectionState.Open);
+
+		// A connection that got through its hello costs the address nothing when it closes.
+		peer.destroy();
+		await until(() => !node.repository.has(silent.source));
+		await connectPeer(node, silent.source);
+		assert.equal(node.repository.get(silent.source)?.state, Enums.P2P.ConnectionState.Open);
+	});
+
 	it("should refuse a dialer that speaks another version of the protocol", async () => {
 		const node = await startNode();
 		const client = await Client.connect(node.port);

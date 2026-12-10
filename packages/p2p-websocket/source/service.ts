@@ -101,8 +101,8 @@ export class Service implements Contracts.P2PWebSocket.Service {
 
 	// Bans
 
-	public ban(ip: string, until: number): void {
-		this.banList.ban(ip, until);
+	public ban(ip: string): void {
+		this.banList.ban(ip);
 		this.repository.get(ip)?.terminate(Enums.P2P.CloseReason.Banned);
 	}
 

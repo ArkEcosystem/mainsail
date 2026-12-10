@@ -9,7 +9,6 @@ describe<{
 	disposer: PeerDisposer;
 	repository: any;
 	websocketService: any;
-	configuration: any;
 	events: any;
 }>("PeerDisposer", ({ it, assert, beforeEach, spy, clock }) => {
 	// A peer as the disposer sees it: an address and its plain data.
@@ -25,7 +24,6 @@ describe<{
 			removePeer: () => {},
 		};
 		context.events = { dispatch: async () => {} };
-		context.configuration = { getRequired: () => 3 };
 		context.websocketService = {
 			ban: () => {},
 			bans: () => [],
@@ -34,9 +32,6 @@ describe<{
 			terminate: () => {},
 		};
 		const app = new Application();
-		app.bind(Identifiers.ServiceProvider.Configuration)
-			.toConstantValue(context.configuration)
-			.whenTagged("plugin", "p2p-service");
 		app.bind(Identifiers.P2P.WebSocket.Service).toConstantValue(context.websocketService);
 		app.bind(Identifiers.P2P.Peer.Repository).toConstantValue(context.repository);
 		app.bind(Identifiers.Services.EventDispatcher.Service).toConstantValue(context.events);
@@ -107,64 +102,50 @@ describe<{
 		repository,
 		websocketService,
 	}) => {
-		const fakeTimers = clock({ now: 1_000_000, toFake: ["Date"] });
 		const ban = spy(websocketService, "ban");
 		const removePeer = spy(repository, "removePeer");
 
 		disposer.banPeer("1.1.1.1", new Error("bad block"));
 
-		ban.calledWith("1.1.1.1", 1_000_000 + 3 * 60 * 1000);
+		ban.calledWith("1.1.1.1");
 		removePeer.calledWith("1.1.1.1");
-
-		fakeTimers.restore();
 	});
 
-	it("#banPeer - should turn the peer out and announce it, as a ban that ends now, without a ban time", ({
+	it("#banPeer - should turn the peer out and announce it without a ban time", ({
 		disposer,
 		repository,
 		websocketService,
-		configuration,
 		events,
 	}) => {
-		const fakeTimers = clock({ now: 1_000_000, toFake: ["Date"] });
-		configuration.getRequired = () => 0;
+		// Without a ban time the transport closes the connection and the address is on no ban list.
 		const peer = makePeer("1.1.1.1", "0.0.1");
 		repository.hasPeer = () => true;
 		repository.getPeer = () => peer;
 		const ban = spy(websocketService, "ban");
-		const terminate = spy(websocketService, "terminate");
 		const removePeer = spy(repository, "removePeer");
 		const dispatch = spy(events, "dispatch");
 
 		disposer.banPeer("1.1.1.1", new Error("bad block"));
 
-		// The address is on no ban list and may come back at once.
-		ban.neverCalled();
-		terminate.calledWith("1.1.1.1");
+		ban.calledWith("1.1.1.1");
 		removePeer.calledWith("1.1.1.1");
 		dispatch.calledOnce();
-		dispatch.calledWith(Events.PeerEvent.Banned, {
-			peer: peer.toData(),
-			reason: "bad block",
-			until: fakeTimers.now,
-		});
+		dispatch.calledWith(Events.PeerEvent.Banned, { peer: peer.toData(), reason: "bad block" });
 	});
 
 	it("#banPeer - should not announce an address again that it no longer holds a peer for, without a ban time", ({
 		disposer,
-		configuration,
 		websocketService,
 		events,
 	}) => {
 		// Several failures of one peer often arrive together. With a ban time the ban list stops the second
 		// one; without it the peer is gone after the first.
-		configuration.getRequired = () => 0;
-		const terminate = spy(websocketService, "terminate");
+		const ban = spy(websocketService, "ban");
 		const dispatch = spy(events, "dispatch");
 
 		disposer.banPeer("1.1.1.1", new Error("bad block"));
 
-		terminate.calledWith("1.1.1.1");
+		ban.calledWith("1.1.1.1");
 		dispatch.neverCalled();
 	});
 
@@ -186,13 +167,12 @@ describe<{
 		dispatch.neverCalled();
 	});
 
-	it("#banPeer - should announce the ban with the reason and its end, before the peer is removed", ({
+	it("#banPeer - should announce the ban with its reason, before the peer is removed", ({
 		disposer,
 		repository,
 		websocketService,
 		events,
 	}) => {
-		const fakeTimers = clock({ now: 1_000_000, toFake: ["Date"] });
 		repository.hasPeer = () => true;
 		repository.getPeer = () => makePeer("1.1.1.1", "0.0.1");
 
@@ -213,14 +193,19 @@ describe<{
 			{
 				peer: { ip: "1.1.1.1", version: "0.0.1" },
 				reason: "bad block",
-				until: 1_000_000 + 3 * 60 * 1000,
 			},
 		]);
-
-		fakeTimers.restore();
 	});
 
-	it("#banPeer - should describe an address we keep no peer for by a fresh one", ({ disposer, events }) => {
+	it("#banPeer - should describe an address we keep no peer for by a fresh one", ({
+		disposer,
+		websocketService,
+		events,
+	}) => {
+		// Banned by now: the stub answers as the transport does once the address is on its list.
+		let isBanned = false;
+		websocketService.isBanned = () => isBanned;
+		websocketService.ban = () => (isBanned = true);
 		let announced: { peer?: unknown } = {};
 		events.dispatch = async (_: string, data: { peer: unknown }) => {
 			announced = data;

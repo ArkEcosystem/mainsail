@@ -200,13 +200,13 @@ describe<{
 		repository.get = (ip: string) => (ip === "178.165.55.55" ? connection : undefined);
 		const ban = spy(banList, "ban");
 
-		service.ban("178.165.55.55", 1000);
+		service.ban("178.165.55.55");
 		// An address we are not connected with is banned just the same.
-		service.ban("178.165.55.56", 2000);
+		service.ban("178.165.55.56");
 
 		ban.calledTimes(2);
-		ban.calledWith("178.165.55.55", 1000);
-		ban.calledWith("178.165.55.56", 2000);
+		ban.calledWith("178.165.55.55");
+		ban.calledWith("178.165.55.56");
 		assert.equal(terminated, [Enums.P2P.CloseReason.Banned]);
 	});
 

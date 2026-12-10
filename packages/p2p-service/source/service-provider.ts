@@ -116,7 +116,6 @@ export class ServiceProvider extends Providers.ServiceProvider {
 		return Joi.object({
 			maxPeersBroadcast: Joi.number().integer().min(0).required(),
 			minimumNetworkReach: Joi.number().integer().min(0).required(),
-			peerBanTime: Joi.number().integer().min(0).required(),
 		}).unknown(true);
 	}
 }

@@ -98,6 +98,10 @@ export class PeerProcessor {
 
 		const verified = await this.peerVerifier.verify(peer);
 
+		if (!verified && connection.direction === Enums.P2P.Direction.Inbound) {
+			this.peerDisposer.banPeer(peer.ip, new Error("Inbound peer failed the verification"));
+		}
+
 		// Closed meanwhile (by the peer, a timeout, a ban); the close listener settles the lists. The
 		// transport keeps one connection per address, so while this one is open the peer is still ours.
 		if (connection.state !== Enums.P2P.ConnectionState.Open) {
