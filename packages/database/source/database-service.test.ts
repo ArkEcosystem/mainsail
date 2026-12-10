@@ -243,6 +243,30 @@ describe<{
 		assert.equal(await databaseService.findCommitBuffers(0, 1), [Buffer.from(genesisCommit.serialized, "hex")]);
 	});
 
+	it("#findCommitBuffers - should give the event loop a turn after every commit", async ({
+		databaseService,
+		evm,
+	}) => {
+		const [data] = await evm.getCommitsByBlockRange(0, 0, Number.MAX_SAFE_INTEGER);
+		evm.getCommitsByBlockRange = async () => [data, data, data];
+
+		let turns = 0;
+		let reading = true;
+		const countTurn = () => {
+			turns++;
+			if (reading) {
+				setImmediate(countTurn);
+			}
+		};
+		setImmediate(countTurn);
+
+		const buffers = await databaseService.findCommitBuffers(0, 2);
+		reading = false;
+
+		assert.equal(buffers.length, 3);
+		assert.true(turns >= 3);
+	});
+
 	it("#getBlock - should return block", async ({ databaseService, genesisCommit }) => {
 		assert.equal((await databaseService.getBlock(0))?.hash, genesisCommit.block.hash);
 	});
