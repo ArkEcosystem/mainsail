@@ -482,6 +482,41 @@ describe<{
 		assert.equal(calls, ["bootstrap", "run", "p2pService"]);
 	});
 
+	it("should run consensus and boot P2P only once the tx pool worker has started", async ({
+		bootstrapper,
+		databaseService,
+		txPoolWorker,
+		consensus,
+		p2pService,
+	}) => {
+		stub(databaseService, "isEmpty").returnValue(false);
+		stub(databaseService, "getLastCommit").returnValue(genesisCommit);
+		stub(databaseService, "getState").returnValue({ totalRound: 0 });
+
+		const calls: string[] = [];
+		let started = () => {};
+		stub(txPoolWorker, "start").callsFake(async () => {
+			await new Promise<void>((resolve) => (started = resolve));
+			calls.push("txPoolWorker started");
+		});
+		stub(consensus, "run").callsFake(async () => {
+			calls.push("run");
+		});
+		stub(p2pService, "boot").callsFake(async () => {
+			calls.push("p2pService");
+		});
+
+		const bootstrapped = bootstrapper.bootstrap();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+
+		assert.equal(calls, []);
+
+		started();
+		await bootstrapped;
+
+		assert.equal(calls, ["txPoolWorker started", "run", "p2pService"]);
+	});
+
 	it("should throw if stored genesis block doesn't match genesis block from config", async ({
 		bootstrapper,
 		stateStore,
