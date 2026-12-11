@@ -1,6 +1,6 @@
 import { http } from "@mainsail/utils";
 
-import type { Client } from "../types.js";
+import type { BlockTag, Client } from "../types.js";
 
 export class LocalClient implements Client {
 	#id = 0;
@@ -43,8 +43,8 @@ export class LocalClient implements Client {
 		return Number.parseInt(await this.#JSONRPCCall<string>("eth_getBalance", [address, `latest`]));
 	}
 
-	public async getNonce(address: string): Promise<number> {
-		return Number.parseInt(await this.#JSONRPCCall<string>("eth_getTransactionCount", [address, `latest`]));
+	public async getNonce(address: string, blockTag: BlockTag = "latest"): Promise<number> {
+		return Number.parseInt(await this.#JSONRPCCall<string>("eth_getTransactionCount", [address, blockTag]));
 	}
 
 	public async getCode(address: string): Promise<string> {

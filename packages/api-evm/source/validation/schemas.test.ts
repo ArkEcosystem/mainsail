@@ -18,7 +18,7 @@ describe<{
 	});
 
 	it("should accept the supported named tags", ({ validator }) => {
-		for (const tag of ["latest", "safe", "finalized"]) {
+		for (const tag of ["latest", "pending", "safe", "finalized"]) {
 			assert.undefined(validator.validate("blockTag", tag).errors);
 		}
 	});
@@ -29,10 +29,8 @@ describe<{
 		}
 	});
 
-	it("should reject the unsupported 'pending' and 'earliest' tags", ({ validator }) => {
-		for (const tag of ["pending", "earliest"]) {
-			assert.defined(validator.validate("blockTag", tag).errors);
-		}
+	it("should reject the unsupported 'earliest' tag", ({ validator }) => {
+		assert.defined(validator.validate("blockTag", "earliest").errors);
 	});
 
 	it("should reject malformed or non-string values", ({ validator }) => {
