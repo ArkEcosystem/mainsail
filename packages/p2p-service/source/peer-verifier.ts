@@ -106,6 +106,7 @@ export class PeerVerifier implements Contracts.P2PService.PeerVerifier {
 			await http.get(`http://${peer.ip}:${peer.port}`, {
 				maxContentLength: constants.PORT_CHECK_MAX_RESPONSE_BYTES,
 				signal: AbortSignal.timeout(constants.PORT_CHECK_TIMEOUT),
+				timeout: constants.PORT_CHECK_TIMEOUT,
 			});
 		} catch (rawError) {
 			const error = ensureError(rawError);
@@ -127,6 +128,7 @@ export class PeerVerifier implements Contracts.P2PService.PeerVerifier {
 			await http.get(`http://${peer.ip}:${port}/api/configuration`, {
 				maxContentLength: constants.PORT_CHECK_MAX_RESPONSE_BYTES,
 				signal: AbortSignal.timeout(constants.PORT_CHECK_TIMEOUT),
+				timeout: constants.PORT_CHECK_TIMEOUT,
 			});
 		} catch (rawError) {
 			const error = ensureError(rawError);

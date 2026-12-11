@@ -58,7 +58,7 @@ export const constants = {
 	// The checks that a peer's p2p server and its transaction pool API answer, made before the peer is
 	// accepted: the longest one request may take and the most its answer may hold.
 	PORT_CHECK_MAX_RESPONSE_BYTES: 16 * 1024,
-	PORT_CHECK_TIMEOUT: 5000,
+	PORT_CHECK_TIMEOUT: 3000,
 
 	// Per-block framing cost of one protobuf `repeated bytes` entry: 1 tag byte + up to a 4-byte length
 	// varint. The get-blocks route adds this per block when budgeting the response against the route's

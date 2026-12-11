@@ -355,6 +355,19 @@ describe<{
 		banPeer.neverCalled();
 	});
 
+	it("should pass a peer whose p2p server and transaction pool API each take longer than a second and a half", async ({
+		peerVerifier,
+		peer,
+		serve,
+	}) => {
+		await serve({
+			server: (request, response) => setTimeout(() => response.writeHead(426).end(), 1700),
+			transactionPool: (request, response) => setTimeout(() => response.end(), 1700),
+		});
+
+		assert.true(await peerVerifier.verify(peer));
+	});
+
 	it("should fail a peer with nothing listening on the p2p port, without asking its transaction pool API", async ({
 		peerVerifier,
 		peerDisposer,
@@ -417,7 +430,10 @@ describe<{
 
 		assert.false(await peerVerifier.verify(peer));
 
-		assert.equal(banPeer.getCallArgs(0)[1].message, "P2P server is not reachable: The operation was aborted");
+		assert.match(
+			banPeer.getCallArgs(0)[1].message,
+			/^P2P server is not reachable: (The operation was aborted|Request timed out)/,
+		);
 	});
 
 	it("should pass a peer whose transaction pool API limits our requests", async ({ peerVerifier, peer, serve }) => {
@@ -469,9 +485,9 @@ describe<{
 
 		assert.false(await peerVerifier.verify(peer));
 
-		assert.equal(
+		assert.match(
 			banPeer.getCallArgs(0)[1].message,
-			"Transaction pool API is not reachable: The operation was aborted",
+			/^Transaction pool API is not reachable: (The operation was aborted|Request timed out)/,
 		);
 	});
 
