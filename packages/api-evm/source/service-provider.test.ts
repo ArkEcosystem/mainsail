@@ -2,6 +2,8 @@ import { Plugins } from "@mainsail/api-common";
 import { Identifiers } from "@mainsail/constants";
 import { Application, Providers } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
+import http from "node:http";
+import net from "node:net";
 
 import Handlers from "./handlers.js";
 import { Server } from "./server.js";
@@ -42,7 +44,7 @@ describe<{
 	addedKeywords: any[];
 	addedSchemas: any[];
 	store: any;
-}>("ServiceProvider", ({ beforeEach, it, assert }) => {
+}>("ServiceProvider", ({ beforeEach, it, assert, nock }) => {
 	const setConfig = (app: Application, serviceProvider: ServiceProvider, config: any) => {
 		const pluginConfiguration = app.resolve(Providers.PluginConfiguration).from("api-evm", config);
 		serviceProvider.setConfig(pluginConfiguration);
@@ -127,6 +129,97 @@ describe<{
 
 		// rpcResponseHandler has no options
 		assert.undefined(plugins[3].options);
+	});
+
+	it("should keep the slot of a request until its response is sent", async ({ app, serviceProvider }) => {
+		nock.enableNetConnect("127.0.0.1");
+
+		const config = makeConfig();
+		config.plugins.requestQueue = { concurrent: 1, queued: 0 };
+		config.server.http = { enabled: true, host: "127.0.0.1", port: 0 };
+		setConfig(app, serviceProvider, config);
+
+		app.bind(Identifiers.ServiceProvider.Configuration)
+			.toConstantValue(serviceProvider.config())
+			.whenTagged("plugin", "api-evm");
+		app.bind(Identifiers.Services.Log.Service).toConstantValue({ error: () => {}, info: () => {} });
+		app.bind(Identifiers.Evm.Instance).toConstantValue({}).whenTagged("instance", "rpc");
+		app.bind(Identifiers.Evm.State).toConstantValue({});
+		app.bind(Identifiers.Database.Service).toConstantValue({});
+		app.bind(Identifiers.Cryptography.Configuration).toConstantValue({});
+		app.bind(Identifiers.Cryptography.Transaction.Factory).toConstantValue({});
+		app.bind(Identifiers.Application.Version).toConstantValue("1.0.0");
+
+		await serviceProvider.register();
+
+		const server = app.get<Server>(Identifiers.Evm.API.HTTP);
+		server.getRPCProcessor().registerAction({
+			handle: async () => "f".repeat(32_000_000),
+			name: "test_large",
+			schema: { $id: "test_large" },
+		});
+		server.getRPCProcessor().registerAction({
+			handle: async () => "small",
+			name: "test_small",
+			schema: { $id: "test_small" },
+		});
+		await server.boot();
+
+		const { port } = new URL(server.uri);
+		const body = (method: string) => JSON.stringify({ id: 1, jsonrpc: "2.0", method, params: [] });
+		const post = (method: string) =>
+			new Promise<number | undefined>((resolve) => {
+				const request = http.request(
+					{
+						headers: { "content-type": "application/json" },
+						host: "127.0.0.1",
+						method: "POST",
+						path: "/api",
+						port,
+					},
+					(response) => {
+						response.resume();
+						response.on("end", () => resolve(response.statusCode));
+					},
+				);
+				request.on("error", () => resolve(undefined));
+				request.end(body(method));
+			});
+		const eventually = async (condition: () => Promise<boolean>) => {
+			for (let attempt = 0; attempt < 100; attempt++) {
+				if (await condition()) {
+					return true;
+				}
+
+				await new Promise((resolve) => setTimeout(resolve, 20));
+			}
+
+			return false;
+		};
+
+		const unread = net.connect(Number(port), "127.0.0.1");
+		unread.on("error", () => {});
+
+		try {
+			let isAnswering = false;
+			unread.once("data", () => {
+				isAnswering = true;
+				unread.pause();
+			});
+			unread.write(
+				`POST /api HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: ${body("test_large").length}\r\n\r\n${body("test_large")}`,
+			);
+
+			assert.true(await eventually(async () => isAnswering));
+			assert.is(await post("test_small"), 429);
+
+			unread.destroy();
+
+			assert.true(await eventually(async () => (await post("test_small")) === 200));
+		} finally {
+			unread.destroy();
+			await server.dispose();
+		}
 	});
 
 	it("httpIdentifier should return Identifiers.Evm.API.HTTP", ({ serviceProvider }) => {
