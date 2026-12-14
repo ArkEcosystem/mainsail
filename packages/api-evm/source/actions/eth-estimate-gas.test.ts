@@ -18,10 +18,33 @@ describe<{
 	validator: Contracts.Crypto.Validator;
 	evm: Contracts.Evm.Instance;
 	dataPath: string;
-}>("EthEstimateGasAction", ({ beforeEach, afterEach, it, assert, stub, spy }) => {
+}>("EthEstimateGasAction", ({ beforeEach, afterEach, each, it, assert, stub, spy }) => {
 	const sender = "0xBd6F65c58A46427AF4B257cBE231D0eD69eD5508";
 	const recipient = "0xEcC2717Ac3558141bFe0f512ACD5c62C5AB303C7";
 	const zero = "0x0000000000000000000000000000000000000000";
+
+	const clientRequests: Record<string, unknown[]> = {
+		cast: [
+			{
+				chainId: "0x2710",
+				data: "0x600780600b6000396000f360003560005500",
+				from: "0x7125054dd9cad31ba8040ee80a4db987302d1e8f",
+				gasPrice: "0x12a05f200",
+				input: "0x600780600b6000396000f360003560005500",
+				nonce: "0x3",
+				to: null,
+			},
+			"pending",
+		],
+		metamask: [
+			{
+				from: "0x0ad568a7214e2b1b1c8691f17b3be8eae0521045",
+				to: "0x5a8765ffecb48e261e93b7b84adbca7e479cfabe",
+				type: "0x0",
+				value: "0x1",
+			},
+		],
+	};
 
 	const milestone = {
 		block: { maxGasLimit: 30_000_000 },
@@ -104,16 +127,39 @@ describe<{
 			]).errors,
 		);
 
-		// contract deployment: "to" is optional
+		// contract deployment: "to" is optional or null
 		assert.undefined(validator.validate("jsonRpc_eth_estimateGas", [{ from: sender.toLowerCase() }]).errors);
+		assert.undefined(validator.validate("jsonRpc_eth_estimateGas", [{ from: sender, to: null }]).errors);
+
+		// optional block tag
+		for (const tag of ["latest", "pending", "safe", "finalized"]) {
+			assert.undefined(validator.validate("jsonRpc_eth_estimateGas", [{ from: sender }, tag]).errors);
+		}
 
 		// missing required "from"
 		assert.defined(validator.validate("jsonRpc_eth_estimateGas", [{ data: "0x1234" }]).errors);
-		// too many items
+		// unknown field
+		assert.defined(validator.validate("jsonRpc_eth_estimateGas", [{ from: sender, foo: "0x1" }]).errors);
+		// invalid block parameter
 		assert.defined(validator.validate("jsonRpc_eth_estimateGas", [{ from: sender }, {}]).errors);
+		// block numbers are not supported
+		assert.defined(validator.validate("jsonRpc_eth_estimateGas", [{ from: sender }, "0x1"]).errors);
+		// too many items
+		assert.defined(validator.validate("jsonRpc_eth_estimateGas", [{ from: sender }, "latest", "latest"]).errors);
 		// not an array
 		assert.defined(validator.validate("jsonRpc_eth_estimateGas", {}).errors);
 	});
+
+	each(
+		"schema should accept the request of %s",
+		({ context: { action, validator }, dataset }) => {
+			validator.addSchema(keccak256Schemas.address);
+			validator.addSchema(action.schema);
+
+			assert.undefined(validator.validate("jsonRpc_eth_estimateGas", clientRequests[dataset]).errors);
+		},
+		Object.keys(clientRequests),
+	);
 
 	it("should return the default 21000 for a vanilla transfer to an EOA", async ({ action, evm }) => {
 		const codeAt = spy(evm, "codeAt");
@@ -247,6 +293,47 @@ describe<{
 
 		assert.equal(simulate.getCallArgs(0)[0].nonce, 11n);
 		assert.equal(simulate.getCallArgs(0)[0].gasPrice, 5n);
+	});
+
+	it("should ignore the chain id, nonce, type and block tag of the request", async ({ action, evm }) => {
+		const simulate = spy(evm, "simulate");
+
+		const estimated = await action.handle([
+			{ chainId: "0x1", data: "0x1234", from: sender, nonce: "0x63", to: recipient, type: "0x2" },
+			"pending",
+		]);
+
+		assert.equal(simulate.getCallArgs(0)[0].nonce, 0n);
+		assert.equal(estimated, await action.handle([{ data: "0x1234", from: sender, to: recipient }]));
+	});
+
+	it("should use input as the call data", async ({ action, evm }) => {
+		const codeAt = spy(evm, "codeAt");
+		const simulate = spy(evm, "simulate");
+
+		await action.handle([{ from: sender, input: "0x1234", to: recipient }]);
+
+		codeAt.neverCalled();
+		assert.equal(simulate.getCallArgs(0)[0].data, Buffer.from("1234", "hex"));
+	});
+
+	it("should estimate a deployment with a null recipient", async ({ action, evm }) => {
+		const codeAt = spy(evm, "codeAt");
+		const simulate = spy(evm, "simulate");
+
+		const estimated = await action.handle([{ from: sender, to: null }]);
+
+		codeAt.neverCalled();
+		assert.undefined(simulate.getCallArgs(0)[0].to);
+		assert.equal(estimated, await action.handle([{ from: sender }]));
+	});
+
+	it("should prefer input over data", async ({ action, evm }) => {
+		const simulate = spy(evm, "simulate");
+
+		await action.handle([{ data: "0xabcd", from: sender, input: "0x1234", to: recipient }]);
+
+		assert.equal(simulate.getCallArgs(0)[0].data, Buffer.from("1234", "hex"));
 	});
 
 	it("should use user-provided gas price when present", async ({ action, evm }) => {
