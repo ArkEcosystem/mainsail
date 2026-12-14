@@ -37,6 +37,12 @@ describe<{
 		assert.is(routes[0].options.payload.maxBytes, 100 * Units.KILOBYTE);
 	});
 
+	it("should queue the requests", ({ server, routes }) => {
+		BaseRoute.register(server);
+
+		assert.equal(routes[0].options.plugins, { requestQueue: { enabled: true } });
+	});
+
 	it("should delegate the handler to server.app.rpc.process", ({ server, routes, rpc }) => {
 		const process = spy(rpc, "process");
 

@@ -12,6 +12,11 @@ export const BaseRoute = {
 				payload: {
 					maxBytes: 100 * Units.KILOBYTE,
 				},
+				plugins: {
+					requestQueue: {
+						enabled: true,
+					},
+				},
 			},
 			path: "/",
 		});
