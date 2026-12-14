@@ -3,6 +3,8 @@ import type { Contracts } from "@mainsail/contracts";
 import { Events, Identifiers } from "@mainsail/constants";
 import { inject, injectable, postConstruct } from "@mainsail/container";
 
+const COMMIT_TIMEOUT = 30_000;
+
 @injectable()
 export class Worker implements Contracts.Evm.Worker {
 	@inject(Identifiers.Application.Instance)
@@ -30,6 +32,7 @@ export class Worker implements Contracts.Evm.Worker {
 	#bootPromise?: Promise<void>;
 	#respawnPromise?: Promise<void>;
 	#disposePromise?: Promise<void>;
+	readonly #commitTimeouts = new Set<NodeJS.Timeout>();
 
 	@postConstruct()
 	public initialize(): void {
@@ -103,7 +106,13 @@ export class Worker implements Contracts.Evm.Worker {
 	async onCommit(unit: Contracts.Processor.ProcessableUnit): Promise<void> {
 		this.#blockNumber = unit.blockNumber;
 
-		void this.#sendIfRunning("commit", unit.blockNumber);
+		const timeout = setTimeout(() => this.#respawn(), COMMIT_TIMEOUT);
+		this.#commitTimeouts.add(timeout);
+
+		void this.#sendIfRunning("commit", unit.blockNumber).finally(() => {
+			clearTimeout(timeout);
+			this.#commitTimeouts.delete(timeout);
+		});
 	}
 
 	public async setPeerCount(peerCount: number): Promise<void> {
@@ -183,6 +192,10 @@ export class Worker implements Contracts.Evm.Worker {
 		}
 
 		this.#started = true;
+
+		for (const timeout of this.#commitTimeouts) {
+			timeout.refresh();
+		}
 
 		this.logger.info("Respawned the evm-api worker");
 	}

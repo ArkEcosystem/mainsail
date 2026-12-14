@@ -104,7 +104,7 @@ describe<{
 	terminations: unknown[][];
 	eventDispatcher: any;
 	p2pRepository: any;
-}>("Worker", ({ assert, beforeEach, it, spy, stub }) => {
+}>("Worker", ({ assert, beforeEach, clock, it, spy, stub }) => {
 	beforeEach((context) => {
 		context.ipc = makeIpc();
 		context.subprocesses = [context.ipc];
@@ -369,6 +369,104 @@ describe<{
 		assert.equal(context.spawned, 2);
 		assert.true(respawned(logs));
 		assert.false(replacement.isStopped());
+	});
+
+	it("respawns the worker when a commit does not finish in time", async ({ worker, ipc, subprocesses, logs }) => {
+		await startWorker(worker);
+		const fake = clock({ toFake: ["setTimeout", "clearTimeout"] });
+		ipc.respond = async (method) => (method === "commit" ? new Promise(() => {}) : undefined);
+		const replacement = addReplacement(subprocesses);
+
+		await within(worker.onCommit(makeUnit(11)));
+		await fake.tickAsync(29_999);
+
+		assert.length(replacement.requests, 0);
+
+		await fake.tickAsync(1);
+		fake.restore();
+		await waitFor(() => respawned(logs));
+
+		assert.true(ipc.isStopped());
+		assert.equal(replacement.requests[1], ["start", 11]);
+	});
+
+	it("keeps the worker when a commit finishes in time", async (context) => {
+		const { worker, ipc, logs } = context;
+		await startWorker(worker);
+		const fake = clock({ toFake: ["setTimeout", "clearTimeout"] });
+
+		await within(worker.onCommit(makeUnit(11)));
+		await waitFor(() => ipc.requests.length === 3);
+		await fake.tickAsync(30_000);
+		fake.restore();
+
+		assert.equal(context.spawned, 1);
+		assert.length(logs, 0);
+	});
+
+	it("keeps the replacement when a commit times out while it starts", async (context) => {
+		const { worker, ipc, subprocesses, terminations, logs } = context;
+		await startWorker(worker);
+
+		const start = deferred();
+		const replacement = addReplacement(subprocesses);
+		replacement.respond = async (method) => (method === "boot" ? undefined : start.promise);
+		ipc.exit();
+
+		await waitFor(() => replacement.requests.length === 3);
+		const fake = clock({ toFake: ["setTimeout", "clearTimeout"] });
+
+		await within(worker.onCommit(makeUnit(12)));
+		await fake.tickAsync(30_000);
+		fake.restore();
+
+		assert.equal(context.spawned, 2);
+		assert.false(replacement.isStopped());
+		assert.length(terminations, 0);
+
+		start.resolve();
+		await waitFor(() => respawned(logs));
+	});
+
+	it("restarts the commit timeout once the replacement has started", async (context) => {
+		const { worker, ipc, subprocesses, logs } = context;
+		await startWorker(worker);
+
+		const start = deferred();
+		const replacement = addReplacement(subprocesses);
+		replacement.respond = async (method) => {
+			if (method === "start") {
+				return start.promise;
+			}
+
+			return method === "commit" ? new Promise(() => {}) : undefined;
+		};
+		const next = addReplacement(subprocesses);
+		ipc.exit();
+
+		await waitFor(() => replacement.requests.length === 3);
+		const fake = clock({ toFake: ["setTimeout", "clearTimeout"] });
+
+		await within(worker.onCommit(makeUnit(12)));
+		await waitFor(() => replacement.requests.length === 4);
+		await fake.tickAsync(25_000);
+		start.resolve();
+		await waitFor(() => respawned(logs));
+		await fake.tickAsync(5_000);
+
+		assert.equal(context.spawned, 2);
+		assert.length(
+			logs.filter(([, message]) => message === "Respawning the evm-api worker"),
+			1,
+		);
+
+		await fake.tickAsync(25_000);
+		await waitFor(() => context.spawned === 3);
+		fake.restore();
+
+		await waitFor(() => respawned(logs, 2));
+		assert.true(replacement.isStopped());
+		assert.equal(next.requests[1], ["start", 12]);
 	});
 
 	it("starts the respawn from any request that finds the worker stopped", async (context) => {
