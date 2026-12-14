@@ -9,18 +9,27 @@ const makeIpc = () => {
 
 	const ipc = {
 		dispose: async () => {
-			ipc.stop(new Error("Worker is being disposed"));
+			ipc.exit(new Error("Worker is being disposed"));
 
 			return 0;
 		},
 		drain: async () => {},
+		exit: (error?: Error) => {
+			ipc.stop(error);
+
+			for (const listener of ipc.exitListeners) {
+				listener();
+			}
+		},
+		exitListeners: [] as (() => void)[],
 		getQueueSize: () => 3,
 		isStopped: () => ipc.stopped,
 		kill: async () => {
-			ipc.stop(new Error("Worker was killed"));
+			ipc.exit(new Error("Worker was killed"));
 
 			return 7;
 		},
+		onExit: (listener: () => void) => void ipc.exitListeners.push(listener),
 		requests: [] as unknown[][],
 		respond: async (..._: unknown[]): Promise<unknown> => undefined,
 		sendRequest: async (...arguments_: unknown[]): Promise<unknown> => {
@@ -331,6 +340,37 @@ describe<{
 		assert.false(logs.some(([level]) => level === "error"));
 	});
 
+	it("respawns the worker as soon as it exits", async ({ worker, ipc, subprocesses, logs }) => {
+		await startWorker(worker);
+
+		const replacement = addReplacement(subprocesses);
+		ipc.exit();
+
+		await waitFor(() => respawned(logs));
+
+		assert.equal(
+			replacement.requests.map(([method]) => method),
+			["boot", "start", "setPeerCount"],
+		);
+		assert.equal(replacement.requests[1], ["start", 10]);
+	});
+
+	it("ignores the exit of a worker it already replaced", async (context) => {
+		const { worker, ipc, subprocesses, logs } = context;
+		await startWorker(worker);
+
+		const replacement = addReplacement(subprocesses);
+		ipc.exit();
+		await waitFor(() => respawned(logs));
+
+		ipc.exit();
+		await settle();
+
+		assert.equal(context.spawned, 2);
+		assert.true(respawned(logs));
+		assert.false(replacement.isStopped());
+	});
+
 	it("starts the respawn from any request that finds the worker stopped", async (context) => {
 		const { worker, ipc, subprocesses, logs } = context;
 		await startWorker(worker);
@@ -355,7 +395,7 @@ describe<{
 
 		const requests = [worker.onCommit(makeUnit(11)), worker.setPeerCount(2), worker.onCommit(makeUnit(12))];
 		await waitFor(() => ipc.requests.length === 5);
-		ipc.stop();
+		ipc.exit();
 
 		await within(Promise.all(requests));
 		await waitFor(() => respawned(logs));
@@ -668,7 +708,7 @@ describe<{
 			const { worker, ipc } = context;
 
 			await prepare(worker, ipc);
-			ipc.stop();
+			ipc.exit();
 
 			await assert.resolves(() => worker.onCommit(makeUnit(11)));
 			await assert.resolves(() => worker.setPeerCount(5));

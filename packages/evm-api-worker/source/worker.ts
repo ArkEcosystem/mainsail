@@ -33,7 +33,7 @@ export class Worker implements Contracts.Evm.Worker {
 
 	@postConstruct()
 	public initialize(): void {
-		this.ipcSubprocess = this.createWorkerSubprocess();
+		this.ipcSubprocess = this.#createSubprocess();
 
 		this.eventDispatcher.listen(Events.PeerEvent.Added, this);
 		this.eventDispatcher.listen(Events.PeerEvent.Removed, this);
@@ -110,6 +110,18 @@ export class Worker implements Contracts.Evm.Worker {
 		await this.#sendIfRunning("setPeerCount", peerCount);
 	}
 
+	#createSubprocess(): Contracts.Kernel.IPC.Subprocess {
+		const subprocess = this.createWorkerSubprocess();
+
+		subprocess.onExit(() => {
+			if (subprocess === this.ipcSubprocess) {
+				this.#respawn();
+			}
+		});
+
+		return subprocess;
+	}
+
 	#isRunning(): boolean {
 		return !this.#respawning && !this.ipcSubprocess.isStopped();
 	}
@@ -150,7 +162,7 @@ export class Worker implements Contracts.Evm.Worker {
 				return;
 			}
 
-			this.ipcSubprocess = this.createWorkerSubprocess();
+			this.ipcSubprocess = this.#createSubprocess();
 			this.#bootPromise = this.ipcSubprocess.sendRequest("boot", this.#flags);
 			await this.#bootPromise;
 
