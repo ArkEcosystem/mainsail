@@ -277,6 +277,34 @@ describe<{
 		await assert.rejects(() => promise, "stopped with exit code 3");
 	});
 
+	it("a worker exit calls the exit listeners once the worker is stopped", async (context) => {
+		const subprocess = context.create();
+		const calls: boolean[] = [];
+
+		const promise = subprocess.sendRequest("inflight");
+		subprocess.onExit(() => calls.push(subprocess.isStopped()));
+		subprocess.onExit(() => calls.push(subprocess.getQueueSize() === 0));
+		context.worker.emit("exit", 1);
+
+		assert.equal(calls, [true, true]);
+
+		await assert.rejects(() => promise, "stopped with exit code 1");
+	});
+
+	it("a worker error does not call the exit listeners", (context) => {
+		const subprocess = context.create();
+		let calls = 0;
+
+		subprocess.onExit(() => calls++);
+		context.worker.emit("error", new Error("worker crashed"));
+
+		assert.equal(calls, 0);
+
+		context.worker.emit("exit", 1);
+
+		assert.equal(calls, 1);
+	});
+
 	it("keeps the first stop reason when a crash is followed by an exit", async (context) => {
 		const subprocess = context.create();
 

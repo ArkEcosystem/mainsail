@@ -41,6 +41,7 @@ export interface Subprocess {
 	getQueueSize(): number;
 	isStopped(): boolean;
 	kill(): Promise<number>;
+	onExit(listener: () => void): void;
 	sendRequest<T>(method: string, ...arguments_: unknown[]): Promise<T>;
 	registerEventHandler<T>(event: string, callback: EventCallback<T>): void;
 }
