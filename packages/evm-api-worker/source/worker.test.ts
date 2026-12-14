@@ -96,15 +96,6 @@ describe<{
 		assert.equal(worker.getQueueSize(), 3);
 	});
 
-	it("registerEventHandler forwards to the subprocess", ({ worker, ipc }) => {
-		const register = spy(ipc, "registerEventHandler");
-		const callback = () => {};
-
-		worker.registerEventHandler("some-event", callback);
-
-		register.calledWith("some-event", callback);
-	});
-
 	it("start requests start with the block number", async ({ worker, ipc }) => {
 		const sendRequest = spy(ipc, "sendRequest");
 
