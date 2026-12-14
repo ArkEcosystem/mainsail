@@ -28,8 +28,8 @@
 		"@mainsail/kernel": "workspace:*",
 		"@mainsail/utils": "workspace:*",
 		"joi": "18.3.2",
-		"lru-cache": "11.5.4",
-		"viem": "2.58.8"
+		"lru-cache": "11.6.0",
+		"viem": "2.58.13"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",

@@ -32,7 +32,7 @@
 		"ipaddr.js": "2.5.0",
 		"micromatch": "4.0.8",
 		"type-fest": "6.0.3",
-		"viem": "2.58.8"
+		"viem": "2.58.13"
 	},
 	"devDependencies": {
 		"@hapi/boom": "10.0.1",
