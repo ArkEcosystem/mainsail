@@ -103,7 +103,7 @@ export class Worker implements Contracts.Evm.Worker {
 	async onCommit(unit: Contracts.Processor.ProcessableUnit): Promise<void> {
 		this.#blockNumber = unit.blockNumber;
 
-		await this.#sendIfRunning("commit", unit.blockNumber);
+		void this.#sendIfRunning("commit", unit.blockNumber);
 	}
 
 	public async setPeerCount(peerCount: number): Promise<void> {
