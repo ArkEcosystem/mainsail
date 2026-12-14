@@ -1,5 +1,7 @@
 import { EnvironmentVariables } from "@mainsail/constants";
 import { describe } from "@mainsail/test-runner";
+import { syncBuiltinESMExports } from "module";
+import v8 from "v8";
 
 let bust = 0;
 const load = async (): Promise<any> => (await import(`./defaults.js?bust=${bust++}`)).defaults;
@@ -8,6 +10,8 @@ const envKeys = [
 	EnvironmentVariables.MAINSAIL_API_EVM_BATCH_RESPONSE_MAX_SIZE,
 	EnvironmentVariables.MAINSAIL_API_EVM_DISABLED,
 	EnvironmentVariables.MAINSAIL_API_EVM_HOST,
+	EnvironmentVariables.MAINSAIL_API_EVM_MAX_CONCURRENT_REQUESTS,
+	EnvironmentVariables.MAINSAIL_API_EVM_MAX_QUEUED_REQUESTS,
 	EnvironmentVariables.MAINSAIL_API_EVM_PORT,
 	EnvironmentVariables.MAINSAIL_API_EVM_RATE_LIMIT_BLACKLIST,
 	EnvironmentVariables.MAINSAIL_API_EVM_RATE_LIMIT_DISABLED,
@@ -22,7 +26,26 @@ const envKeys = [
 	EnvironmentVariables.MAINSAIL_API_EVM_TRUST_PROXY,
 ];
 
-describe<{ snapshot: Record<string, string | undefined> }>("Defaults", ({ assert, it, beforeEach, afterEach }) => {
+describe<{ snapshot: Record<string, string | undefined> }>("Defaults", ({
+	assert,
+	it,
+	beforeEach,
+	afterEach,
+	each,
+	stub,
+}) => {
+	const loadWithHeapSizeLimit = async (megabytes: number): Promise<any> => {
+		const heap = stub(v8, "getHeapStatistics").returnValue({ heap_size_limit: megabytes * 1_000_000 });
+		syncBuiltinESMExports();
+
+		try {
+			return await load();
+		} finally {
+			heap.restore();
+			syncBuiltinESMExports();
+		}
+	};
+
 	beforeEach((context) => {
 		context.snapshot = {};
 		for (const key of envKeys) {
@@ -42,7 +65,7 @@ describe<{ snapshot: Record<string, string | undefined> }>("Defaults", ({ assert
 	});
 
 	it("provides the built-in defaults when no environment variables are set", async () => {
-		const defaults = await load();
+		const defaults = await loadWithHeapSizeLimit(4496);
 
 		assert.equal(defaults, {
 			plugins: {
@@ -52,6 +75,10 @@ describe<{ snapshot: Record<string, string | undefined> }>("Defaults", ({ assert
 					enabled: true,
 					points: 150,
 					whitelist: [],
+				},
+				requestQueue: {
+					concurrent: 22,
+					queued: 1000,
 				},
 				socketTimeout: 5000,
 				trustProxy: false,
@@ -101,6 +128,32 @@ describe<{ snapshot: Record<string, string | undefined> }>("Defaults", ({ assert
 		const defaults = await load();
 
 		assert.true(defaults.plugins.trustProxy);
+	});
+
+	each(
+		"runs one request at a time for every 200 MB of heap, at least one: %s",
+		async ({ dataset: [megabytes, concurrent] }) => {
+			const defaults = await loadWithHeapSizeLimit(megabytes);
+
+			assert.is(defaults.plugins.requestQueue.concurrent, concurrent);
+		},
+		[
+			[50, 1],
+			[399, 1],
+			[400, 2],
+			[1275, 6],
+			[2299, 11],
+			[16_000, 80],
+		],
+	);
+
+	it("reads the request queue limits from the environment as strings", async () => {
+		process.env[EnvironmentVariables.MAINSAIL_API_EVM_MAX_CONCURRENT_REQUESTS] = "8";
+		process.env[EnvironmentVariables.MAINSAIL_API_EVM_MAX_QUEUED_REQUESTS] = "32";
+
+		const defaults = await load();
+
+		assert.equal(defaults.plugins.requestQueue, { concurrent: "8", queued: "32" });
 	});
 
 	it("disables the rate limit when MAINSAIL_API_EVM_RATE_LIMIT_DISABLED is set", async () => {

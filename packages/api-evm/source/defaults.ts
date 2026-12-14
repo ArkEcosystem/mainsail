@@ -1,5 +1,8 @@
 import { EnvironmentVariables } from "@mainsail/constants";
 import { Environment } from "@mainsail/kernel";
+import { getHeapStatistics } from "v8";
+
+const HEAP_PER_CONCURRENT_REQUEST = 200_000_000;
 
 export const defaults = {
 	plugins: {
@@ -14,6 +17,13 @@ export const defaults = {
 			whitelist:
 				Environment.get<undefined>(EnvironmentVariables.MAINSAIL_API_EVM_RATE_LIMIT_WHITELIST)?.split(",") ??
 				[],
+		},
+		requestQueue: {
+			concurrent: Environment.get(
+				EnvironmentVariables.MAINSAIL_API_EVM_MAX_CONCURRENT_REQUESTS,
+				Math.max(1, Math.floor(getHeapStatistics().heap_size_limit / HEAP_PER_CONCURRENT_REQUEST)),
+			),
+			queued: Environment.get(EnvironmentVariables.MAINSAIL_API_EVM_MAX_QUEUED_REQUESTS, 1000),
 		},
 		socketTimeout: 5000,
 		trustProxy: Environment.isTrue(EnvironmentVariables.MAINSAIL_API_EVM_TRUST_PROXY),

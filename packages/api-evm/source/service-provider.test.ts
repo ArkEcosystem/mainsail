@@ -1,3 +1,4 @@
+import { Plugins } from "@mainsail/api-common";
 import { Identifiers } from "@mainsail/constants";
 import { Application, Providers } from "@mainsail/kernel";
 import { describe } from "@mainsail/test-runner";
@@ -14,6 +15,10 @@ const makeConfig = () => ({
 			enabled: true,
 			points: 150,
 			whitelist: [],
+		},
+		requestQueue: {
+			concurrent: 16,
+			queued: 1000,
 		},
 		socketTimeout: 5000,
 		trustProxy: false,
@@ -94,7 +99,7 @@ describe<{
 		assert.is(new Set(names).size, names.length);
 	});
 
-	it("getPlugins should return whitelist, rateLimit and rpcResponseHandler plugins with mapped options", ({
+	it("getPlugins should return whitelist, rateLimit, requestQueue and rpcResponseHandler plugins with mapped options", ({
 		app,
 		serviceProvider,
 	}) => {
@@ -102,7 +107,7 @@ describe<{
 
 		const plugins = (serviceProvider as any).getPlugins();
 
-		assert.length(plugins, 3);
+		assert.length(plugins, 4);
 
 		// whitelist plugin maps trustProxy + whitelist
 		assert.equal(plugins[0].options, { trustProxy: false, whitelist: ["*"] });
@@ -117,8 +122,11 @@ describe<{
 			whitelist: [],
 		});
 
+		assert.is(plugins[2].plugin, Plugins.requestQueue);
+		assert.equal(plugins[2].options, { concurrent: 16, queued: 1000 });
+
 		// rpcResponseHandler has no options
-		assert.undefined(plugins[2].options);
+		assert.undefined(plugins[3].options);
 	});
 
 	it("httpIdentifier should return Identifiers.Evm.API.HTTP", ({ serviceProvider }) => {
@@ -180,6 +188,8 @@ describe<{
 		assert.boolean(result.value.plugins.rateLimit.enabled);
 		assert.number(result.value.plugins.rateLimit.points);
 		assert.array(result.value.plugins.rateLimit.whitelist);
+		assert.number(result.value.plugins.requestQueue.concurrent);
+		assert.number(result.value.plugins.requestQueue.queued);
 		assert.number(result.value.plugins.socketTimeout);
 		assert.boolean(result.value.plugins.trustProxy);
 		assert.array(result.value.plugins.whitelist);
@@ -267,6 +277,16 @@ describe<{
 
 		assert.undefined(result.error);
 		assert.equal(result.value.plugins.rateLimit.points, 500);
+	});
+
+	it("should convert request queue limits given as strings", async ({ serviceProvider }) => {
+		const defaults = await importDefaults();
+		defaults.plugins.requestQueue = { concurrent: "8", queued: "0" };
+
+		const result = serviceProvider.configSchema().validate(defaults);
+
+		assert.undefined(result.error);
+		assert.equal(result.value.plugins.requestQueue, { concurrent: 8, queued: 0 });
 	});
 
 	it("should parse process.env.MAINSAIL_API_EVM_BATCH_RESPONSE_MAX_SIZE", async ({ serviceProvider }) => {
@@ -406,6 +426,46 @@ describe<{
 
 		assert.equal(result.error?.message, '"plugins.rateLimit.whitelist" is required');
 	});
+
+	it("#schemaRestrictions - plugins.requestQueue is required && is object", async ({ serviceProvider }) => {
+		const defaults = await importDefaults();
+		defaults.plugins.requestQueue = false;
+		let result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.requestQueue" must be of type object');
+
+		delete defaults.plugins.requestQueue;
+		result = serviceProvider.configSchema().validate(defaults);
+
+		assert.equal(result.error?.message, '"plugins.requestQueue" is required');
+	});
+
+	for (const key of ["concurrent", "queued"] as const) {
+		it(`#schemaRestrictions - plugins.requestQueue.${key} is required && is integer && >= 0`, async ({
+			serviceProvider,
+		}) => {
+			const defaults = await importDefaults();
+			defaults.plugins.requestQueue[key] = false;
+			let result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.requestQueue.${key}" must be a number`);
+
+			defaults.plugins.requestQueue[key] = 1.12;
+			result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.requestQueue.${key}" must be an integer`);
+
+			defaults.plugins.requestQueue[key] = -1;
+			result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.requestQueue.${key}" must be greater than or equal to 0`);
+
+			delete defaults.plugins.requestQueue[key];
+			result = serviceProvider.configSchema().validate(defaults);
+
+			assert.equal(result.error?.message, `"plugins.requestQueue.${key}" is required`);
+		});
+	}
 
 	it("#schemaRestrictions - plugins.socketTimeout is required && is integer && >= 0", async ({ serviceProvider }) => {
 		const defaults = await importDefaults();
