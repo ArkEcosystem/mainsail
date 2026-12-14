@@ -79,7 +79,7 @@
 		"sort-package-json": "4.1.0",
 		"tsx": "4.23.16",
 		"typedoc": "0.28.20",
-		"typescript": "7.0.2",
+		"typescript": "6.0.3",
 		"typescript-eslint": "^8.75.0",
 		"typescript-native": "npm:typescript@7.0.2",
 		"typesync": "0.15.0",
