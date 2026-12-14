@@ -17,14 +17,15 @@ describe<{
 		assert.is(await resolveBlockTag(stateStore, "0xff"), 255);
 	});
 
-	it("should return the current block number for latest/finalized/safe", async ({ stateStore }) => {
+	it("should return the current block number for latest/finalized/pending/safe", async ({ stateStore }) => {
 		assert.is(await resolveBlockTag(stateStore, "latest"), 100);
 		assert.is(await resolveBlockTag(stateStore, "finalized"), 100);
+		assert.is(await resolveBlockTag(stateStore, "pending"), 100);
 		assert.is(await resolveBlockTag(stateStore, "safe"), 100);
 	});
 
 	it("should throw for an invalid tag", async ({ stateStore }) => {
-		await assert.rejects(() => resolveBlockTag(stateStore, "pending"), "invalid blockTag:pending");
+		await assert.rejects(() => resolveBlockTag(stateStore, "earliest"), "invalid blockTag:earliest");
 	});
 });
 
@@ -34,13 +35,14 @@ describe("getHistoryHeightFromBlockTag", ({ it, assert }) => {
 		assert.is(await getHistoryHeightFromBlockTag("0x0"), 0n);
 	});
 
-	it("should return undefined for latest/finalized/safe", async () => {
+	it("should return undefined for latest/finalized/pending/safe", async () => {
 		assert.undefined(await getHistoryHeightFromBlockTag("latest"));
 		assert.undefined(await getHistoryHeightFromBlockTag("finalized"));
+		assert.undefined(await getHistoryHeightFromBlockTag("pending"));
 		assert.undefined(await getHistoryHeightFromBlockTag("safe"));
 	});
 
 	it("should throw for an invalid tag", async () => {
-		await assert.rejects(() => getHistoryHeightFromBlockTag("pending"), "invalid blockTag:pending");
+		await assert.rejects(() => getHistoryHeightFromBlockTag("earliest"), "invalid blockTag:earliest");
 	});
 });
