@@ -27,14 +27,14 @@
 		"dayjs": "1.11.23",
 		"env-paths": "4.0.0",
 		"execa": "10.2.1",
-		"inversify": "8.3.0",
+		"inversify": "8.3.1",
 		"joi": "18.3.2",
 		"type-fest": "6.0.3",
-		"viem": "2.58.8",
-		"ws": "8.21.3"
+		"viem": "2.58.13",
+		"ws": "8.23.2"
 	},
 	"devDependencies": {
-		"@types/ws": "8.18.1",
+		"@types/ws": "8.18.2",
 		"uvu": "0.5.6"
 	},
 	"engines": {

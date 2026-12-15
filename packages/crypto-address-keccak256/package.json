@@ -25,7 +25,7 @@
 		"@mainsail/kernel": "workspace:*",
 		"@mainsail/utils": "workspace:*",
 		"bcrypto": "5.5.2",
-		"viem": "2.58.8"
+		"viem": "2.58.13"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",

@@ -27,7 +27,7 @@
 		"@mainsail/utils": "workspace:*",
 		"better-sqlite3": "13.2.0",
 		"fs-extra": "11.4.1",
-		"heap-js": "4.0.0",
+		"heap-js": "4.0.1",
 		"joi": "18.3.2"
 	},
 	"devDependencies": {

@@ -24,7 +24,7 @@ export const makeEvmCall = async (
 	{ app, wallets }: Context,
 	options: EvmCallOptions = {},
 ): Promise<Contracts.Crypto.Transaction> => {
-	let { gasLimit, gasPrice, payload, recipient, sender, value } = options;
+	let { gasLimit = 100_000, gasPrice, payload, recipient, sender, value } = options;
 	sender = sender ?? wallets[0];
 
 	gasPrice = gasPrice ?? 5 * 1e9;
@@ -44,10 +44,7 @@ export const makeEvmCall = async (
 		builder = builder.value(value.toString());
 	}
 
-	builder = builder
-		.recipientAddress(recipient)
-		.gasLimit(gasLimit ?? 100_000)
-		.payload(payload);
+	builder = builder.recipientAddress(recipient).gasLimit(gasLimit).payload(payload);
 
 	return buildSignedTransaction(app, builder, sender, options);
 };
@@ -56,7 +53,7 @@ export const makeEvmCallDeployErc20Contract = async (
 	{ app, wallets }: Context,
 	options: EvmCallOptions = {},
 ): Promise<Contracts.Crypto.Transaction> => {
-	let { gasLimit, gasPrice, payload, sender } = options;
+	let { gasLimit = 2_000_000, gasPrice, payload, sender } = options;
 	sender = sender ?? wallets[0];
 
 	gasPrice = gasPrice ?? 5 * 1e9;
@@ -65,11 +62,7 @@ export const makeEvmCallDeployErc20Contract = async (
 		payload = Buffer.from(toBytes(DARK20.bytecode)).toString("hex");
 	}
 
-	const builder = app
-		.resolve(TransactionBuilder)
-		.gasPrice(gasPrice)
-		.gasLimit(gasLimit ?? 2_000_000)
-		.payload(payload);
+	const builder = app.resolve(TransactionBuilder).gasPrice(gasPrice).gasLimit(gasLimit).payload(payload);
 
 	return buildSignedTransaction(app, builder, sender, options);
 };
@@ -78,7 +71,7 @@ export const makeValidatorRegistration = async (
 	{ app, wallets }: Context,
 	options: ValidatorRegistrationOptions,
 ): Promise<Contracts.Crypto.Transaction> => {
-	let { gasLimit, gasPrice, payload, recipient, sender, validatorKeyPair, value } = options;
+	let { gasLimit = 500_000, gasPrice, payload, recipient, sender, validatorKeyPair, value } = options;
 	sender = sender ?? wallets[0];
 
 	gasPrice = gasPrice ?? 5 * 1e9;
@@ -110,10 +103,7 @@ export const makeValidatorRegistration = async (
 
 	builder = builder.value(value.toString());
 
-	builder = builder
-		.recipientAddress(recipient)
-		.gasLimit(gasLimit ?? 500_000)
-		.payload(payload);
+	builder = builder.recipientAddress(recipient).gasLimit(gasLimit).payload(payload);
 
 	return buildSignedTransaction(app, builder, sender, options);
 };
@@ -122,7 +112,7 @@ export const makeValidatorResignation = async (
 	{ app, wallets }: Context,
 	options: ValidatorResignationOptions = {},
 ): Promise<Contracts.Crypto.Transaction> => {
-	let { gasLimit, gasPrice, payload, recipient, sender } = options;
+	let { gasLimit = 300_000, gasPrice, payload, recipient, sender } = options;
 	sender = sender ?? wallets[0];
 
 	gasPrice = gasPrice ?? 5 * 1e9;
@@ -141,10 +131,7 @@ export const makeValidatorResignation = async (
 
 	let builder = app.resolve(TransactionBuilder).gasPrice(gasPrice);
 
-	builder = builder
-		.recipientAddress(recipient)
-		.gasLimit(gasLimit ?? 300_000)
-		.payload(payload);
+	builder = builder.recipientAddress(recipient).gasLimit(gasLimit).payload(payload);
 
 	return buildSignedTransaction(app, builder, sender, options);
 };
@@ -153,7 +140,7 @@ export const makeValidatorVote = async (
 	{ app, wallets }: Context,
 	options: VoteOptions,
 ): Promise<Contracts.Crypto.Transaction> => {
-	let { gasLimit, gasPrice, payload, recipient, sender } = options;
+	let { gasLimit = 300_000, gasPrice, payload, recipient, sender } = options;
 	sender = sender ?? wallets[0];
 
 	gasPrice = gasPrice ?? 5 * 1e9;
@@ -172,10 +159,7 @@ export const makeValidatorVote = async (
 
 	let builder = app.resolve(TransactionBuilder).gasPrice(gasPrice);
 
-	builder = builder
-		.recipientAddress(recipient)
-		.gasLimit(gasLimit ?? 300_000)
-		.payload(payload);
+	builder = builder.recipientAddress(recipient).gasLimit(gasLimit).payload(payload);
 
 	return buildSignedTransaction(app, builder, sender, options);
 };
@@ -184,7 +168,7 @@ export const makeValidatorUnvote = async (
 	{ app, wallets }: Context,
 	options: UnvoteOptions,
 ): Promise<Contracts.Crypto.Transaction> => {
-	let { gasLimit, gasPrice, payload, recipient, sender } = options;
+	let { gasLimit = 300_000, gasPrice, payload, recipient, sender } = options;
 	sender = sender ?? wallets[0];
 
 	gasPrice = gasPrice ?? 5 * 1e9;
@@ -203,10 +187,7 @@ export const makeValidatorUnvote = async (
 
 	let builder = app.resolve(TransactionBuilder).gasPrice(gasPrice);
 
-	builder = builder
-		.recipientAddress(recipient)
-		.gasLimit(gasLimit ?? 300_000)
-		.payload(payload);
+	builder = builder.recipientAddress(recipient).gasLimit(gasLimit).payload(payload);
 
 	return buildSignedTransaction(app, builder, sender, options);
 };
@@ -215,7 +196,7 @@ export const makeUsernameRegistration = async (
 	{ app, wallets }: Context,
 	options: UsernameRegistrationOptions,
 ): Promise<Contracts.Crypto.Transaction> => {
-	let { gasLimit, gasPrice, payload, recipient, sender } = options;
+	let { gasLimit = 300_000, gasPrice, payload, recipient, sender } = options;
 	sender = sender ?? wallets[0];
 
 	gasPrice = gasPrice ?? 5 * 1e9;
@@ -234,10 +215,7 @@ export const makeUsernameRegistration = async (
 
 	let builder = app.resolve(TransactionBuilder).gasPrice(gasPrice);
 
-	builder = builder
-		.recipientAddress(recipient)
-		.gasLimit(gasLimit ?? 300_000)
-		.payload(payload);
+	builder = builder.recipientAddress(recipient).gasLimit(gasLimit).payload(payload);
 
 	return buildSignedTransaction(app, builder, sender, options);
 };
@@ -246,7 +224,7 @@ export const makeUsernameResignation = async (
 	{ app, wallets }: Context,
 	options: UsernameResignationOptions,
 ): Promise<Contracts.Crypto.Transaction> => {
-	let { gasLimit, gasPrice, payload, recipient, sender } = options;
+	let { gasLimit = 300_000, gasPrice, payload, recipient, sender } = options;
 	sender = sender ?? wallets[0];
 
 	gasPrice = gasPrice ?? 5 * 1e9;
@@ -265,10 +243,7 @@ export const makeUsernameResignation = async (
 
 	let builder = app.resolve(TransactionBuilder).gasPrice(gasPrice);
 
-	builder = builder
-		.recipientAddress(recipient)
-		.gasLimit(gasLimit ?? 300_000)
-		.payload(payload);
+	builder = builder.recipientAddress(recipient).gasLimit(gasLimit).payload(payload);
 
 	return buildSignedTransaction(app, builder, sender, options);
 };

@@ -134,124 +134,107 @@ export class ServiceProvider extends Providers.ServiceProvider {
 			this.app.bind(Identifiers.Migrations).to(Migrations).inSingletonScope();
 
 			// Bind factories to allow creating repositories in a transaction context
-			this.app
-				.bind<() => ApiNodeRepository>(Identifiers.ApiNodeRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeApiNodeRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => ApiNodeRepository>(Identifiers.ApiNodeRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeApiNodeRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => BlockRepository>(Identifiers.BlockRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeBlockRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => BlockRepository>(Identifiers.BlockRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeBlockRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => ConfigurationRepository>(Identifiers.ConfigurationRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeConfigurationRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => ConfigurationRepository>(Identifiers.ConfigurationRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeConfigurationRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => ContractRepository>(Identifiers.ContractRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeContractRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => ContractRepository>(Identifiers.ContractRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeContractRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => PeerRepository>(Identifiers.PeerRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makePeerRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => PeerRepository>(Identifiers.PeerRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makePeerRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => PluginRepository>(Identifiers.PluginRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makePluginRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => PluginRepository>(Identifiers.PluginRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makePluginRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => StateRepository>(Identifiers.StateRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeStateRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => StateRepository>(Identifiers.StateRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeStateRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => SystemRepository>(Identifiers.SystemRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeSystemRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => SystemRepository>(Identifiers.SystemRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeSystemRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => TransactionRepository>(Identifiers.TransactionRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeTransactionRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => TransactionRepository>(Identifiers.TransactionRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeTransactionRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => MultiPaymentRepository>(Identifiers.MultiPaymentRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeMultiPaymentRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => MultiPaymentRepository>(Identifiers.MultiPaymentRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeMultiPaymentRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => TokenRepository>(Identifiers.TokenRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeTokenRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => TokenRepository>(Identifiers.TokenRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeTokenRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => TokenHolderRepository>(Identifiers.TokenHolderRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeTokenHolderRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => TokenHolderRepository>(Identifiers.TokenHolderRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeTokenHolderRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => TokenActionRepository>(Identifiers.TokenActionRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeTokenActionRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => TokenActionRepository>(Identifiers.TokenActionRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeTokenActionRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => TokenWhitelistRepository>(Identifiers.TokenWhitelistRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeTokenWhitelistRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => TokenWhitelistRepository>(Identifiers.TokenWhitelistRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeTokenWhitelistRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => ValidatorRoundRepository>(Identifiers.ValidatorRoundRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeValidatorRoundRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => ValidatorRoundRepository>(Identifiers.ValidatorRoundRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeValidatorRoundRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => WalletRepository>(Identifiers.WalletRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeWalletRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => WalletRepository>(Identifiers.WalletRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeWalletRepository(customDataSource),
+			);
 
-			this.app
-				.bind<() => LegacyColdWalletRepository>(Identifiers.LegacyColdWalletRepositoryFactory)
-				.toFactory(
-					() => (customDataSource?: RepositoryDataSource) =>
-						makeLegacyColdWalletRepository(customDataSource ?? dataSource),
-				);
+			this.app.bind<() => LegacyColdWalletRepository>(Identifiers.LegacyColdWalletRepositoryFactory).toFactory(
+				() =>
+					(customDataSource: RepositoryDataSource = dataSource) =>
+						makeLegacyColdWalletRepository(customDataSource),
+			);
 		} catch (rawError) {
 			await this.app.terminate("Failed to configure database!", ensureError(rawError));
 		}

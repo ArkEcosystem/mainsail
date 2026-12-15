@@ -3,7 +3,7 @@ import $protobuf from "protobufjs/minimal.js";
 
 // Common aliases
 const $Reader = $protobuf.Reader, $Writer = $protobuf.Writer, $util = $protobuf.util;
-const $Object = $util.global.Object, $undefined = $util.global.undefined, $Error = $util.global.Error, $TypeError = $util.global.TypeError, $String = $util.global.String, $Array = $util.global.Array, $Number = $util.global.Number, $Boolean = $util.global.Boolean;
+const $Object = $util.global.Object, $undefined = $util.global.undefined, $Error = $util.global.Error, $RangeError = $util.global.RangeError, $TypeError = $util.global.TypeError, $String = $util.global.String, $Array = $util.global.Array, $Number = $util.global.Number, $Boolean = $util.global.Boolean;
 
 // Exported root namespace
 const $root = $protobuf.roots["p2pService"] || ($protobuf.roots["p2pService"] = {});
@@ -133,7 +133,17 @@ export const getApiNodes = $root.getApiNodes = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getApiNodes.ApiNode(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getApiNodes.ApiNode();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -159,6 +169,11 @@ export const getApiNodes = $root.getApiNodes = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -177,7 +192,7 @@ export const getApiNodes = $root.getApiNodes = (() => {
         ApiNode.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -393,7 +408,17 @@ export const getApiNodes = $root.getApiNodes = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getApiNodes.GetApiNodesRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getApiNodes.GetApiNodesRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -406,7 +431,7 @@ export const getApiNodes = $root.getApiNodes = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 }
@@ -415,6 +440,11 @@ export const getApiNodes = $root.getApiNodes = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -434,7 +464,7 @@ export const getApiNodes = $root.getApiNodes = (() => {
         GetApiNodesRequest.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -667,7 +697,17 @@ export const getApiNodes = $root.getApiNodes = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getApiNodes.GetApiNodesResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getApiNodes.GetApiNodesResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -680,7 +720,7 @@ export const getApiNodes = $root.getApiNodes = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 case 2: {
@@ -688,7 +728,7 @@ export const getApiNodes = $root.getApiNodes = (() => {
                             break;
                         if (!(message.apiNodes && message.apiNodes.length))
                             message.apiNodes = [];
-                        message.apiNodes.push($root.getApiNodes.ApiNode.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                        message.apiNodes.push($root.getApiNodes.ApiNode.decode(reader, reader.size(), $undefined, _depth + 1));
                         continue;
                     }
                 }
@@ -697,6 +737,11 @@ export const getApiNodes = $root.getApiNodes = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -716,7 +761,7 @@ export const getApiNodes = $root.getApiNodes = (() => {
         GetApiNodesResponse.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -1038,7 +1083,17 @@ export const shared = $root.shared = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.shared.Headers(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.shared.Headers();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -1107,6 +1162,11 @@ export const shared = $root.shared = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -1125,7 +1185,7 @@ export const shared = $root.shared = (() => {
         Headers.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -1428,7 +1488,17 @@ export const shared = $root.shared = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.shared.PeerLike(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.shared.PeerLike();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -1472,6 +1542,11 @@ export const shared = $root.shared = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -1490,7 +1565,7 @@ export const shared = $root.shared = (() => {
         PeerLike.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -1759,7 +1834,17 @@ export const getBlocks = $root.getBlocks = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getBlocks.GetBlocksRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getBlocks.GetBlocksRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -1790,7 +1875,7 @@ export const getBlocks = $root.getBlocks = (() => {
                 case 3: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 }
@@ -1799,6 +1884,11 @@ export const getBlocks = $root.getBlocks = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -1818,7 +1908,7 @@ export const getBlocks = $root.getBlocks = (() => {
         GetBlocksRequest.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -2070,7 +2160,17 @@ export const getBlocks = $root.getBlocks = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getBlocks.GetBlocksResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getBlocks.GetBlocksResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -2083,7 +2183,7 @@ export const getBlocks = $root.getBlocks = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 case 2: {
@@ -2100,6 +2200,11 @@ export const getBlocks = $root.getBlocks = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -2119,7 +2224,7 @@ export const getBlocks = $root.getBlocks = (() => {
         GetBlocksResponse.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -2408,7 +2513,17 @@ export const getMessages = $root.getMessages = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getMessages.GetMessagesQuery(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getMessages.GetMessagesQuery();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -2461,6 +2576,11 @@ export const getMessages = $root.getMessages = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -2479,7 +2599,7 @@ export const getMessages = $root.getMessages = (() => {
         GetMessagesQuery.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -2752,7 +2872,17 @@ export const getMessages = $root.getMessages = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getMessages.GetMessagesRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getMessages.GetMessagesRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -2765,13 +2895,13 @@ export const getMessages = $root.getMessages = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 case 2: {
                         if (wireType !== 2)
                             break;
-                        message.query = $root.getMessages.GetMessagesQuery.decode(reader, reader.uint32(), $undefined, _depth + 1, message.query);
+                        message.query = $root.getMessages.GetMessagesQuery.decode(reader, reader.size(), $undefined, _depth + 1, message.query);
                         continue;
                     }
                 }
@@ -2780,6 +2910,11 @@ export const getMessages = $root.getMessages = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -2799,7 +2934,7 @@ export const getMessages = $root.getMessages = (() => {
         GetMessagesRequest.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -3059,7 +3194,17 @@ export const getMessages = $root.getMessages = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getMessages.GetMessagesResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getMessages.GetMessagesResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -3072,7 +3217,7 @@ export const getMessages = $root.getMessages = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 case 2: {
@@ -3098,6 +3243,11 @@ export const getMessages = $root.getMessages = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -3116,7 +3266,7 @@ export const getMessages = $root.getMessages = (() => {
         GetMessagesResponse.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -3396,7 +3546,17 @@ export const getPeers = $root.getPeers = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getPeers.GetPeersRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getPeers.GetPeersRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -3409,7 +3569,7 @@ export const getPeers = $root.getPeers = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 }
@@ -3418,6 +3578,11 @@ export const getPeers = $root.getPeers = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -3437,7 +3602,7 @@ export const getPeers = $root.getPeers = (() => {
         GetPeersRequest.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -3670,7 +3835,17 @@ export const getPeers = $root.getPeers = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getPeers.GetPeersResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getPeers.GetPeersResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -3683,7 +3858,7 @@ export const getPeers = $root.getPeers = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 case 2: {
@@ -3691,7 +3866,7 @@ export const getPeers = $root.getPeers = (() => {
                             break;
                         if (!(message.peers && message.peers.length))
                             message.peers = [];
-                        message.peers.push($root.shared.PeerLike.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                        message.peers.push($root.shared.PeerLike.decode(reader, reader.size(), $undefined, _depth + 1));
                         continue;
                     }
                 }
@@ -3700,6 +3875,11 @@ export const getPeers = $root.getPeers = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -3719,7 +3899,7 @@ export const getPeers = $root.getPeers = (() => {
         GetPeersResponse.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -3988,7 +4168,17 @@ export const getProposal = $root.getProposal = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getProposal.GetProposalQuery(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getProposal.GetProposalQuery();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -4023,6 +4213,11 @@ export const getProposal = $root.getProposal = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -4041,7 +4236,7 @@ export const getProposal = $root.getProposal = (() => {
         GetProposalQuery.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -4278,7 +4473,17 @@ export const getProposal = $root.getProposal = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getProposal.GetProposalRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getProposal.GetProposalRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -4291,13 +4496,13 @@ export const getProposal = $root.getProposal = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 case 2: {
                         if (wireType !== 2)
                             break;
-                        message.query = $root.getProposal.GetProposalQuery.decode(reader, reader.uint32(), $undefined, _depth + 1, message.query);
+                        message.query = $root.getProposal.GetProposalQuery.decode(reader, reader.size(), $undefined, _depth + 1, message.query);
                         continue;
                     }
                 }
@@ -4306,6 +4511,11 @@ export const getProposal = $root.getProposal = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -4325,7 +4535,7 @@ export const getProposal = $root.getProposal = (() => {
         GetProposalRequest.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -4570,7 +4780,17 @@ export const getProposal = $root.getProposal = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getProposal.GetProposalResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getProposal.GetProposalResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -4583,7 +4803,7 @@ export const getProposal = $root.getProposal = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 case 2: {
@@ -4601,6 +4821,11 @@ export const getProposal = $root.getProposal = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -4620,7 +4845,7 @@ export const getProposal = $root.getProposal = (() => {
         GetProposalResponse.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -4871,7 +5096,17 @@ export const getStatus = $root.getStatus = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getStatus.GetStatusRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getStatus.GetStatusRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -4884,7 +5119,7 @@ export const getStatus = $root.getStatus = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 }
@@ -4893,6 +5128,11 @@ export const getStatus = $root.getStatus = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -4912,7 +5152,7 @@ export const getStatus = $root.getStatus = (() => {
         GetStatusRequest.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -5154,7 +5394,17 @@ export const getStatus = $root.getStatus = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getStatus.GetStatusResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.getStatus.GetStatusResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -5167,19 +5417,19 @@ export const getStatus = $root.getStatus = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 case 2: {
                         if (wireType !== 2)
                             break;
-                        message.state = $root.getStatus.GetStatusResponse.State.decode(reader, reader.uint32(), $undefined, _depth + 1, message.state);
+                        message.state = $root.getStatus.GetStatusResponse.State.decode(reader, reader.size(), $undefined, _depth + 1, message.state);
                         continue;
                     }
                 case 3: {
                         if (wireType !== 2)
                             break;
-                        message.config = $root.getStatus.GetStatusResponse.Config.decode(reader, reader.uint32(), $undefined, _depth + 1, message.config);
+                        message.config = $root.getStatus.GetStatusResponse.Config.decode(reader, reader.size(), $undefined, _depth + 1, message.config);
                         continue;
                     }
                 }
@@ -5188,6 +5438,11 @@ export const getStatus = $root.getStatus = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -5207,7 +5462,7 @@ export const getStatus = $root.getStatus = (() => {
         GetStatusResponse.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -5462,7 +5717,17 @@ export const getStatus = $root.getStatus = (() => {
                     _depth = 0;
                 if (_depth > $Reader.recursionLimit)
                     throw $Error("max depth exceeded");
-                let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getStatus.GetStatusResponse.State(), value;
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.getStatus.GetStatusResponse.State();
                 while (reader.pos < end) {
                     let start = reader.pos;
                     let tag = reader.tag();
@@ -5497,6 +5762,11 @@ export const getStatus = $root.getStatus = (() => {
                         (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                     }
                 }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
                 if (_end !== $undefined)
                     throw $Error("missing end group");
                 return message;
@@ -5515,7 +5785,7 @@ export const getStatus = $root.getStatus = (() => {
             State.decodeDelimited = function(reader) {
                 if (!(reader instanceof $Reader))
                     reader = new $Reader(reader);
-                return this.decode(reader, reader.uint32());
+                return this.decode(reader, reader.size());
             };
 
             /**
@@ -5756,7 +6026,17 @@ export const getStatus = $root.getStatus = (() => {
                     _depth = 0;
                 if (_depth > $Reader.recursionLimit)
                     throw $Error("max depth exceeded");
-                let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getStatus.GetStatusResponse.Config(), key, value;
+                let end, message, key, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.getStatus.GetStatusResponse.Config();
                 while (reader.pos < end) {
                     let start = reader.pos;
                     let tag = reader.tag();
@@ -5769,7 +6049,7 @@ export const getStatus = $root.getStatus = (() => {
                     case 2: {
                             if (wireType !== 2)
                                 break;
-                            message.network = $root.getStatus.GetStatusResponse.Config.Network.decode(reader, reader.uint32(), $undefined, _depth + 1, message.network);
+                            message.network = $root.getStatus.GetStatusResponse.Config.Network.decode(reader, reader.size(), $undefined, _depth + 1, message.network);
                             continue;
                         }
                     case 3: {
@@ -5777,7 +6057,10 @@ export const getStatus = $root.getStatus = (() => {
                                 break;
                             if (message.plugins === $util.emptyObject)
                                 message.plugins = {};
-                            let end2 = reader.uint32() + reader.pos;
+                            let end2 = reader.size() + reader.pos;
+                            if (end2 > reader.len)
+                                throw $RangeError("index out of range");
+                            reader.len = end2;
                             key = "";
                             value = null;
                             while (reader.pos < end2) {
@@ -5792,11 +6075,14 @@ export const getStatus = $root.getStatus = (() => {
                                 case 2:
                                     if (wireType !== 2)
                                         break;
-                                    value = $root.getStatus.GetStatusResponse.Config.Plugin.decode(reader, reader.uint32(), $undefined, _depth + 1, value);
+                                    value = $root.getStatus.GetStatusResponse.Config.Plugin.decode(reader, reader.size(), $undefined, _depth + 1, value);
                                     continue;
                                 }
                                 reader.skipType(wireType, _depth, tag2);
                             }
+                            if (reader.pos !== end2)
+                                throw $RangeError("index out of range");
+                            reader.len = end;
                             if (key === "__proto__")
                                 $util.makeProp(message.plugins, key);
                             message.plugins[key] = value || new $root.getStatus.GetStatusResponse.Config.Plugin();
@@ -5808,6 +6094,11 @@ export const getStatus = $root.getStatus = (() => {
                         $util.makeProp(message, "$unknowns", false);
                         (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                     }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
                 }
                 if (_end !== $undefined)
                     throw $Error("missing end group");
@@ -5827,7 +6118,7 @@ export const getStatus = $root.getStatus = (() => {
             Config.decodeDelimited = function(reader) {
                 if (!(reader instanceof $Reader))
                     reader = new $Reader(reader);
-                return this.decode(reader, reader.uint32());
+                return this.decode(reader, reader.size());
             };
 
             /**
@@ -6121,7 +6412,17 @@ export const getStatus = $root.getStatus = (() => {
                         _depth = 0;
                     if (_depth > $Reader.recursionLimit)
                         throw $Error("max depth exceeded");
-                    let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getStatus.GetStatusResponse.Config.Network(), value;
+                    let end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.getStatus.GetStatusResponse.Config.Network();
                     while (reader.pos < end) {
                         let start = reader.pos;
                         let tag = reader.tag();
@@ -6161,7 +6462,7 @@ export const getStatus = $root.getStatus = (() => {
                         case 4: {
                                 if (wireType !== 2)
                                     break;
-                                message.token = $root.getStatus.GetStatusResponse.Config.Network.Token.decode(reader, reader.uint32(), $undefined, _depth + 1, message.token);
+                                message.token = $root.getStatus.GetStatusResponse.Config.Network.Token.decode(reader, reader.size(), $undefined, _depth + 1, message.token);
                                 continue;
                             }
                         case 5: {
@@ -6179,6 +6480,11 @@ export const getStatus = $root.getStatus = (() => {
                             $util.makeProp(message, "$unknowns", false);
                             (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                         }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
                     }
                     if (_end !== $undefined)
                         throw $Error("missing end group");
@@ -6198,7 +6504,7 @@ export const getStatus = $root.getStatus = (() => {
                 Network.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
-                    return this.decode(reader, reader.uint32());
+                    return this.decode(reader, reader.size());
                 };
 
                 /**
@@ -6463,7 +6769,17 @@ export const getStatus = $root.getStatus = (() => {
                             _depth = 0;
                         if (_depth > $Reader.recursionLimit)
                             throw $Error("max depth exceeded");
-                        let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getStatus.GetStatusResponse.Config.Network.Token(), value;
+                        let end, message, value;
+                        if (length === $undefined)
+                            end = reader.len;
+                        else {
+                            end = reader.pos + length;
+                            if (end > reader.len)
+                                throw $RangeError("index out of range");
+                            length = reader.len;
+                            reader.len = end;
+                        }
+                        message = _target || new $root.getStatus.GetStatusResponse.Config.Network.Token();
                         while (reader.pos < end) {
                             let start = reader.pos;
                             let tag = reader.tag();
@@ -6498,6 +6814,11 @@ export const getStatus = $root.getStatus = (() => {
                                 (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                             }
                         }
+                        if (length !== $undefined) {
+                            if (reader.pos !== end)
+                                throw $RangeError("index out of range");
+                            reader.len = length;
+                        }
                         if (_end !== $undefined)
                             throw $Error("missing end group");
                         return message;
@@ -6516,7 +6837,7 @@ export const getStatus = $root.getStatus = (() => {
                     Token.decodeDelimited = function(reader) {
                         if (!(reader instanceof $Reader))
                             reader = new $Reader(reader);
-                        return this.decode(reader, reader.uint32());
+                        return this.decode(reader, reader.size());
                     };
 
                     /**
@@ -6767,7 +7088,17 @@ export const getStatus = $root.getStatus = (() => {
                         _depth = 0;
                     if (_depth > $Reader.recursionLimit)
                         throw $Error("max depth exceeded");
-                    let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.getStatus.GetStatusResponse.Config.Plugin(), value;
+                    let end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.getStatus.GetStatusResponse.Config.Plugin();
                     while (reader.pos < end) {
                         let start = reader.pos;
                         let tag = reader.tag();
@@ -6811,6 +7142,11 @@ export const getStatus = $root.getStatus = (() => {
                             (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                         }
                     }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
                     if (_end !== $undefined)
                         throw $Error("missing end group");
                     return message;
@@ -6829,7 +7165,7 @@ export const getStatus = $root.getStatus = (() => {
                 Plugin.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
-                    return this.decode(reader, reader.uint32());
+                    return this.decode(reader, reader.size());
                 };
 
                 /**
@@ -7093,7 +7429,17 @@ export const postMessage = $root.postMessage = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.postMessage.PostMessageRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.postMessage.PostMessageRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -7115,7 +7461,7 @@ export const postMessage = $root.postMessage = (() => {
                 case 2: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 }
@@ -7124,6 +7470,11 @@ export const postMessage = $root.postMessage = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -7143,7 +7494,7 @@ export const postMessage = $root.postMessage = (() => {
         PostMessageRequest.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -7382,7 +7733,17 @@ export const postMessage = $root.postMessage = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.postMessage.PostMessageResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.postMessage.PostMessageResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -7395,7 +7756,7 @@ export const postMessage = $root.postMessage = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 }
@@ -7404,6 +7765,11 @@ export const postMessage = $root.postMessage = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -7423,7 +7789,7 @@ export const postMessage = $root.postMessage = (() => {
         PostMessageResponse.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -7666,7 +8032,17 @@ export const postProposal = $root.postProposal = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.postProposal.PostProposalRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.postProposal.PostProposalRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -7688,7 +8064,7 @@ export const postProposal = $root.postProposal = (() => {
                 case 2: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 }
@@ -7697,6 +8073,11 @@ export const postProposal = $root.postProposal = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -7716,7 +8097,7 @@ export const postProposal = $root.postProposal = (() => {
         PostProposalRequest.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**
@@ -7955,7 +8336,17 @@ export const postProposal = $root.postProposal = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.postProposal.PostProposalResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.postProposal.PostProposalResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -7968,7 +8359,7 @@ export const postProposal = $root.postProposal = (() => {
                 case 1: {
                         if (wireType !== 2)
                             break;
-                        message.headers = $root.shared.Headers.decode(reader, reader.uint32(), $undefined, _depth + 1, message.headers);
+                        message.headers = $root.shared.Headers.decode(reader, reader.size(), $undefined, _depth + 1, message.headers);
                         continue;
                     }
                 }
@@ -7977,6 +8368,11 @@ export const postProposal = $root.postProposal = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -7996,7 +8392,7 @@ export const postProposal = $root.postProposal = (() => {
         PostProposalResponse.decodeDelimited = function(reader) {
             if (!(reader instanceof $Reader))
                 reader = new $Reader(reader);
-            return this.decode(reader, reader.uint32());
+            return this.decode(reader, reader.size());
         };
 
         /**

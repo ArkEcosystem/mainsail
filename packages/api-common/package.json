@@ -31,7 +31,7 @@
 		"ajv": "8.20.0",
 		"joi": "18.3.2",
 		"micromatch": "4.0.8",
-		"rate-limiter-flexible": "11.6.2"
+		"rate-limiter-flexible": "11.7.1"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",
