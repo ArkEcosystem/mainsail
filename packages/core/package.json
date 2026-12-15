@@ -1,6 +1,6 @@
 {
 	"name": "@mainsail/core",
-	"version": "0.0.1-rc.9",
+	"version": "0.0.1-rc.10",
 	"description": "Core CLI commands for the Mainsail blockchain",
 	"license": "GPL-3.0-only",
 	"contributors": [],
@@ -88,7 +88,7 @@
 		"env-paths": "4.0.0",
 		"envfile": "7.1.0",
 		"fs-extra": "11.4.1",
-		"got": "16.2.0",
+		"got": "16.3.2",
 		"joi": "18.3.2",
 		"kleur": "4.1.5",
 		"prompts": "2.4.2"

@@ -20,7 +20,6 @@ export const publicLookup: LookupFunction = (hostname, options, callback) => {
 			return;
 		}
 
-		// eslint-disable-next-line unicorn/no-null
 		callback(null, result, family);
 	});
 };

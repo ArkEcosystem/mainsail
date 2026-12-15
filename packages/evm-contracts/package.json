@@ -1,6 +1,6 @@
 {
 	"name": "@mainsail/evm-contracts",
-	"version": "0.0.1-rc.9",
+	"version": "0.0.1-rc.10",
 	"description": "EVM Contract ABIs for the Mainsail blockchain",
 	"license": "GPL-3.0-only",
 	"contributors": [],
@@ -20,7 +20,7 @@
 		"uvu": "tsx --tsconfig ../../tsconfig.test.json ./node_modules/uvu/bin.js"
 	},
 	"dependencies": {
-		"viem": "2.58.8"
+		"viem": "2.58.13"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",

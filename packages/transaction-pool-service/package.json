@@ -1,6 +1,6 @@
 {
 	"name": "@mainsail/transaction-pool-service",
-	"version": "0.0.1-rc.9",
+	"version": "0.0.1-rc.10",
 	"description": "Transaction Pool Service for Mainsail blockchain",
 	"license": "GPL-3.0-only",
 	"contributors": [],
@@ -27,7 +27,7 @@
 		"@mainsail/utils": "workspace:*",
 		"better-sqlite3": "13.2.0",
 		"fs-extra": "11.4.1",
-		"heap-js": "4.0.0",
+		"heap-js": "4.0.1",
 		"joi": "18.3.2"
 	},
 	"devDependencies": {

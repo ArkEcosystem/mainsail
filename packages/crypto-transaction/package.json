@@ -1,6 +1,6 @@
 {
 	"name": "@mainsail/crypto-transaction",
-	"version": "0.0.1-rc.9",
+	"version": "0.0.1-rc.10",
 	"description": "Crypto transaction utilities for the Mainsail blockchain",
 	"license": "GPL-3.0-only",
 	"contributors": [],
@@ -26,7 +26,7 @@
 		"@mainsail/kernel": "workspace:*",
 		"@mainsail/utils": "workspace:*",
 		"ajv": "8.20.0",
-		"viem": "2.58.8"
+		"viem": "2.58.13"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",

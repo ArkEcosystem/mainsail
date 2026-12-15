@@ -1,6 +1,6 @@
 {
 	"name": "@mainsail/container",
-	"version": "0.0.1-rc.9",
+	"version": "0.0.1-rc.10",
 	"description": "Container for the Mainsail blockchain",
 	"license": "GPL-3.0-only",
 	"contributors": [],
@@ -20,7 +20,7 @@
 		"uvu": "tsx --tsconfig ../../tsconfig.test.json ./node_modules/uvu/bin.js"
 	},
 	"dependencies": {
-		"inversify": "8.3.0",
+		"inversify": "8.3.1",
 		"reflect-metadata": "0.2.2"
 	},
 	"devDependencies": {

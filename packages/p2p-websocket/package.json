@@ -1,6 +1,6 @@
 {
 	"name": "@mainsail/p2p-websocket",
-	"version": "0.0.1-rc.9",
+	"version": "0.0.1-rc.10",
 	"description": "WebSocket transport for the Mainsail P2P layer",
 	"license": "GPL-3.0-only",
 	"contributors": [],
@@ -27,15 +27,15 @@
 		"@mainsail/exceptions": "workspace:*",
 		"@mainsail/kernel": "workspace:*",
 		"@mainsail/utils": "workspace:*",
-		"joi": "18.2.5",
-		"semver": "7.8.5",
-		"ws": "8.21.3"
+		"joi": "18.3.2",
+		"semver": "7.8.6",
+		"ws": "8.23.2"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",
 		"@mainsail/test-runner": "workspace:*",
 		"@types/semver": "7.8.0",
-		"@types/ws": "8.18.1",
+		"@types/ws": "8.18.2",
 		"uvu": "0.5.6"
 	},
 	"engines": {

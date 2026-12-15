@@ -1,6 +1,6 @@
 {
 	"name": "@mainsail/utils",
-	"version": "0.0.1-rc.9",
+	"version": "0.0.1-rc.10",
 	"description": "Performance oriented implementations of commonly used functions in TypeScript.",
 	"license": "GPL-3.0-only",
 	"contributors": [],
@@ -32,7 +32,7 @@
 		"ipaddr.js": "2.5.0",
 		"micromatch": "4.0.8",
 		"type-fest": "6.0.3",
-		"viem": "2.58.8"
+		"viem": "2.58.13"
 	},
 	"devDependencies": {
 		"@hapi/boom": "10.0.1",

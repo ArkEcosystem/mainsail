@@ -1,6 +1,6 @@
 {
 	"name": "@mainsail/configuration-generator",
-	"version": "0.0.1-rc.9",
+	"version": "0.0.1-rc.10",
 	"description": "Configuration generator for the Mainsail blockchain",
 	"license": "GPL-3.0-only",
 	"contributors": [],
@@ -49,7 +49,7 @@
 		"envfile": "7.1.0",
 		"fs-extra": "11.4.1",
 		"tmp": "0.2.7",
-		"viem": "2.58.8"
+		"viem": "2.58.13"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",

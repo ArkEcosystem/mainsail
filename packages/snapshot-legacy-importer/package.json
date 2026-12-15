@@ -1,6 +1,6 @@
 {
 	"name": "@mainsail/snapshot-legacy-importer",
-	"version": "0.0.1-rc.9",
+	"version": "0.0.1-rc.10",
 	"description": "Mainsail V3 legacy state importer",
 	"license": "GPL-3.0-only",
 	"contributors": [],
@@ -27,7 +27,7 @@
 		"@mainsail/snapshot-legacy-exporter": "workspace:*",
 		"@mainsail/utils": "workspace:*",
 		"bstring": "0.3.9",
-		"viem": "2.58.8"
+		"viem": "2.58.13"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",

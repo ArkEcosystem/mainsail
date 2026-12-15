@@ -1,6 +1,6 @@
 {
 	"name": "@mainsail/p2p-service",
-	"version": "0.0.1-rc.9",
+	"version": "0.0.1-rc.10",
 	"description": "P2P service for the Mainsail blockchain",
 	"license": "GPL-3.0-only",
 	"contributors": [],
@@ -30,10 +30,10 @@
 		"@mainsail/exceptions": "workspace:*",
 		"@mainsail/kernel": "workspace:*",
 		"@mainsail/utils": "workspace:*",
-		"fs-extra": "11.4.0",
-		"joi": "18.2.5",
+		"fs-extra": "11.4.1",
+		"joi": "18.3.2",
 		"long": "5.3.2",
-		"protobufjs": "8.7.2"
+		"protobufjs": "8.8.1"
 	},
 	"devDependencies": {
 		"@mainsail/contracts": "workspace:*",
@@ -41,7 +41,7 @@
 		"@mainsail/test-runner": "workspace:*",
 		"@mainsail/validation": "workspace:*",
 		"@types/fs-extra": "11.0.4",
-		"protobufjs-cli": "2.6.2",
+		"protobufjs-cli": "2.7.1",
 		"uvu": "0.5.6"
 	},
 	"engines": {
