@@ -41,7 +41,8 @@ const makeIpc = () => {
 
 			return new Promise((resolve, reject) => {
 				pending.add(reject);
-				ipc.respond(...arguments_)
+				new Promise((turn) => setImmediate(turn))
+					.then(async () => ipc.respond(...arguments_))
 					.then(resolve, reject)
 					.finally(() => pending.delete(reject));
 			});
@@ -289,7 +290,7 @@ describe<{
 		assert.equal(context.spawned, 1);
 	});
 
-	it("onCommit respawns a stopped worker at the committed block and restores the peer count", async ({
+	it("respawns an exited worker with its flags, the block committed meanwhile and the peer count", async ({
 		worker,
 		ipc,
 		subprocesses,
@@ -302,7 +303,7 @@ describe<{
 		const replacement = addReplacement(subprocesses);
 		const kill = spy(ipc, "kill");
 		p2pRepository.getActivePeers = () => [{}, {}];
-		ipc.stop();
+		ipc.exit();
 
 		await worker.onCommit(makeUnit(11));
 		await waitFor(() => respawned(logs));
@@ -318,18 +319,23 @@ describe<{
 			["start", 10],
 		]);
 		assert.equal(logs, [
-			["warn", "Respawning the evm-api worker"],
+			["warn", "Respawning the evm-api worker because it exited"],
 			["info", "Respawned the evm-api worker"],
 		]);
 	});
 
-	it("onCommit respawns when the worker dies during the commit", async ({ worker, ipc, subprocesses, logs }) => {
+	it("respawns without an error log when the worker dies during the commit", async ({
+		worker,
+		ipc,
+		subprocesses,
+		logs,
+	}) => {
 		await startWorker(worker);
 
 		const replacement = addReplacement(subprocesses);
 		ipc.respond = async (method) => {
 			if (method === "commit") {
-				ipc.stop();
+				ipc.exit();
 			}
 		};
 
@@ -355,22 +361,6 @@ describe<{
 		assert.equal(replacement.requests[1], ["start", 10]);
 	});
 
-	it("ignores the exit of a worker it already replaced", async (context) => {
-		const { worker, ipc, subprocesses, logs } = context;
-		await startWorker(worker);
-
-		const replacement = addReplacement(subprocesses);
-		ipc.exit();
-		await waitFor(() => respawned(logs));
-
-		ipc.exit();
-		await settle();
-
-		assert.equal(context.spawned, 2);
-		assert.true(respawned(logs));
-		assert.false(replacement.isStopped());
-	});
-
 	it("respawns the worker when a commit does not finish in time", async ({ worker, ipc, subprocesses, logs }) => {
 		await startWorker(worker);
 		const fake = clock({ toFake: ["setTimeout", "clearTimeout"] });
@@ -388,6 +378,7 @@ describe<{
 
 		assert.true(ipc.isStopped());
 		assert.equal(replacement.requests[1], ["start", 11]);
+		assert.equal(logs[0], ["warn", "Respawning the evm-api worker because a commit did not finish in time"]);
 	});
 
 	it("keeps the worker when a commit finishes in time", async (context) => {
@@ -456,7 +447,7 @@ describe<{
 
 		assert.equal(context.spawned, 2);
 		assert.length(
-			logs.filter(([, message]) => message === "Respawning the evm-api worker"),
+			logs.filter(([level]) => level === "warn"),
 			1,
 		);
 
@@ -467,20 +458,6 @@ describe<{
 		await waitFor(() => respawned(logs, 2));
 		assert.true(replacement.isStopped());
 		assert.equal(next.requests[1], ["start", 12]);
-	});
-
-	it("starts the respawn from any request that finds the worker stopped", async (context) => {
-		const { worker, ipc, subprocesses, logs } = context;
-		await startWorker(worker);
-
-		const replacement = addReplacement(subprocesses);
-		ipc.stop();
-
-		await worker.setPeerCount(5);
-		await waitFor(() => respawned(logs));
-
-		assert.equal(context.spawned, 2);
-		assert.equal(replacement.requests[1], ["start", 10]);
 	});
 
 	it("respawns once when the worker dies with several requests in flight", async (context) => {
@@ -511,9 +488,9 @@ describe<{
 		const boot = deferred();
 		const replacement = addReplacement(subprocesses);
 		replacement.respond = async (method) => (method === "boot" ? boot.promise : undefined);
-		ipc.stop();
+		ipc.exit();
 
-		await worker.onCommit(makeUnit(11));
+		await within(worker.onCommit(makeUnit(11)));
 		await waitFor(() => replacement.requests.length === 1);
 
 		await within(worker.setPeerCount(5));
@@ -540,9 +517,8 @@ describe<{
 		const start = deferred();
 		const replacement = addReplacement(subprocesses);
 		replacement.respond = async (method) => (method === "start" ? start.promise : undefined);
-		ipc.stop();
+		ipc.exit();
 
-		await worker.onCommit(makeUnit(11));
 		await waitFor(() => replacement.requests.length === 3);
 
 		assert.equal(replacement.requests[2], ["setPeerCount", 0]);
@@ -562,13 +538,10 @@ describe<{
 
 		const replacement = addReplacement(subprocesses);
 		addReplacement(subprocesses);
-		ipc.stop();
-
-		await worker.onCommit(makeUnit(11));
+		ipc.exit();
 		await waitFor(() => respawned(logs));
 
-		replacement.stop();
-		await worker.onCommit(makeUnit(12));
+		replacement.exit();
 		await waitFor(() => respawned(logs, 2));
 
 		assert.equal(context.spawned, 3);
@@ -586,15 +559,14 @@ describe<{
 					throw error;
 				}
 			};
-			ipc.stop();
+			ipc.exit();
 
-			await worker.onCommit(makeUnit(11));
 			await waitFor(() => terminations.length === 1);
 
 			assert.equal(terminations[0], ["evm-api worker failed to respawn", error]);
 			assert.false(respawned(context.logs));
 
-			replacement.stop();
+			replacement.exit();
 			await assert.resolves(() => worker.setPeerCount(5));
 			await assert.resolves(() => worker.onCommit(makeUnit(12)));
 			await settle();
@@ -618,9 +590,8 @@ describe<{
 				throw new Error("boot failed");
 			}
 		};
-		ipc.stop();
+		ipc.exit();
 
-		await worker.onCommit(makeUnit(11));
 		await waitFor(() => terminations.length === 1);
 
 		await assert.resolves(() => worker.setPeerCount(5));
@@ -639,13 +610,11 @@ describe<{
 
 		const replacement = addReplacement(subprocesses);
 		replacement.respond = async (method) => (method === "start" ? new Promise(() => {}) : undefined);
-		ipc.stop();
+		ipc.exit();
 
-		await worker.onCommit(makeUnit(11));
 		await waitFor(() => replacement.requests.length === 3);
 
-		replacement.stop();
-		await worker.onCommit(makeUnit(12));
+		replacement.exit();
 		await waitFor(() => terminations.length === 1);
 		await settle();
 
@@ -663,9 +632,8 @@ describe<{
 
 			return 0;
 		};
-		ipc.stop();
+		ipc.exit();
 
-		await worker.onCommit(makeUnit(11));
 		const disposed = worker.dispose();
 		kill.resolve();
 		await within(disposed);
@@ -686,9 +654,8 @@ describe<{
 		replacement.respond = async (method) => (method === "boot" ? new Promise(() => {}) : undefined);
 		const kill = spy(replacement, "kill");
 		const dispose = spy(replacement, "dispose");
-		ipc.stop();
+		ipc.exit();
 
-		await worker.onCommit(makeUnit(11));
 		await waitFor(() => replacement.requests.length === 1);
 		await within(worker.dispose());
 		await settle();
@@ -711,9 +678,8 @@ describe<{
 		replacement.respond = async (method) => (method === "start" ? start.promise : undefined);
 		const kill = spy(replacement, "kill");
 		const dispose = spy(replacement, "dispose");
-		ipc.stop();
+		ipc.exit();
 
-		await worker.onCommit(makeUnit(11));
 		await waitFor(() => replacement.requests.length === 3);
 		const disposed = worker.dispose();
 		await settle();
@@ -742,9 +708,8 @@ describe<{
 
 		const replacement = addReplacement(subprocesses);
 		replacement.respond = async (method) => (method === "boot" ? new Promise(() => {}) : undefined);
-		ipc.stop();
+		ipc.exit();
 
-		await worker.onCommit(makeUnit(11));
 		await waitFor(() => replacement.requests.length === 1);
 		await worker.kill();
 		await settle();
@@ -775,9 +740,8 @@ describe<{
 
 			return new Promise<never>(() => {});
 		};
-		ipc.stop();
+		ipc.exit();
 
-		await worker.onCommit(makeUnit(11));
 		await waitFor(() => disposed !== undefined);
 		await within(disposed!);
 

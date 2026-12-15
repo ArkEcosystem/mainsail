@@ -106,7 +106,7 @@ export class Worker implements Contracts.Evm.Worker {
 	async onCommit(unit: Contracts.Processor.ProcessableUnit): Promise<void> {
 		this.#blockNumber = unit.blockNumber;
 
-		const timeout = setTimeout(() => this.#respawn(), COMMIT_TIMEOUT);
+		const timeout = setTimeout(() => this.#respawn("a commit did not finish in time"), COMMIT_TIMEOUT);
 		this.#commitTimeouts.add(timeout);
 
 		void this.#sendIfRunning("commit", unit.blockNumber).finally(() => {
@@ -122,11 +122,7 @@ export class Worker implements Contracts.Evm.Worker {
 	#createSubprocess(): Contracts.Kernel.IPC.Subprocess {
 		const subprocess = this.createWorkerSubprocess();
 
-		subprocess.onExit(() => {
-			if (subprocess === this.ipcSubprocess) {
-				this.#respawn();
-			}
-		});
+		subprocess.onExit(() => this.#respawn("it exited"));
 
 		return subprocess;
 	}
@@ -136,33 +132,31 @@ export class Worker implements Contracts.Evm.Worker {
 	}
 
 	async #sendIfRunning(method: string, ...arguments_: unknown[]): Promise<void> {
-		if (this.#isRunning()) {
-			try {
-				return await this.#send(method, ...arguments_);
-			} catch (error) {
-				if (this.#isRunning()) {
-					this.logger.error(`evm-api worker failed to ${method}: ${(error as Error).message}`);
-
-					return;
-				}
-			}
+		if (!this.#isRunning()) {
+			return;
 		}
 
-		this.#respawn();
+		try {
+			await this.#send(method, ...arguments_);
+		} catch (error) {
+			if (this.#isRunning()) {
+				this.logger.error(`evm-api worker failed to ${method}: ${(error as Error).message}`);
+			}
+		}
 	}
 
-	#respawn(): void {
+	#respawn(reason: string): void {
 		if (!this.#started || this.#stopping || this.#respawning) {
 			return;
 		}
 
 		this.#started = false;
 		this.#respawning = true;
-		this.#respawnPromise = this.#doRespawn();
+		this.#respawnPromise = this.#doRespawn(reason);
 	}
 
-	async #doRespawn(): Promise<void> {
-		this.logger.warn("Respawning the evm-api worker");
+	async #doRespawn(reason: string): Promise<void> {
+		this.logger.warn(`Respawning the evm-api worker because ${reason}`);
 
 		try {
 			await this.ipcSubprocess.kill();
@@ -181,7 +175,7 @@ export class Worker implements Contracts.Evm.Worker {
 
 			const start = this.ipcSubprocess.sendRequest("start", this.#blockNumber);
 			this.#respawning = false;
-			void this.handle({ data: undefined, name: Events.PeerEvent.Added });
+			void this.setPeerCount(this.p2pRepository.getActivePeers().length);
 			await start;
 		} catch (error) {
 			if (!this.#stopping) {
