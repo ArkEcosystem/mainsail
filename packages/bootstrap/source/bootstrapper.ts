@@ -77,7 +77,7 @@ export class Bootstrapper {
 
 		await this.validatorRepository.printLoadedValidators();
 
-		void this.txPoolWorker
+		await this.txPoolWorker
 			.start(this.stateStore.getBlockNumber())
 			.catch((error) => this.app.terminate("tx-pool worker failed to start", error));
 
