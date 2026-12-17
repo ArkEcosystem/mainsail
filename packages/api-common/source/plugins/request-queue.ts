@@ -11,6 +11,8 @@ type Waiter = (admitted: boolean) => void;
 
 const slot = "request-queue";
 
+const isQueued = (request: Hapi.Request): boolean => request.route.settings.plugins?.["requestQueue"]?.enabled === true;
+
 export const requestQueue = {
 	name: "request-queue",
 	once: true,
@@ -23,32 +25,59 @@ export const requestQueue = {
 		const waiting = new Set<Waiter>();
 		let active = 0;
 
+		const refuse = (h: Hapi.ResponseToolkit): Hapi.ResponseObject =>
+			h.response(payload).code(statusCode).takeover();
+
+		const canWait = (): boolean => waiting.size < options.queued;
+
+		const wait = (request: Hapi.Request): Promise<boolean> =>
+			new Promise((resolve) => {
+				const waiter: Waiter = (admitted) => {
+					request.plugins[slot] = admitted || undefined;
+					resolve(admitted);
+				};
+
+				waiting.add(waiter);
+				request.plugins[slot] = waiter;
+				request.raw.res.once("close", () => waiting.delete(waiter) && waiter(false));
+			});
+
+		server.ext({
+			method: (request: Hapi.Request, h: Hapi.ResponseToolkit) => {
+				if (!isQueued(request)) {
+					return h.continue;
+				}
+
+				if (active >= options.concurrent && !canWait()) {
+					return refuse(h);
+				}
+
+				return h.continue;
+			},
+			type: "onPreAuth",
+		});
+
 		server.ext({
 			method: async (request: Hapi.Request, h: Hapi.ResponseToolkit) => {
-				if (request.route.settings.plugins?.["requestQueue"]?.enabled !== true) {
+				if (!isQueued(request)) {
 					return h.continue;
 				}
 
 				if (active < options.concurrent) {
 					active++;
 					request.plugins[slot] = true;
-				} else if (waiting.size < options.queued) {
-					await new Promise<void>((resolve) => {
-						const waiter: Waiter = (admitted) => {
-							request.plugins[slot] = admitted || undefined;
-							resolve();
-						};
 
-						waiting.add(waiter);
-						request.plugins[slot] = waiter;
-					});
-				} else {
-					return h.response(payload).code(statusCode).takeover();
+					return h.continue;
 				}
 
-				return h.continue;
+				if (!canWait()) {
+					return refuse(h);
+				}
+
+				return (await wait(request)) ? h.continue : h.close;
 			},
-			type: "onPreAuth",
+			options: { before: "cost-rate-limit" },
+			type: "onPreHandler",
 		});
 
 		server.events.on("response", (request: Hapi.Request) => {
