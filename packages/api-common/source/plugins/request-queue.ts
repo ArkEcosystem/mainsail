@@ -13,6 +13,13 @@ const slot = "request-queue";
 
 const isQueued = (request: Hapi.Request): boolean => request.route.settings.plugins?.["requestQueue"]?.enabled === true;
 
+const payloadSize = (request: Hapi.Request): { maxBytes: number; size: number } => {
+	const maxBytes = request.route.settings.payload?.maxBytes ?? 0;
+	const length = Number(request.headers["content-length"]);
+
+	return { maxBytes, size: length < maxBytes ? length : maxBytes };
+};
+
 export const requestQueue = {
 	name: "request-queue",
 	once: true,
@@ -24,20 +31,24 @@ export const requestQueue = {
 		const { payload, statusCode } = Boom.tooManyRequests("Too many concurrent requests").output;
 		const waiting = new Set<Waiter>();
 		let active = 0;
+		let waitingBytes = 0;
 
 		const refuse = (h: Hapi.ResponseToolkit): Hapi.ResponseObject =>
 			h.response(payload).code(statusCode).takeover();
 
-		const canWait = (): boolean => waiting.size < options.queued;
+		const canWait = (maxBytes: number, size: number): boolean =>
+			waiting.size < options.queued && (size === 0 || waitingBytes + size <= options.concurrent * maxBytes);
 
-		const wait = (request: Hapi.Request): Promise<boolean> =>
+		const wait = (request: Hapi.Request, size: number): Promise<boolean> =>
 			new Promise((resolve) => {
 				const waiter: Waiter = (admitted) => {
+					waitingBytes -= size;
 					request.plugins[slot] = admitted || undefined;
 					resolve(admitted);
 				};
 
 				waiting.add(waiter);
+				waitingBytes += size;
 				request.plugins[slot] = waiter;
 				request.raw.res.once("close", () => waiting.delete(waiter) && waiter(false));
 			});
@@ -48,7 +59,9 @@ export const requestQueue = {
 					return h.continue;
 				}
 
-				if (active >= options.concurrent && !canWait()) {
+				const { maxBytes, size } = payloadSize(request);
+
+				if (active >= options.concurrent && !canWait(maxBytes, size)) {
 					return refuse(h);
 				}
 
@@ -70,11 +83,13 @@ export const requestQueue = {
 					return h.continue;
 				}
 
-				if (!canWait()) {
+				const { maxBytes, size } = payloadSize(request);
+
+				if (!canWait(maxBytes, size)) {
 					return refuse(h);
 				}
 
-				return (await wait(request)) ? h.continue : h.close;
+				return (await wait(request, size)) ? h.continue : h.close;
 			},
 			options: { before: "cost-rate-limit" },
 			type: "onPreHandler",

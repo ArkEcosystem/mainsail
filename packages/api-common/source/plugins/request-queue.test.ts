@@ -455,4 +455,156 @@ describe("requestQueue", ({ it, beforeAll, afterAll, assert, nock, spy }) => {
 		assert.is((await second).statusCode, 200);
 		assert.is((await second).headers["x-ratelimit-remaining"], "0");
 	});
+
+	it("should let payloads wait for a slot only while they fit into the slots together", async () => {
+		const { releaseAll, releaseOne, server, started, waitFor } = await makeServer({ concurrent: 1, queued: 4 });
+		const held = (name: string, length: number) =>
+			server.inject({ method: "POST", payload: { a: "x".repeat(length - 8) }, url: `/held?name=${name}` });
+
+		const running = server.inject("/slow?name=a");
+		await waitFor(() => started.length === 1);
+
+		const waiting = [held("b", 600_000), held("c", 448_576)];
+
+		assert.is((await within(held("d", 9)))?.statusCode, 429);
+
+		releaseOne();
+		await waitFor(() => started.length === 2);
+		waiting.push(held("e", 600_000));
+
+		assert.is((await within(held("f", 9)))?.statusCode, 429);
+
+		releaseOne();
+		await waitFor(() => started.length === 3);
+		releaseOne();
+		await waitFor(() => started.length === 4);
+		releaseAll();
+
+		assert.equal(started, ["a", "b", "c", "e"]);
+		assert.equal(
+			(await Promise.all([running, ...waiting])).map((response) => response.statusCode),
+			[200, 200, 200, 200],
+		);
+	});
+
+	it("should let a request without a payload wait while payloads fill the slots", async () => {
+		const { releaseAll, seen, server, started, waitFor } = await makeServer({ concurrent: 1, queued: 4 });
+
+		const running = server.inject("/slow?name=a");
+		await waitFor(() => started.length === 1);
+
+		const waiting = [server.inject({ method: "POST", payload: { a: "x".repeat(1_048_568) }, url: "/held?name=b" })];
+		await waitFor(() => seen.validated === 1);
+		waiting.push(server.inject("/slow?name=c"));
+
+		assert.undefined(await within(waiting[1], 50));
+
+		releaseAll();
+		await waitFor(() => started.length === 2);
+		releaseAll();
+		await waitFor(() => started.length === 3);
+		releaseAll();
+
+		assert.equal(
+			(await Promise.all([running, ...waiting])).map((response) => response.statusCode),
+			[200, 200, 200],
+		);
+	});
+
+	it("should refuse a payload that no longer fits once it has arrived", async () => {
+		const { releaseAll, seen, server, started, waitFor } = await makeServer({ concurrent: 1, queued: 4 });
+		await server.start();
+
+		const late = startUpload(server, "/held?name=late", "Content-Length: 600000");
+		const answer = new Promise<string>((resolve) => late.once("data", (data) => resolve(data.toString())));
+		await waitFor(() => seen.arrived === 1);
+
+		const running = server.inject("/slow?name=a");
+		await waitFor(() => started.length === 1);
+		const waiting = server.inject({ method: "POST", payload: { a: "x".repeat(599_992) }, url: "/held?name=b" });
+		await waitFor(() => seen.validated === 1);
+
+		late.write(`{"a":"${"x".repeat(599_992)}"}`);
+
+		try {
+			assert.match((await within(answer)) ?? "", /^HTTP\/1\.1 429/);
+		} finally {
+			releaseAll();
+			await waitFor(() => started.length === 2);
+			releaseAll();
+			late.destroy();
+			await Promise.all([running, waiting]);
+			await server.stop();
+		}
+	});
+
+	it("should count a waiting payload of unknown size as a full payload", async () => {
+		const { releaseAll, seen, server, started, waitFor } = await makeServer({ concurrent: 1, queued: 4 });
+		await server.start();
+
+		const running = server.inject("/slow?name=a");
+		await waitFor(() => started.length === 1);
+		const waiting = startUpload(server, "/held?name=b", "Transfer-Encoding: chunked");
+		waiting.write('7\r\n{"a":1}\r\n0\r\n\r\n');
+		await waitFor(() => seen.validated === 1);
+		const next = await within(server.inject({ method: "POST", payload: {}, url: "/held?name=c" }));
+
+		try {
+			assert.is(next?.statusCode, 429);
+		} finally {
+			releaseAll();
+			await waitFor(() => started.length === 2);
+			releaseAll();
+			waiting.destroy();
+			await running;
+			await server.stop();
+		}
+	});
+
+	it("should refuse a payload that cannot wait before it arrives", async () => {
+		const { releaseAll, seen, server, started, waitFor } = await makeServer({ concurrent: 1, queued: 4 });
+		await server.start();
+
+		const running = server.inject("/slow?name=a");
+		await waitFor(() => started.length === 1);
+		const waiting = server.inject({ method: "POST", payload: { a: "x".repeat(1_048_568) }, url: "/held?name=b" });
+		await waitFor(() => seen.validated === 1);
+
+		const late = startUpload(server, "/held?name=late", "Content-Length: 9");
+		const answer = new Promise<string>((resolve) => late.once("data", (data) => resolve(data.toString())));
+
+		try {
+			assert.match((await within(answer)) ?? "", /^HTTP\/1\.1 429/);
+		} finally {
+			releaseAll();
+			await waitFor(() => started.length === 2);
+			releaseAll();
+			late.destroy();
+			await Promise.all([running, waiting]);
+			await server.stop();
+		}
+	});
+
+	it("should let one full payload wait for each request that may run", async () => {
+		const { releaseAll, seen, server, started, waitFor } = await makeServer({ concurrent: 2, queued: 4 });
+		const held = (name: string) =>
+			server.inject({ method: "POST", payload: { a: "x".repeat(1_048_568) }, url: `/held?name=${name}` });
+
+		const running = [server.inject("/slow?name=a"), server.inject("/slow?name=b")];
+		await waitFor(() => started.length === 2);
+
+		const waiting = [held("c"), held("d")];
+		await waitFor(() => seen.validated === 2);
+
+		assert.is((await within(held("e")))?.statusCode, 429);
+
+		releaseAll();
+		await waitFor(() => started.length === 4);
+		releaseAll();
+
+		assert.equal(
+			(await Promise.all([...running, ...waiting])).map((response) => response.statusCode),
+			[200, 200, 200, 200],
+		);
+	});
 });
