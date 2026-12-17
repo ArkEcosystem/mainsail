@@ -105,6 +105,9 @@ export class ServiceProvider extends AbstractServiceProvider<Server> {
 				plugin: Plugins.requestQueue,
 			},
 			{
+				plugin: Plugins.uploadTimeout,
+			},
+			{
 				plugin: Plugins.rpcResponseHandler,
 			},
 		] as unknown as Plugin<unknown>[];

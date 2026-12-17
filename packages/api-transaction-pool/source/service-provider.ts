@@ -98,6 +98,7 @@ export class ServiceProvider extends AbstractServiceProvider<Server> {
 				options: config.requestQueue,
 				plugin: Plugins.requestQueue,
 			},
+			{ plugin: Plugins.uploadTimeout },
 			{ plugin: Plugins.pagination },
 		] as unknown as Plugin<unknown>[];
 	}
