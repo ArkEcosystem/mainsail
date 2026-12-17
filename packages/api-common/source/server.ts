@@ -67,6 +67,12 @@ export abstract class AbstractServer {
 			IpAddress.canonicalAddress(request.info.remoteAddress) === undefined ? Boom.forbidden() : h.continue,
 		);
 
+		this.server.ext("onRequest", ({ headers }, h) =>
+			headers["content-encoding"] === undefined || headers["content-encoding"] === "identity"
+				? h.continue
+				: Boom.unsupportedMediaType("Encoded payloads are not accepted"),
+		);
+
 		this.server.ext("onPreHandler", (request, h) => {
 			request.headers["content-type"] = "application/json";
 			return h.continue;
