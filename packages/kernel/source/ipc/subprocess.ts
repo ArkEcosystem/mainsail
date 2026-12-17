@@ -12,6 +12,7 @@ export class Subprocess implements Contracts.Kernel.IPC.Subprocess {
 	private readonly workerName: string;
 	private readonly callbacks = new Map<number, Contracts.Kernel.IPC.RequestCallback<unknown>>();
 	private readonly eventHandlers = new Map<string, Contracts.Kernel.IPC.EventCallback<unknown>>();
+	readonly #exitListeners = new Set<() => void>();
 	#stopped?: Error;
 	#drainPromise?: Promise<void>;
 	#drainResolve?: () => void;
@@ -39,6 +40,10 @@ export class Subprocess implements Contracts.Kernel.IPC.Subprocess {
 		this.subprocess.on("exit", (code) => {
 			logger.debug(`Worker ${this.workerName} stopped with exit code ${code}`);
 			this.#stop(new Error(`Worker ${this.workerName} stopped with exit code ${code}`));
+
+			for (const listener of this.#exitListeners) {
+				listener();
+			}
 		});
 		// A reply that fails to deserialize cannot be matched back to its request id, so the
 		// pending callback can never be settled. Reject everything in flight to avoid a silent
@@ -102,6 +107,10 @@ export class Subprocess implements Contracts.Kernel.IPC.Subprocess {
 
 	public getQueueSize(): number {
 		return this.callbacks.size;
+	}
+
+	public onExit(listener: () => void): void {
+		this.#exitListeners.add(listener);
 	}
 
 	public isStopped(): boolean {
