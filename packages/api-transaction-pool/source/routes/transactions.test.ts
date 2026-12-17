@@ -1,6 +1,7 @@
 import type { Plugin, ServerInjectResponse } from "@hapi/hapi";
 
 import { describe } from "@mainsail/test-runner";
+import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
 
 import { makeTransaction } from "../../test/fixtures/transactions";
 import { bootstrapServer, makeConfiguration } from "../../test/helpers/server";
@@ -160,6 +161,27 @@ describe<{
 		} finally {
 			await serviceProvider.dispose();
 		}
+	});
+
+	it("POST /api/transactions - refuses an encoded payload", async ({ processor, server }) => {
+		const process = spy(processor, "process");
+
+		for (const [encoding, encode] of [
+			["gzip", gzipSync],
+			["deflate", deflateSync],
+			["br", brotliCompressSync],
+		] as const) {
+			const response = await server.inject({
+				headers: { "content-encoding": encoding, "content-type": "application/json" },
+				method: "POST",
+				payload: encode(JSON.stringify({ transactions: ["deadbeef"] })),
+				url: "/api/transactions",
+			});
+
+			assert.is(response.statusCode, 415);
+		}
+
+		process.neverCalled();
 	});
 
 	it("POST /api/transactions - omits the errors key when the processor reports none", async ({ server }) => {

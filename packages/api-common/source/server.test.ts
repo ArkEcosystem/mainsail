@@ -180,6 +180,40 @@ describe<{
 		assert.is(response.statusCode, 200);
 	});
 
+	it("onRequest - refuses a request with a content encoding", async ({ subject }) => {
+		await subject.initialize(Enums.Api.ServerType.Http, {});
+
+		let handled = 0;
+		await subject.route({ handler: () => ({ handled: ++handled }), method: "POST", path: "/payload" });
+
+		for (const encoding of ["gzip", "deflate", "br", "zstd", "GZIP", "identity, gzip", ""]) {
+			const response = await subject.inject({
+				headers: { "content-encoding": encoding },
+				method: "POST",
+				payload: {},
+				url: "/payload",
+			});
+
+			assert.is(response.statusCode, 415);
+			assert.is(JSON.parse(response.payload).message, "Encoded payloads are not accepted");
+		}
+
+		assert.is(handled, 0);
+	});
+
+	it("onRequest - lets a request without a content encoding through", async ({ subject }) => {
+		await subject.initialize(Enums.Api.ServerType.Http, {});
+
+		await subject.route({ handler: (request: any) => request.payload, method: "POST", path: "/payload" });
+
+		for (const headers of [{}, { "content-encoding": "identity" }]) {
+			const response = await subject.inject({ headers, method: "POST", payload: { a: 1 }, url: "/payload" });
+
+			assert.is(response.statusCode, 200);
+			assert.equal(JSON.parse(response.payload), { a: 1 });
+		}
+	});
+
 	it("onPreHandler - sets content-type to application/json without erroring", async ({ subject }) => {
 		await subject.initialize(Enums.Api.ServerType.Http, {});
 
