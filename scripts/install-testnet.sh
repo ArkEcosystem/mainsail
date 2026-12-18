@@ -134,6 +134,12 @@ else
     fi
 fi
 
+    if [ -e /etc/apt/sources.list.d/nodesource.list ] ; then
+        installKey https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key /usr/share/keyrings/nodesource.gpg || warning "Could not refresh the key of the Node.js repository, keeping the current one."
+    fi
+    if [ -e /etc/apt/sources.list.d/pgdg.list ] ; then
+        installKey https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/pgdg.gpg || warning "Could not refresh the key of the PostgreSQL repository, keeping the current one."
+    fi
     sudo apt-get update
     sudo $APT_ENV apt-get install git curl apt-transport-https bc wget gnupg -yq
 
