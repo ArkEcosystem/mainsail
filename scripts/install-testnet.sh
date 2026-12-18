@@ -147,14 +147,16 @@ success "Done setting up NTP!"
 
 heading "Installing node.js & npm..."
 
-    sudo rm -rf /usr/local/{lib/node{,/.npm,_modules},bin,share/man}/{npm*,node*,man1/node*}
-    sudo rm -rf ~/{.npm,.forever,.node*,.cache/node-gyp,.nvm}
+    sudo rm -rf ~/.npm ~/.cache/node-gyp
     (echo -e "Package: nodejs\nPin: origin deb.nodesource.com\nPin-Priority: 999" | sudo tee /etc/apt/preferences.d/nodesource)
     installKey https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key /usr/share/keyrings/nodesource.gpg
     (echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list)
     sudo apt-get update
     sudo $APT_ENV apt-get install nodejs -yq
-
+    if [ ! "$(command -v node)" -ef /usr/bin/node ] ; then
+        error "Another Node.js comes first on the PATH: $(command -v node). Mainsail runs on the Node.js 24 installed in /usr/bin: remove the other one or take it off the PATH."
+        exit 1
+    fi
 
 success "Installed node.js & npm!"
 
