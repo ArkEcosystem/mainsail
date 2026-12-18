@@ -386,8 +386,7 @@ handle_flags() {
         exit 0
         ;;
       --api)
-        apiServer
-        shift
+        installApi=true
         ;;
       *)
         echo "Invalid flags: $1" >&2
@@ -399,7 +398,13 @@ handle_flags() {
   done
 }
 
+installApi=false
 handle_flags "$@"
-coreServer
+
+if [ "$installApi" = true ] ; then
+    apiServer
+else
+    coreServer
+fi
 
 exec "$BASH"
