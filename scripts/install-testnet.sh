@@ -89,6 +89,11 @@ aptGet ()
     sudo $APT_ENV apt-get -o DPkg::Lock::Timeout=60 "$@"
 }
 
+pm2Running ()
+{
+    pgrep -f "God Daemon \(${PM2_HOME:-$HOME/.pm2}\)" > /dev/null
+}
+
 setCoreDefault ()
 {
     if ! grep -q "^$1=" "$HOME/.config/mainsail/core/.env" ; then
@@ -232,7 +237,9 @@ success "Installed pnpm!"
 
 heading "Installing pm2..."
 
-    pnpm i -g pm2
+    if ! pm2Running ; then
+        pnpm i -g pm2
+    fi
     pm2 install pm2-logrotate
     pm2 set pm2-logrotate:max_size 500M
     pm2 set pm2-logrotate:compress true
