@@ -354,23 +354,10 @@ checkTables() {
     echo $f_tables
 }
     if [[ $userExists == 1 ]]; then
-        read -p "The database user ${databaseUsername} already exists, do you want to recreate it? [y/N]: " choice
+        read -p "The database user ${databaseUsername} already exists, do you want to set its password to the one you entered? [y/N]: " choice
         choice="${choice:=N}"
         if [[ "$choice" =~ ^(yes|y|Y) ]]; then
-            if [[ $databaseExists == 1 ]]; then
-                sudo -i -u postgres psql -c "ALTER DATABASE ${databaseName} OWNER TO postgres" ${databaseName}
-		dataExists=$(checkData)
-		if [[ $dataExists == 1 ]]; then
-		    warning "Data dependencies found. Transfering ownership to postgres ... "
-		    tables=$(checkTables)
-	            for table in ${tables}
-		    do
-		    sudo -i -u postgres psql -c "ALTER table public.${table} owner to postgres" ${databaseName}
-	       	    done
-		fi
-            fi
-            sudo -i -u postgres psql -c "DROP USER ${databaseUsername}"
-            sudo -i -u postgres psql -c "CREATE USER ${databaseUsername} WITH PASSWORD '${databasePassword}' CREATEDB;"
+            sudo -i -u postgres psql -c "ALTER USER ${databaseUsername} WITH PASSWORD '${databasePassword}' CREATEDB;"
         fi
     else
         sudo -i -u postgres psql -c "CREATE USER ${databaseUsername} WITH PASSWORD '${databasePassword}' CREATEDB;"
