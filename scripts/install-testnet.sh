@@ -45,6 +45,16 @@ error ()
     echo "    ${red}==>${reset}${bold} $1${reset}"
 }
 
+installKey ()
+{
+    local key status
+    key=$(mktemp) || return 1
+    curl -fsSL "$1" -o "$key.asc" && gpg --dearmor < "$key.asc" > "$key" && sudo install -m 644 "$key" "$2"
+    status=$?
+    rm -f "$key" "$key.asc"
+    return $status
+}
+
 osCommons() {
 
 if [ "$systemSetUp" = true ] ; then
@@ -118,7 +128,7 @@ heading "Installing node.js & npm..."
     sudo rm -rf /usr/local/{lib/node{,/.npm,_modules},bin,share/man}/{npm*,node*,man1/node*}
     sudo rm -rf ~/{.npm,.forever,.node*,.cache,.nvm}
     (echo -e "Package: nodejs\nPin: origin deb.nodesource.com\nPin-Priority: 999" | sudo tee /etc/apt/preferences.d/nodesource)
-	curl -sL  https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor | sudo tee /usr/share/keyrings/nodesource.gpg >/dev/null
+    installKey https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key /usr/share/keyrings/nodesource.gpg
     (echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list)
     sudo apt-get update
     sudo $APT_ENV apt-get install nodejs -yq
@@ -254,7 +264,7 @@ heading "Installing PostgreSQL..."
     OS_CODENAME=$( (grep -w "VERSION_CODENAME" /etc/os-release)  2>/dev/null | cut -d'=' -f2 )
     PG_VERSION="18"
     (echo -e "Package: postgresql\nPin: origin apt.postgresql.org\nPin-Priority: 999" | sudo tee /etc/apt/preferences.d/postgresql)
-    curl -sL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor | sudo tee /usr/share/keyrings/pgdg.gpg >/dev/null
+    installKey https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/pgdg.gpg
     (echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt ${OS_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list)
     sudo apt-get update
     sudo $APT_ENV apt-get install postgresql-${PG_VERSION} postgresql -yq
