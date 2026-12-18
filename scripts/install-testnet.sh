@@ -371,7 +371,7 @@ heading "Installing PostgreSQL..."
     aptGet update
     waitForApt
     sudo $APT_ENV dpkg --configure -a
-    aptGet install postgresql-${PG_VERSION} postgresql -yq
+    aptGet install postgresql-${PG_VERSION} -yq
 
 success "Installed PostgreSQL!"
 
