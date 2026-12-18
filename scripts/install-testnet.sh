@@ -220,6 +220,8 @@ heading "Installing pnpm..."
     if ! $(grep -Eq "(PNPM_HOME)" "$HOME/.bashrc"); then
         echo 'export PNPM_HOME=$HOME/.pnpm' >> ~/.bashrc
         echo 'export PATH=$PATH:$PNPM_HOME/bin' >> ~/.bashrc
+    elif grep -Fqx 'export PNPM_HOME=~/.pnpm/bin' "$HOME/.bashrc" && grep -Fqx 'export PATH=$PATH:$PNPM_HOME' "$HOME/.bashrc"; then
+        sed -i --follow-symlinks -e 's|^export PNPM_HOME=~/\.pnpm/bin$|export PNPM_HOME=$HOME/.pnpm|' -e 's|^export PATH=\$PATH:\$PNPM_HOME$|export PATH=$PATH:$PNPM_HOME/bin|' "$HOME/.bashrc"
     fi
     pnpm config set --global enable-global-virtual-store false
     info "(pnpm) Global Virtual Store: disabled"
