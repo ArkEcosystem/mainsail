@@ -277,11 +277,13 @@ addCore() {
 }
 
 heading "Configuring for custom TestNet ..."
-# get snapshot URL
-SNAP=$(curl -s -L -H "Accept: application/vnd.github+json" "https://api.github.com/repos/ArkEcosystem/mainsail-network-config/contents/testnet/mainsail/"  | grep  compressed | grep download_url | awk '{ print $2 }' | tr -d ",")
-#
     crypto=$(mktemp)
     curl -fsSL "https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/crypto.json" -o "$crypto"
+    snapshot=()
+    snapshotHash=$(jq -r '.milestones[0].snapshot.snapshotHash // empty' "$crypto")
+    if [ -n "$snapshotHash" ] ; then
+        snapshot=(--snapshot="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/${snapshotHash}.compressed")
+    fi
     chainData=$HOME/.local/share/mainsail/core
     newGenesis=$(jq -er '.genesisBlock.block.hash' "$crypto")
     oldGenesis=$(jq -r '.genesisBlock.block.hash // empty' "$HOME/.config/mainsail/core/crypto.json" 2>/dev/null || :)
@@ -301,7 +303,7 @@ SNAP=$(curl -s -L -H "Accept: application/vnd.github+json" "https://api.github.c
     fi
 
     channel=rc addCore ${channel}
-        mainsail config:publish:custom --app="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/app.json" --peers="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/peers.json" --crypto="file://$crypto" --snapshot=${SNAP} --overwrite
+        mainsail config:publish:custom --app="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/app.json" --peers="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/peers.json" --crypto="file://$crypto" "${snapshot[@]}" --overwrite
     rm -f "$crypto"
 	setCoreDefault MAINSAIL_P2P_HOST 0.0.0.0
 	setCoreDefault MAINSAIL_P2P_PORT 4000
