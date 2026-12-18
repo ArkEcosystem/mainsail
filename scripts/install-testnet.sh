@@ -151,8 +151,14 @@ fi
 touch "$SYSTEM_MARKER"
 
 newSystem=false
+systemUpdates=true
 if [ "$(cat "$SYSTEM_MARKER")" = new ] ; then
     newSystem=true
+else
+    read -p "Also install all pending system updates? This can restart services such as PostgreSQL [y/N]: " choice || choice=""
+    if [[ ! "$choice" =~ ^(yes|y|Y) ]] ; then
+        systemUpdates=false
+    fi
 fi
 
 heading "Installing system dependencies..."
@@ -263,6 +269,7 @@ heading "Installing program dependencies..."
 
 success "Installed program dependencies!"
 
+if [ "$systemUpdates" = true ] ; then
 heading "Installing system updates..."
 
     aptGet update
@@ -272,6 +279,7 @@ heading "Installing system updates..."
     aptGet autoclean -yq
 
 success "Installed system updates!"
+fi
 
 rm -f "$SYSTEM_MARKER"
 systemSetUp=true
