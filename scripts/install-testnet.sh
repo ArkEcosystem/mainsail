@@ -327,6 +327,9 @@ readNonempty() {
 }
 
 # setup postgres username, password and database
+databaseUsername=""
+databasePassword=""
+databaseName=""
 read -p "Would you like to configure the database? [y/N]: " choice
 
 if [[ "$choice" =~ ^(yes|y|Y) ]]; then
@@ -404,9 +407,13 @@ fi
     else
         mainsail-api config:publish --reset
     fi
+    if [ -n "$databaseName" ] ; then
 	mainsail-api env:set --key=MAINSAIL_DB_USERNAME --value="${databaseUsername}"
 	mainsail-api env:set --key=MAINSAIL_DB_PASSWORD --value="${databasePassword}"
 	mainsail-api env:set --key=MAINSAIL_DB_DATABASE --value="${databaseName}"
+    else
+        warning "The database is not configured: the database settings in ~/.config/mainsail/api/.env stay as they are."
+    fi
 
 warning "Cleaning up Pnpm cache .."
     pnpm store prune
@@ -419,9 +426,13 @@ if [[ "$choice" =~ ^(yes|y|Y) ]]; then
     coreServer
 heading "Configuring ..."
 
+    if [ -n "$databaseName" ] ; then
 	mainsail env:set --key=MAINSAIL_DB_USERNAME --value="${databaseUsername}"
 	mainsail env:set --key=MAINSAIL_DB_PASSWORD --value="${databasePassword}"
 	mainsail env:set --key=MAINSAIL_DB_DATABASE --value="${databaseName}"
+    else
+        warning "The database is not configured: the database settings in ~/.config/mainsail/core/.env stay as they are."
+    fi
 	mainsail env:set --key=MAINSAIL_API_SYNC_ENABLED --value=true
 
 success "Configured ..."
