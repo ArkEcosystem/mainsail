@@ -145,7 +145,15 @@ else
         exit 1
 fi
 
+if [ ! -e "$SYSTEM_MARKER" ] && [ ! -e "$PNPM_HOME/bin/pnpm" ] ; then
+    echo new > "$SYSTEM_MARKER"
+fi
 touch "$SYSTEM_MARKER"
+
+newSystem=false
+if [ "$(cat "$SYSTEM_MARKER")" = new ] ; then
+    newSystem=true
+fi
 
 heading "Installing system dependencies..."
 
@@ -240,10 +248,12 @@ heading "Installing pm2..."
     if ! pm2Running ; then
         pnpm i -g pm2
     fi
-    pm2 install pm2-logrotate
-    pm2 set pm2-logrotate:max_size 500M
-    pm2 set pm2-logrotate:compress true
-    pm2 set pm2-logrotate:retain 7
+    if [ "$newSystem" = true ] || [ ! -d "${PM2_HOME:-$HOME/.pm2}/modules/pm2-logrotate" ] ; then
+        pm2 install pm2-logrotate
+        pm2 set pm2-logrotate:max_size 500M
+        pm2 set pm2-logrotate:compress true
+        pm2 set pm2-logrotate:retain 7
+    fi
 
 success "Installed pm2!"
 
