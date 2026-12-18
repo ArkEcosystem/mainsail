@@ -22,6 +22,7 @@ reset=$(tput sgr0)
 
 heading ()
 {
+    step=$1
     echo "    ${lila}==>${reset}${bold} $1${reset}"
 }
 
@@ -55,6 +56,18 @@ installKey ()
     return $status
 }
 
+reportFailure ()
+{
+    local status=$?
+    if [ "$status" -ne 0 ] && [ -n "$step" ]; then
+        error "The installation stopped at step: $step"
+        error "Fix the problem above and run the installer again to continue."
+    fi
+}
+
+trap reportFailure EXIT
+trap 'exit 130' INT
+
 osCommons() {
 
 if [ "$systemSetUp" = true ] ; then
@@ -71,7 +84,7 @@ OS_NAME=$( (grep -w "PRETTY_NAME" /etc/os-release)  2>/dev/null | cut -d'=' -f2 
 if [ "$OS_ID" == "ubuntu" ] && [ "$OS_VERSION" -ge "22" ]; then
         success "Runnining install on $OS_NAME"
 else
-        heading "Only Ubuntu 22.xx or higher is supported!"
+        error "Only Ubuntu 22.xx or higher is supported!"
         exit 1
 fi
 
@@ -79,6 +92,8 @@ touch "$SYSTEM_MARKER"
 
 #APT Vars
 APT_ENV="DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a"
+
+heading "Installing system dependencies..."
 
 sudo $APT_ENV dpkg --configure -a
 
@@ -112,7 +127,6 @@ else
     fi
 fi
 
-heading "Installing system dependencies..."
     sudo apt-get update
     sudo $APT_ENV apt-get install git curl apt-transport-https bc wget gnupg -yq
 
@@ -286,6 +300,7 @@ readNonempty() {
 read -p "Would you like to configure the database? [y/N]: " choice
 
 if [[ "$choice" =~ ^(yes|y|Y) ]]; then
+    heading "Configuring the database..."
     choice=""
     while [[ ! "$choice" =~ ^(yes|y|Y) ]] ; do
         databaseUsername=$(readNonempty "Enter the database username: ")
