@@ -317,11 +317,19 @@ heading "Installing PostgreSQL..."
 
 success "Installed PostgreSQL!"
 
+pgRun() {
+    sudo -u postgres psql -X -q -tA -v ON_ERROR_STOP=1 -v user="$databaseUsername" -v password="$databasePassword" -v database="$databaseName" "$@"
+}
+
 readNonempty() {
     prompt=${1}
     answer=""
     while [ -z "${answer}" ] ; do
-        read -p "${prompt}" answer
+        read -r -p "${prompt}" answer
+        if [[ "$answer" == *[\'\"]* ]] ; then
+            error "The configuration cannot store quotes, please enter a value without them." >&2
+            answer=""
+        fi
     done
     echo "${answer}"
 }
@@ -346,46 +354,34 @@ if [[ "$choice" =~ ^(yes|y|Y) ]]; then
         read -p "Proceed? [y/N]: " choice
     done
 
-    userExists=$(sudo -i -u postgres psql -tAc "SELECT 1 FROM pg_user WHERE usename = '${databaseUsername}'")
-    databaseExists=$(sudo -i -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = '${databaseName}'")
-checkData() {
-    f_data=$(sudo -i -u postgres psql -tAc "SELECT 1 FROM pg_tables WHERE schemaname = 'public' LIMIT 1" ${databaseName})
-    echo $f_data
-}
-checkTables() {
-    f_tables=$(sudo -i -u postgres psql -tAc "SELECT tablename FROM pg_tables WHERE schemaname = 'public'" ${databaseName})
-    echo $f_tables
-}
+    userExists=$(pgRun <<< "SELECT 1 FROM pg_roles WHERE rolname = :'user'")
+    databaseExists=$(pgRun <<< "SELECT 1 FROM pg_database WHERE datname = :'database'")
     if [[ $userExists == 1 ]]; then
         read -p "The database user ${databaseUsername} already exists, do you want to set its password to the one you entered? [y/N]: " choice
         choice="${choice:=N}"
         if [[ "$choice" =~ ^(yes|y|Y) ]]; then
-            sudo -i -u postgres psql -c "ALTER USER ${databaseUsername} WITH PASSWORD '${databasePassword}' CREATEDB;"
+            pgRun <<< "ALTER USER :\"user\" WITH PASSWORD :'password' CREATEDB;"
         fi
     else
-        sudo -i -u postgres psql -c "CREATE USER ${databaseUsername} WITH PASSWORD '${databasePassword}' CREATEDB;"
+        pgRun <<< "CREATE USER :\"user\" WITH PASSWORD :'password' CREATEDB;"
     fi
 
     if [[ $databaseExists == 1 ]]; then
         read -p "The database ${databaseName} already exists, do you want to delete it with all its data and create an empty one? [y/N]: " choice
         choice="${choice:=N}"
         if [[ "$choice" =~ ^(yes|y|Y) ]]; then
-            sudo -i -u postgres psql -c "DROP DATABASE ${databaseName};"
-            sudo -i -u postgres psql -c "CREATE DATABASE ${databaseName} WITH OWNER ${databaseUsername};"
+            pgRun <<< "DROP DATABASE :\"database\";"
+            pgRun <<< "CREATE DATABASE :\"database\" WITH OWNER :\"user\";"
         elif [[ "$choice" =~ ^(no|n|N) ]]; then
-            sudo -i -u postgres psql -c "ALTER DATABASE ${databaseName} OWNER TO ${databaseUsername};"
-	    dataExists=$(checkData)
+            pgRun <<< "ALTER DATABASE :\"database\" OWNER TO :\"user\";"
+            dataExists=$(pgRun -d "$databaseName" <<< "SELECT 1 FROM pg_tables WHERE schemaname = 'public' LIMIT 1")
             if [[ $dataExists == 1 ]]; then
-		 warning "Data dependencies found. Transfering ownership to ${databaseUsername} ... "
-		 tables=$(checkTables)
-                 for table in ${tables}
-                 do
-                 sudo -i -u postgres psql -c "ALTER table public.${table} owner to ${databaseUsername}" ${databaseName}
-                 done
+                warning "Data dependencies found. Transfering ownership to ${databaseUsername} ... "
+                pgRun -d "$databaseName" <<< "SELECT format('ALTER TABLE public.%I OWNER TO %I', tablename, :'user') FROM pg_tables WHERE schemaname = 'public' \gexec"
             fi
         fi
     else
-        sudo -i -u postgres psql -c "CREATE DATABASE ${databaseName} WITH OWNER ${databaseUsername};"
+        pgRun <<< "CREATE DATABASE :\"database\" WITH OWNER :\"user\";"
     fi
 fi
 
