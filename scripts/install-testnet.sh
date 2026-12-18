@@ -392,7 +392,7 @@ readNonempty() {
     prompt=${1}
     answer=""
     while [ -z "${answer}" ] ; do
-        read -r -p "${prompt}" answer
+        read -r -p "${prompt}" answer || [ -n "${answer}" ] || exit 1
         if [[ "$answer" == *[\'\"]* ]] ; then
             error "The configuration cannot store quotes, please enter a value without them." >&2
             answer=""
