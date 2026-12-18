@@ -2,6 +2,9 @@
 
 set -e
 
+export PNPM_HOME=$HOME/.pnpm
+export PATH=$PATH:$PNPM_HOME/bin
+
 # Typography
 red=$(tput setaf 1)
 green=$(tput setaf 2)
@@ -125,8 +128,6 @@ heading "Installing pnpm..."
         echo 'export PNPM_HOME=$HOME/.pnpm' >> ~/.bashrc
         echo 'export PATH=$PATH:$PNPM_HOME/bin' >> ~/.bashrc
     fi
-    export PNPM_HOME=$HOME/.pnpm
-    export PATH=$PATH:$PNPM_HOME/bin
     pnpm config set --global enable-global-virtual-store false
     info "(pnpm) Global Virtual Store: disabled"
     pnpm config set --global --json minimumReleaseAgeExclude '["@mainsail/*"]' 
