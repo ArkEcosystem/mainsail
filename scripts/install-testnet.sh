@@ -11,17 +11,22 @@ SYSTEM_MARKER=$HOME/.mainsail-system-setup-incomplete
 APT_ENV="DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a"
 
 # Typography
-red=$(tput setaf 1)
-green=$(tput setaf 2)
-yellow=$(tput setaf 3)
-lila=$(tput setaf 4)
-pink=$(tput setaf 5)
-blue=$(tput setaf 6)
-white=$(tput setaf 7)
-black=$(tput setaf 8)
+style ()
+{
+    tput "$@" 2>/dev/null || true
+}
 
-bold=$(tput bold)
-reset=$(tput sgr0)
+red=$(style setaf 1)
+green=$(style setaf 2)
+yellow=$(style setaf 3)
+lila=$(style setaf 4)
+pink=$(style setaf 5)
+blue=$(style setaf 6)
+white=$(style setaf 7)
+black=$(style setaf 8)
+
+bold=$(style bold)
+reset=$(style sgr0)
 
 heading ()
 {
