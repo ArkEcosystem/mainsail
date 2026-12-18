@@ -91,6 +91,18 @@ setCoreDefault ()
     fi
 }
 
+overwriteAllowed ()
+{
+    if [ -e "$1" ] && ! cmp -s "$1" "$2" ; then
+        warning "$1 differs from the $3."
+        read -p "Overwrite it? Keep it only if you changed it yourself [Y/n]: " choice || choice=n
+        if [[ "$choice" =~ ^(no|n|N) ]] ; then
+            warning "Kept $1. If Mainsail does not work with it, run the installer again and overwrite it."
+            return 1
+        fi
+    fi
+}
+
 reportFailure ()
 {
     local status=$?
@@ -279,6 +291,10 @@ addCore() {
 heading "Configuring for custom TestNet ..."
     crypto=$(mktemp)
     curl -fsSL "https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/crypto.json" -o "$crypto"
+    app=$(mktemp)
+    curl -fsSL "https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/app.json" -o "$app"
+    peers=$(mktemp)
+    curl -fsSL "https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/peers.json" -o "$peers"
     snapshot=()
     snapshotHash=$(jq -r '.milestones[0].snapshot.snapshotHash // empty' "$crypto")
     if [ -n "$snapshotHash" ] ; then
@@ -301,10 +317,17 @@ heading "Configuring for custom TestNet ..."
             warning "Kept the chain data. Remove $chainData before you start the node."
         fi
     fi
+    publish=(--crypto="file://$crypto")
+    if overwriteAllowed "$HOME/.config/mainsail/core/app.json" "$app" "app.json of the TestNet" ; then
+        publish+=(--app="file://$app")
+    fi
+    if overwriteAllowed "$HOME/.config/mainsail/core/peers.json" "$peers" "peer list of the TestNet" ; then
+        publish+=(--peers="file://$peers")
+    fi
 
     channel=rc addCore ${channel}
-        mainsail config:publish:custom --app="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/app.json" --peers="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/peers.json" --crypto="file://$crypto" "${snapshot[@]}" --overwrite
-    rm -f "$crypto"
+        mainsail config:publish:custom "${publish[@]}" "${snapshot[@]}" --overwrite
+    rm -f "$crypto" "$app" "$peers"
 	setCoreDefault MAINSAIL_P2P_HOST 0.0.0.0
 	setCoreDefault MAINSAIL_P2P_PORT 4000
 	setCoreDefault MAINSAIL_API_TRANSACTION_POOL_HOST 0.0.0.0
@@ -436,7 +459,9 @@ fi
     if [ -e "$HOME/.config/mainsail/api/.env" ] ; then
         apiConfig=$(mktemp -d)
         MAINSAIL_PATH_CONFIG=$apiConfig mainsail-api config:publish
-        cp "$apiConfig/api/app.json" "$HOME/.config/mainsail/api/app.json"
+        if overwriteAllowed "$HOME/.config/mainsail/api/app.json" "$apiConfig/api/app.json" "app.json of the API version just installed" ; then
+            cp "$apiConfig/api/app.json" "$HOME/.config/mainsail/api/app.json"
+        fi
         rm -rf "$apiConfig"
     else
         mainsail-api config:publish --reset
