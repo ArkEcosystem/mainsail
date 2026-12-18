@@ -59,6 +59,31 @@ installKey ()
     return $status
 }
 
+aptLockHolder ()
+{
+    sudo lslocks -rn -o COMMAND,PID,PATH 2>/dev/null | awk '$3 ~ /^\/var\/lib\/(dpkg\/lock(-frontend)?|apt\/lists\/lock)$|^\/var\/cache\/apt\/archives\/lock$/ { print $1 " (pid " $2 ")"; exit }'
+}
+
+waitForApt ()
+{
+    local holder waited=0
+    holder=$(aptLockHolder)
+    if [ -n "$holder" ] ; then
+        warning "Waiting up to 10 minutes for ${holder} to finish using the package manager..."
+    fi
+    while [ -n "$holder" ] && [ "$waited" -lt 600 ] ; do
+        sleep 5
+        waited=$((waited + 5))
+        holder=$(aptLockHolder)
+    done
+}
+
+aptGet ()
+{
+    waitForApt
+    sudo $APT_ENV apt-get -o DPkg::Lock::Timeout=60 "$@"
+}
+
 setCoreDefault ()
 {
     if ! grep -q "^$1=" "$HOME/.config/mainsail/core/.env" ; then
@@ -102,6 +127,7 @@ touch "$SYSTEM_MARKER"
 
 heading "Installing system dependencies..."
 
+waitForApt
 sudo $APT_ENV dpkg --configure -a
 
 if [[ $(locale -a | grep ^en_US.UTF-8) ]] || [[ $(locale -a | grep ^en_US.utf8) ]]; then
@@ -118,7 +144,7 @@ if [[ $(locale -a | grep ^en_US.UTF-8) ]] || [[ $(locale -a | grep ^en_US.utf8) 
     fi
 else
         # Install en_US.UTF-8 Locale
-        sudo $APT_ENV apt-get install locales -yq
+        aptGet install locales -yq
         sudo locale-gen en_US.UTF-8
         sudo update-locale LANG=en_US.UTF-8
     if ! $(grep -Eq "(en_US.UTF-8)" "$HOME/.bashrc"); then
@@ -140,13 +166,13 @@ fi
     if [ -e /etc/apt/sources.list.d/pgdg.list ] ; then
         installKey https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/pgdg.gpg || warning "Could not refresh the key of the PostgreSQL repository, keeping the current one."
     fi
-    sudo apt-get update
-    sudo $APT_ENV apt-get install git curl apt-transport-https bc wget gnupg -yq
+    aptGet update
+    aptGet install git curl apt-transport-https bc wget gnupg -yq
 
 success "Installed system dependencies!"
 
 heading "Make sure NTP exists systemwide and it's enabled by default..."
-    sudo $APT_ENV apt-get install systemd-timesyncd -yq
+    aptGet install systemd-timesyncd -yq
     sudo timedatectl set-ntp on > /dev/null 2>&1 || true
 
 success "Done setting up NTP!"
@@ -157,8 +183,8 @@ heading "Installing node.js & npm..."
     (echo -e "Package: nodejs\nPin: origin deb.nodesource.com\nPin-Priority: 999" | sudo tee /etc/apt/preferences.d/nodesource)
     installKey https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key /usr/share/keyrings/nodesource.gpg
     (echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list)
-    sudo apt-get update
-    sudo $APT_ENV apt-get install nodejs -yq
+    aptGet update
+    aptGet install nodejs -yq
     if [ ! "$(command -v node)" -ef /usr/bin/node ] ; then
         error "Another Node.js comes first on the PATH: $(command -v node). Mainsail runs on the Node.js 24 installed in /usr/bin: remove the other one or take it off the PATH."
         exit 1
@@ -195,17 +221,17 @@ success "Installed pm2!"
 
 heading "Installing program dependencies..."
 
-    sudo $APT_ENV apt-get install build-essential python-is-python3 pkg-config libtool autoconf automake libpq-dev jq libjemalloc-dev python3-setuptools -yq
+    aptGet install build-essential python-is-python3 pkg-config libtool autoconf automake libpq-dev jq libjemalloc-dev python3-setuptools -yq
 
 success "Installed program dependencies!"
 
 heading "Installing system updates..."
 
-    sudo apt-get update
-    sudo $APT_ENV apt-get upgrade -yq
-    sudo $APT_ENV apt-get dist-upgrade -yq
-    sudo apt-get autoremove -yq
-    sudo apt-get autoclean -yq
+    aptGet update
+    aptGet upgrade -yq
+    aptGet dist-upgrade -yq
+    aptGet autoremove -yq
+    aptGet autoclean -yq
 
 success "Installed system updates!"
 
@@ -317,9 +343,10 @@ heading "Installing PostgreSQL..."
     (echo -e "Package: postgresql\nPin: origin apt.postgresql.org\nPin-Priority: 999" | sudo tee /etc/apt/preferences.d/postgresql)
     installKey https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/pgdg.gpg
     (echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt ${OS_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list)
-    sudo apt-get update
+    aptGet update
+    waitForApt
     sudo $APT_ENV dpkg --configure -a
-    sudo $APT_ENV apt-get install postgresql-${PG_VERSION} postgresql -yq
+    aptGet install postgresql-${PG_VERSION} postgresql -yq
 
 success "Installed PostgreSQL!"
 
