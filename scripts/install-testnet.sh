@@ -364,7 +364,7 @@ checkTables() {
     fi
 
     if [[ $databaseExists == 1 ]]; then
-        read -p "The database ${databaseName} already exists, do you want to overwrite it? [y/N]: " choice
+        read -p "The database ${databaseName} already exists, do you want to delete it with all its data and create an empty one? [y/N]: " choice
         choice="${choice:=N}"
         if [[ "$choice" =~ ^(yes|y|Y) ]]; then
             sudo -i -u postgres psql -c "DROP DATABASE ${databaseName};"
