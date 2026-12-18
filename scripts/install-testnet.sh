@@ -184,7 +184,9 @@ fi
 success "Installed system dependencies!"
 
 heading "Make sure NTP exists systemwide and it's enabled by default..."
-    aptGet install systemd-timesyncd -yq
+    if ! dpkg-query -W -f='${Status}\n' chrony ntp ntpsec openntpd systemd-timesyncd 2>/dev/null | grep -q "install ok installed" ; then
+        aptGet install systemd-timesyncd -yq
+    fi
     sudo timedatectl set-ntp on > /dev/null 2>&1 || true
 
 success "Done setting up NTP!"
