@@ -47,6 +47,10 @@ error ()
 
 osCommons() {
 
+if [ "$systemSetUp" = true ] ; then
+    return
+fi
+
 # Detect OS and version
 OS_ID=$( (grep -w "ID" /etc/os-release)  2>/dev/null | cut -d'=' -f2 )
 OS_VERSION=$( (grep -w "VERSION_ID" /etc/os-release)  2>/dev/null | cut -d'=' -f2 | tr -d '"' | cut -d. -f1 )
@@ -166,6 +170,7 @@ heading "Installing system updates..."
 success "Installed system updates!"
 
 rm -f "$SYSTEM_MARKER"
+systemSetUp=true
 
 }
 
