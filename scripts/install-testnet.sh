@@ -6,6 +6,7 @@ export PNPM_HOME=$HOME/.pnpm
 export PATH=$PATH:$PNPM_HOME/bin
 
 SYSTEM_MARKER=$HOME/.mainsail-system-setup-incomplete
+PM2_MARKER=$HOME/.mainsail-pm2-upgrade-incomplete
 PM2_UPDATE_MARKER=$HOME/.mainsail-pm2-update-incomplete
 
 #APT Vars
@@ -543,6 +544,37 @@ else
 fi
 }
 
+upgradePm2() {
+
+if [ ! -e "$PM2_MARKER" ] ; then
+    pm2Upgrade=$(pnpm outdated -g pm2 --format json 2>/dev/null | jq -r '.pm2 // empty | "\(.current) to \(.latest)"' 2>/dev/null) || pm2Upgrade=""
+    if [ -z "$pm2Upgrade" ] ; then
+        return
+    fi
+
+    read -p "pm2 can be upgraded from ${pm2Upgrade}. Upgrade it now? This restarts pm2 and the processes it runs [y/N]: " choice || choice=""
+    if [[ ! "$choice" =~ ^(yes|y|Y) ]] ; then
+        return
+    fi
+    touch "$PM2_MARKER"
+fi
+
+heading "Upgrading pm2..."
+    pm2Apps=""
+    if pm2Running ; then
+        pm2List=$(pm2 jlist)
+        pm2Apps=$(tail -n 1 <<< "$pm2List" | jq -e '[.[] | select(.pm2_env.pmx_module != true)] | length')
+    fi
+    pnpm i -g pm2
+    if [ "${pm2Apps:-0}" -gt 0 ] ; then
+        touch "$PM2_UPDATE_MARKER"
+    elif [ -n "$pm2Apps" ] ; then
+        pm2 kill
+    fi
+    rm -f "$PM2_MARKER"
+success "Upgraded pm2!"
+}
+
 restartPm2() {
 
 if [ ! -e "$PM2_UPDATE_MARKER" ] ; then
@@ -611,6 +643,7 @@ else
     coreServer
 fi
 
+upgradePm2
 restartPm2
 
 replacedNotice core "$coreInstalled" "Mainsail Core"
