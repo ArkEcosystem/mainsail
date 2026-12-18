@@ -148,7 +148,7 @@ success "Done setting up NTP!"
 heading "Installing node.js & npm..."
 
     sudo rm -rf /usr/local/{lib/node{,/.npm,_modules},bin,share/man}/{npm*,node*,man1/node*}
-    sudo rm -rf ~/{.npm,.forever,.node*,.cache,.nvm}
+    sudo rm -rf ~/{.npm,.forever,.node*,.cache/node-gyp,.nvm}
     (echo -e "Package: nodejs\nPin: origin deb.nodesource.com\nPin-Priority: 999" | sudo tee /etc/apt/preferences.d/nodesource)
     installKey https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key /usr/share/keyrings/nodesource.gpg
     (echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list)
