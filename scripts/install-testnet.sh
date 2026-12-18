@@ -408,8 +408,15 @@ if [ ! -z "$API" ] ; then
     pnpm rm -g @mainsail/api > /dev/null 2>&1 || true
 fi
 
-    channel=rc addApi ${channel} && rm -rf ~/.config/mainsail/api/
-	mainsail-api config:publish --reset
+    channel=rc addApi ${channel}
+    if [ -e "$HOME/.config/mainsail/api/.env" ] ; then
+        apiConfig=$(mktemp -d)
+        MAINSAIL_PATH_CONFIG=$apiConfig mainsail-api config:publish
+        cp "$apiConfig/api/app.json" "$HOME/.config/mainsail/api/app.json"
+        rm -rf "$apiConfig"
+    else
+        mainsail-api config:publish --reset
+    fi
 	mainsail-api env:set --key=MAINSAIL_DB_USERNAME --value="${databaseUsername}"
 	mainsail-api env:set --key=MAINSAIL_DB_PASSWORD --value="${databasePassword}"
 	mainsail-api env:set --key=MAINSAIL_DB_DATABASE --value="${databaseName}"
