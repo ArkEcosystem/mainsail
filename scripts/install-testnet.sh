@@ -213,10 +213,10 @@ success "Installed node.js & npm!"
 
 heading "Installing pnpm..."
 
-    sudo npm install -g npm@latest
+    sudo npm install -g npm@12
     npm config set allow-scripts=pnpm --location=user
     info "(npm) allow-scripts=pnpm"
-    npm install --prefix=~/.pnpm -g pnpm
+    npm install --prefix=~/.pnpm -g pnpm@12
     if ! $(grep -Eq "(PNPM_HOME)" "$HOME/.bashrc"); then
         echo 'export PNPM_HOME=$HOME/.pnpm' >> ~/.bashrc
         echo 'export PATH=$PATH:$PNPM_HOME/bin' >> ~/.bashrc
