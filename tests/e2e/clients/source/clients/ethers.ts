@@ -1,6 +1,6 @@
 import { ethers } from "ethers";
 
-import type { Client } from "../types.js";
+import type { BlockTag, Client } from "../types.js";
 
 export class EthersClient implements Client {
 	#client: ethers.JsonRpcProvider;
@@ -57,8 +57,8 @@ export class EthersClient implements Client {
 		return Number(await this.#client.getBalance(address));
 	}
 
-	public async getNonce(address: string): Promise<number> {
-		return Number(await this.#client.getTransactionCount(address));
+	public async getNonce(address: string, blockTag: BlockTag = "latest"): Promise<number> {
+		return Number(await this.#client.getTransactionCount(address, blockTag));
 	}
 
 	public async getCode(address: string): Promise<string> {

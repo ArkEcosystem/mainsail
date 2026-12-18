@@ -8,6 +8,7 @@ export const resolveBlockTag = async (stateStore: Contracts.State.Store, tag: st
 	switch (tag as Contracts.Crypto.BlockTag) {
 		case "finalized":
 		case "latest":
+		case "pending":
 		case "safe": {
 			return stateStore.getBlockNumber();
 		}
@@ -25,6 +26,7 @@ export const getHistoryHeightFromBlockTag = async (tag: string): Promise<bigint 
 	switch (tag as Contracts.Crypto.BlockTag) {
 		case "finalized":
 		case "latest":
+		case "pending":
 		case "safe": {
 			return undefined; // do not use history
 		}

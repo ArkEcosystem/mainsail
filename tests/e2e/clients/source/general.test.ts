@@ -128,6 +128,15 @@ describe<{
 		}
 	});
 
+	it("Account - should get wallet nonce with the pending block tag", async ({ localClient, clients }) => {
+		const address = genesisBlock.block.transactions[0].from;
+		const nonce = await localClient.getNonce(address);
+
+		for (const client of [localClient, ...clients]) {
+			assert.equal(await client.getNonce(address, "pending"), nonce);
+		}
+	});
+
 	it("Contract - should get code", async ({ localClient, clients }) => {
 		const address = "0x522B3294E6d06aA25Ad0f1B8891242E335D3B459"; // Consensus contract
 		const code = await localClient.getCode(address);

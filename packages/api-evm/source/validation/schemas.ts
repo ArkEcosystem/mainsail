@@ -5,7 +5,7 @@ export const schemas: Record<"blockTag", AnySchemaObject> = {
 		$id: "blockTag",
 		anyOf: [
 			{
-				enum: ["latest", "safe", "finalized"],
+				enum: ["latest", "pending", "safe", "finalized"],
 				type: "string",
 			},
 			{
