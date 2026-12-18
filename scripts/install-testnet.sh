@@ -545,4 +545,8 @@ else
     coreServer
 fi
 
+if [ -e /var/run/reboot-required ] ; then
+    warning "Some system updates need a restart: run 'sudo reboot' before you start Mainsail."
+fi
+
 exec "$BASH"
