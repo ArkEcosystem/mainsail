@@ -361,6 +361,9 @@ if [[ "$choice" =~ ^(yes|y|Y) ]]; then
         choice="${choice:=N}"
         if [[ "$choice" =~ ^(yes|y|Y) ]]; then
             pgRun <<< "ALTER USER :\"user\" WITH PASSWORD :'password' CREATEDB;"
+        elif ! PGPASSWORD="$databasePassword" psql -X -q -h localhost -U "$databaseUsername" -d postgres -c "SELECT 1" > /dev/null 2>&1 ; then
+            error "The password you entered does not work for the database user ${databaseUsername}: run the installer again and enter its current password, or let the installer set the new one."
+            exit 1
         fi
     else
         pgRun <<< "CREATE USER :\"user\" WITH PASSWORD :'password' CREATEDB;"
