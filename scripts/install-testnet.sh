@@ -94,6 +94,12 @@ pm2Running ()
     pgrep -f "God Daemon \(${PM2_HOME:-$HOME/.pm2}\)" > /dev/null
 }
 
+runsInPm2 ()
+{
+    local daemons
+    daemons=$(pgrep -d , -f "God Daemon \(${PM2_HOME:-$HOME/.pm2}\)") && pgrep -P "$daemons" -f "@mainsail/$1/bin/run.js" > /dev/null
+}
+
 setCoreDefault ()
 {
     if ! grep -q "^$1=" "$HOME/.config/mainsail/core/.env" ; then
@@ -373,6 +379,7 @@ heading "Configuring for custom TestNet ..."
 warning "Cleaning up Pnpm cache .."
     pnpm store prune
 success "Installed Mainsail Core!"
+coreInstalled=true
 
 }
 
@@ -511,6 +518,7 @@ fi
 warning "Cleaning up Pnpm cache .."
     pnpm store prune
 success "Installed Mainsail API Server!"
+apiInstalled=true
 
 #add API capabilities to Core
 read -p "Are you going to run the backend Core server on the same node? [y/N]: " choice
@@ -532,6 +540,17 @@ success "Configured ..."
 else
     warning "Please refer to documentation on confiruging Core with remote API Server!"
 fi
+}
+
+replacedNotice ()
+{
+    if [ "$2" = true ] && pgrep -f "@mainsail/$1/bin/run.js" > /dev/null ; then
+        if ! runsInPm2 "$1" ; then
+            warning "$3 is still running from the files this run replaced: restart it to run the version just installed."
+        else
+            warning "$3 is still running from the files this run replaced: restart it with 'pm2 update', which restarts pm2 and the processes it runs."
+        fi
+    fi
 }
 
 usage() {
@@ -569,6 +588,9 @@ if [ "$installApi" = true ] ; then
 else
     coreServer
 fi
+
+replacedNotice core "$coreInstalled" "Mainsail Core"
+replacedNotice api "$apiInstalled" "The Mainsail API"
 
 if [ -e /var/run/reboot-required ] ; then
     warning "Some system updates need a restart: run 'sudo reboot' before you start Mainsail."
