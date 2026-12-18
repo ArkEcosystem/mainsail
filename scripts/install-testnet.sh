@@ -6,6 +6,7 @@ export PNPM_HOME=$HOME/.pnpm
 export PATH=$PATH:$PNPM_HOME/bin
 
 SYSTEM_MARKER=$HOME/.mainsail-system-setup-incomplete
+PM2_UPDATE_MARKER=$HOME/.mainsail-pm2-update-incomplete
 
 #APT Vars
 APT_ENV="DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a"
@@ -542,12 +543,33 @@ else
 fi
 }
 
+restartPm2() {
+
+if [ ! -e "$PM2_UPDATE_MARKER" ] ; then
+    if ! { [ "$coreInstalled" = true ] && runsInPm2 core ; } && ! { [ "$apiInstalled" = true ] && runsInPm2 api ; } ; then
+        return
+    fi
+
+    read -p "Mainsail is still running from the files this run replaced. Restart it now? This restarts pm2 and the processes it runs [y/N]: " choice || choice=""
+    if [[ ! "$choice" =~ ^(yes|y|Y) ]] ; then
+        return
+    fi
+    touch "$PM2_UPDATE_MARKER"
+fi
+
+heading "Restarting pm2..."
+    pm2 update
+    rm -f "$PM2_UPDATE_MARKER"
+    pm2Restarted=true
+success "Restarted pm2!"
+}
+
 replacedNotice ()
 {
     if [ "$2" = true ] && pgrep -f "@mainsail/$1/bin/run.js" > /dev/null ; then
         if ! runsInPm2 "$1" ; then
             warning "$3 is still running from the files this run replaced: restart it to run the version just installed."
-        else
+        elif [ "$pm2Restarted" != true ] ; then
             warning "$3 is still running from the files this run replaced: restart it with 'pm2 update', which restarts pm2 and the processes it runs."
         fi
     fi
@@ -588,6 +610,8 @@ if [ "$installApi" = true ] ; then
 else
     coreServer
 fi
+
+restartPm2
 
 replacedNotice core "$coreInstalled" "Mainsail Core"
 replacedNotice api "$apiInstalled" "The Mainsail API"
