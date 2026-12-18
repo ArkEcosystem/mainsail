@@ -5,6 +5,8 @@ set -e
 export PNPM_HOME=$HOME/.pnpm
 export PATH=$PATH:$PNPM_HOME/bin
 
+SYSTEM_MARKER=$HOME/.mainsail-system-setup-incomplete
+
 # Typography
 red=$(tput setaf 1)
 green=$(tput setaf 2)
@@ -58,6 +60,8 @@ else
         heading "Only Ubuntu 22.xx or higher is supported!"
         exit 1
 fi
+
+touch "$SYSTEM_MARKER"
 
 #APT Vars
 APT_ENV="DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a"
@@ -161,6 +165,8 @@ heading "Installing system updates..."
 
 success "Installed system updates!"
 
+rm -f "$SYSTEM_MARKER"
+
 }
 
 # Core Server
@@ -225,7 +231,7 @@ apiServer() {
 # check and run osCommons() if needed
 NPM=$(which npm || :)
 
-if [ -z "$NPM" ] ; then
+if [ -z "$NPM" ] || [ -e "$SYSTEM_MARKER" ] ; then
     osCommons
 fi
 
