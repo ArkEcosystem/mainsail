@@ -56,6 +56,13 @@ installKey ()
     return $status
 }
 
+setCoreDefault ()
+{
+    if ! grep -q "^$1=" "$HOME/.config/mainsail/core/.env" ; then
+        mainsail env:set --key="$1" --value="$2"
+    fi
+}
+
 reportFailure ()
 {
     local status=$?
@@ -262,13 +269,13 @@ SNAP=$(curl -s -L -H "Accept: application/vnd.github+json" "https://api.github.c
     channel=rc addCore ${channel}
         mainsail config:publish:custom --app="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/app.json" --peers="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/peers.json" --crypto="file://$crypto" --snapshot=${SNAP} --overwrite
     rm -f "$crypto"
-	mainsail env:set --key=MAINSAIL_P2P_HOST --value=0.0.0.0
-	mainsail env:set --key=MAINSAIL_P2P_PORT --value=4000
-	mainsail env:set --key=MAINSAIL_API_TRANSACTION_POOL_HOST --value=0.0.0.0
-	mainsail env:set --key=MAINSAIL_API_TRANSACTION_POOL_PORT --value=4007
-	mainsail env:set --key=MAINSAIL_API_EVM_HOST --value=0.0.0.0
-	mainsail env:set --key=MAINSAIL_API_EVM_PORT --value=4008
-	mainsail env:set --key=MAINSAIL_API_SYNC_ENABLED --value=false
+	setCoreDefault MAINSAIL_P2P_HOST 0.0.0.0
+	setCoreDefault MAINSAIL_P2P_PORT 4000
+	setCoreDefault MAINSAIL_API_TRANSACTION_POOL_HOST 0.0.0.0
+	setCoreDefault MAINSAIL_API_TRANSACTION_POOL_PORT 4007
+	setCoreDefault MAINSAIL_API_EVM_HOST 0.0.0.0
+	setCoreDefault MAINSAIL_API_EVM_PORT 4008
+	setCoreDefault MAINSAIL_API_SYNC_ENABLED false
 
 warning "Cleaning up Pnpm cache .."
     pnpm store prune
