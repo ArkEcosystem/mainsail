@@ -80,6 +80,7 @@ touch "$SYSTEM_MARKER"
 #APT Vars
 APT_ENV="DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a"
 
+sudo $APT_ENV dpkg --configure -a
 
 if [[ $(locale -a | grep ^en_US.UTF-8) ]] || [[ $(locale -a | grep ^en_US.utf8) ]]; then
     if ! $(grep -Eq "(en_US.UTF-8)" "$HOME/.bashrc"); then
@@ -267,6 +268,7 @@ heading "Installing PostgreSQL..."
     installKey https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/pgdg.gpg
     (echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt ${OS_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list)
     sudo apt-get update
+    sudo $APT_ENV dpkg --configure -a
     sudo $APT_ENV apt-get install postgresql-${PG_VERSION} postgresql -yq
 
 success "Installed PostgreSQL!"
