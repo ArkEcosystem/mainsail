@@ -359,12 +359,8 @@ success "Installed Mainsail API Server!"
 #add API capabilities to Core
 read -p "Are you going to run the backend Core server on the same node? [y/N]: " choice
 
-CORE=$(which mainsail || :)
-
 if [[ "$choice" =~ ^(yes|y|Y) ]]; then
-	if [ -z "$CORE" ] ; then
-	   coreServer
-        fi
+    coreServer
 heading "Configuring ..."
 
 	mainsail env:set --key=MAINSAIL_DB_USERNAME --value="${databaseUsername}"
