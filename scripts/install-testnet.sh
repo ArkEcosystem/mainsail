@@ -7,6 +7,9 @@ export PATH=$PATH:$PNPM_HOME/bin
 
 SYSTEM_MARKER=$HOME/.mainsail-system-setup-incomplete
 
+#APT Vars
+APT_ENV="DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a"
+
 # Typography
 red=$(tput setaf 1)
 green=$(tput setaf 2)
@@ -96,9 +99,6 @@ else
 fi
 
 touch "$SYSTEM_MARKER"
-
-#APT Vars
-APT_ENV="DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a"
 
 heading "Installing system dependencies..."
 
