@@ -239,8 +239,29 @@ heading "Configuring for custom TestNet ..."
 # get snapshot URL
 SNAP=$(curl -s -L -H "Accept: application/vnd.github+json" "https://api.github.com/repos/ArkEcosystem/mainsail-network-config/contents/testnet/mainsail/"  | grep  compressed | grep download_url | awk '{ print $2 }' | tr -d ",")
 #
-    channel=rc addCore ${channel} && rm -rf ~/.local/share/mainsail/core/
-        mainsail config:publish:custom --app="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/app.json" --peers="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/peers.json" --crypto="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/crypto.json" --snapshot=${SNAP} --overwrite
+    crypto=$(mktemp)
+    curl -fsSL "https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/crypto.json" -o "$crypto"
+    chainData=$HOME/.local/share/mainsail/core
+    newGenesis=$(jq -er '.genesisBlock.block.hash' "$crypto")
+    oldGenesis=$(jq -r '.genesisBlock.block.hash // empty' "$HOME/.config/mainsail/core/crypto.json" 2>/dev/null || :)
+    if [ -n "$(ls -A "$chainData" 2>/dev/null)" ] && [ "$oldGenesis" != "$newGenesis" ] ; then
+        if [ -z "$oldGenesis" ] ; then
+            warning "Found chain data in $chainData without a TestNet configuration: if it is from a previous network, the node cannot start with it."
+        else
+            warning "The TestNet has a new genesis block: the chain data in $chainData is from the previous network, and the node cannot start with it."
+        fi
+        read -p "Delete the chain data in $chainData? [y/N]: " choice || choice=""
+        if [[ "$choice" =~ ^(yes|y|Y) ]]; then
+            rm -rf "$chainData"
+            success "Deleted the chain data of the previous network."
+        else
+            warning "Kept the chain data. Remove $chainData before you start the node."
+        fi
+    fi
+
+    channel=rc addCore ${channel}
+        mainsail config:publish:custom --app="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/app.json" --peers="https://raw.githubusercontent.com/ArkEcosystem/mainsail-network-config/refs/heads/main/testnet/mainsail/peers.json" --crypto="file://$crypto" --snapshot=${SNAP} --overwrite
+    rm -f "$crypto"
 	mainsail env:set --key=MAINSAIL_P2P_HOST --value=0.0.0.0
 	mainsail env:set --key=MAINSAIL_P2P_PORT --value=4000
 	mainsail env:set --key=MAINSAIL_API_TRANSACTION_POOL_HOST --value=0.0.0.0
