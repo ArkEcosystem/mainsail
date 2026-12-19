@@ -101,7 +101,7 @@ describe<{
 		assert.is(new Set(names).size, names.length);
 	});
 
-	it("getPlugins should return whitelist, rateLimit, requestQueue and rpcResponseHandler plugins with mapped options", ({
+	it("getPlugins should return whitelist, rateLimit, requestQueue, uploadTimeout and rpcResponseHandler plugins with mapped options", ({
 		app,
 		serviceProvider,
 	}) => {
@@ -109,7 +109,7 @@ describe<{
 
 		const plugins = (serviceProvider as any).getPlugins();
 
-		assert.length(plugins, 4);
+		assert.length(plugins, 5);
 
 		// whitelist plugin maps trustProxy + whitelist
 		assert.equal(plugins[0].options, { trustProxy: false, whitelist: ["*"] });
@@ -127,8 +127,10 @@ describe<{
 		assert.is(plugins[2].plugin, Plugins.requestQueue);
 		assert.equal(plugins[2].options, { concurrent: 16, queued: 1000 });
 
+		assert.is(plugins[3].plugin, Plugins.uploadTimeout);
+
 		// rpcResponseHandler has no options
-		assert.undefined(plugins[3].options);
+		assert.undefined(plugins[4].options);
 	});
 
 	it("should keep the slot of a request until its response is sent", async ({ app, serviceProvider }) => {

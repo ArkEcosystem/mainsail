@@ -50,6 +50,10 @@ describe<{
 		assert.equal(JSON.parse(response.payload), { data: "Hello World from Transaction Pool API!" });
 	});
 
+	it("#register - registers the upload timeout", ({ server }) => {
+		assert.defined((server as any).server.registrations["upload-timeout"]);
+	});
+
 	it("#register - rate limits requests when the rate limiter is enabled", async ({ processor, transactions }) => {
 		const limited = makeConfiguration();
 		limited.plugins.rateLimit.enabled = true;

@@ -9,4 +9,5 @@ export { rateLimit } from "./rate-limit.js";
 export { requestQueue } from "./request-queue.js";
 export { responseHeaders } from "./response-headers.js";
 export { rpcResponseHandler } from "./rpc-response-handler.js";
+export { uploadTimeout } from "./upload-timeout.js";
 export { whitelist } from "./whitelist.js";
